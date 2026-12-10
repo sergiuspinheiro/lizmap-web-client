@@ -440,6 +440,9 @@ class catalogCtrl extends jController
         if (!$this->request->isPostMethod()) {
             return array(405, 'POST is required');
         }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return array(403, 'Cross-site request refused');
+        }
         // Limit the costs: a number of requests by user and hour, and by day
         return RequestCounter::checkCurrentUser((string) $this->request->getIP());
     }
@@ -594,6 +597,9 @@ class catalogCtrl extends jController
         }
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST is required');
+        }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
         }
         $value = trim((string) $this->param('value', ''));
         if ($value === '' || mb_strlen($value) > 200) {

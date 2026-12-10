@@ -98,6 +98,9 @@ class mapviewCtrl extends jController
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST required');
         }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
+        }
         $name = trim(strip_tags((string) $this->param('name', '')));
         if ($name === '' || mb_strlen($name) > 100) {
             return $this->error($rep, 400, 'Invalid name');
@@ -145,6 +148,9 @@ class mapviewCtrl extends jController
         }
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST required');
+        }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
         }
         $dao = $this->dao();
         $record = $dao->get($this->intParam('id'));

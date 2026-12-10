@@ -84,6 +84,9 @@ class overlayCtrl extends jController
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST is required');
         }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
+        }
         if ($error = RequestCounter::checkCurrentUser((string) $this->request->getIP())) {
             return $this->error($rep, $error[0], $error[1]);
         }
@@ -309,6 +312,9 @@ class overlayCtrl extends jController
         }
         if (!$this->request->isPostMethod()) {
             return array('error' => array(405, 'POST is required'));
+        }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return array('error' => array(403, 'Cross-site request refused'));
         }
         $repository = (string) $this->param('repository');
         $projectKey = (string) $this->param('project');

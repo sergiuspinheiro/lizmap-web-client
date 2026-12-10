@@ -98,6 +98,9 @@ class userimportCtrl extends jController
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST required');
         }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
+        }
         if (!jAcl2::check(UserImports::RIGHT, $repository)) {
             return $this->error($rep, 403, 'Saving imported files is not allowed');
         }
@@ -153,6 +156,9 @@ class userimportCtrl extends jController
         }
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST required');
+        }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
         }
         $dao = $this->dao();
         $record = $dao->get($this->intParam('id'));
@@ -211,6 +217,9 @@ class userimportCtrl extends jController
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST required');
         }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
+        }
         $service = UserImports::normalizeService($this->param('type'), $this->param('url'), $this->param('title'));
         if ($service === null) {
             return $this->error($rep, 400, 'Invalid service');
@@ -256,6 +265,9 @@ class userimportCtrl extends jController
         }
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST required');
+        }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
         }
         $dao = $this->serviceDao();
         $record = $dao->get($this->intParam('id'));
