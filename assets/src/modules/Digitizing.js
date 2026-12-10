@@ -55,6 +55,11 @@ import Transform from "ol-ext/interaction/Transform.js";
 import { SERVER_IMPORT_EXTENSIONS, importFromServer } from './FileImport.js';
 export { SERVER_IMPORT_EXTENSIONS };
 
+/** Extensions of the files the drawing can import */
+export const DIGITIZING_IMPORT_EXTENSIONS = [
+    'kml', 'geojson', 'json', 'gpx', 'zip', 'fgb', 'dxf', 'gpkg', 'gml', 'csv', 'kmz', 'sqlite', 'geojsonl', 'geojsons',
+];
+
 /**
  * Enum for digitizing tools
  * @enum {string}
@@ -2356,6 +2361,28 @@ export class Digitizing {
                 Utils.downloadFileFromString(fgb, 'application/octet-stream', 'export.fgb');
             }
         }
+    }
+
+    /**
+     * Import files dropped or selected by the user: the supported ones are
+     * drawn, a message lists the others
+     * @param {FileList|File[]} fileList - the files
+     * @returns {File[]} the files imported
+     */
+    importFiles(fileList) {
+        const files = Array.from(fileList || []);
+        const supported = files.filter(
+            file => DIGITIZING_IMPORT_EXTENSIONS.includes(file.name.split('.').pop().toLowerCase())
+        );
+        const unsupported = files.filter(file => !supported.includes(file));
+        if (unsupported.length) {
+            this._lizmap3.addMessage(
+                lizDict['digitizing.import.format'] + ' : ' + unsupported.map(file => file.name).join(', '),
+                'danger', true
+            );
+        }
+        supported.forEach(file => this.import(file));
+        return supported;
     }
 
     /**
