@@ -16,6 +16,8 @@
 
 namespace Lizmap\Ai;
 
+use Lizmap\App\ModulesConfig;
+
 class RequestCounter
 {
     /** The limit by user is reached */
@@ -49,7 +51,7 @@ class RequestCounter
      */
     public static function checkCurrentUser($ip)
     {
-        $config = new \Lizmap\App\ModulesConfig();
+        $config = new ModulesConfig();
         $login = \jAuth::isConnected() ? \jAuth::getUserSession()->login : null;
 
         try {
