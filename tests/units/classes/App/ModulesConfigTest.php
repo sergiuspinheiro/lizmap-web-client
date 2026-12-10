@@ -89,4 +89,46 @@ class ModulesConfigTest extends TestCase
         $this->config()->save($data);
         $this->assertFalse($this->config()->hasApiKey());
     }
+
+    public function testByProjectAndUser(): void
+    {
+        $config = $this->config();
+        // By default, a module enabled is shown in every map, to every user
+        $this->assertTrue($config->isEnabledFor('overlay', 'pdm', 'obidos', false));
+        $this->assertEquals('', $config->formValues()['overlayHidden']);
+
+        $this->assertEquals(array('pdm/obidos', 'publico/turismo'), ModulesConfig::parseProjectList("pdm/obidos, publico/turismo\npdm/obidos"));
+        $this->assertNull(ModulesConfig::parseProjectList('pdm/../etc'));
+        $this->assertNull(ModulesConfig::parseProjectList('obidos'));
+
+        $errors = $config->save(array(
+            'modules' => array('catalog' => true, 'layerCompare' => true, 'overlay' => true, 'aiAssistant' => true),
+            'provider' => 'ollama',
+            'hiddenIn' => array('catalog' => 'obidos'),
+        ));
+        $this->assertEquals(array('catalogHidden'), $errors);
+
+        $errors = $config->save(array(
+            'modules' => array('catalog' => true, 'layerCompare' => true, 'overlay' => true, 'aiAssistant' => true),
+            'provider' => 'ollama',
+            'connectedOnly' => array('overlay' => true, 'aiAssistant' => true),
+            'hiddenIn' => array('layerCompare' => 'publico/turismo', 'aiAssistant' => 'publico/turismo, publico/praias'),
+        ));
+        $this->assertEquals(array(), $errors);
+        $config = $this->config();
+
+        // Kept for the connected users
+        $this->assertFalse($config->isEnabledFor('overlay', 'pdm', 'obidos', false));
+        $this->assertTrue($config->isEnabledFor('overlay', 'pdm', 'obidos', true));
+        $this->assertEquals('on', $config->formValues()['overlayConnected']);
+        // The AI assistant has its own setting for the anonymous users
+        $this->assertFalse($config->isConnectedOnly('aiAssistant'));
+
+        // Hidden in a project only
+        $this->assertFalse($config->isEnabledFor('layerCompare', 'publico', 'turismo', true));
+        $this->assertTrue($config->isEnabledFor('layerCompare', 'pdm', 'obidos', true));
+        // Without a project, only the user is checked
+        $this->assertTrue($config->isEnabledFor('layerCompare', null, null, false));
+        $this->assertEquals('publico/turismo, publico/praias', $config->formValues()['aiAssistantHidden']);
+    }
 }

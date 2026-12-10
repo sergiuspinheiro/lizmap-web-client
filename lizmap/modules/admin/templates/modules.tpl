@@ -8,10 +8,17 @@
 
 <div>
   <h2>{@admin~modules.section.modules@}</h2>
+  <p>{@admin~modules.section.modules.help@}</p>
   <table class="table services-table">
-    {formcontrols array('catalog', 'layerCompare', 'overlay', 'aiAssistant')}
-      <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
-    {/formcontrols}
+    <thead>
+      <tr><th></th><th>{@admin~modules.enabled.label@}</th><th>{@admin~modules.connectedOnly.label@}</th><th>{@admin~modules.hiddenIn.label@}</th></tr>
+    </thead>
+    <tbody>
+      <tr><th>{ctrl_label 'catalog'}</th><td>{ctrl_control 'catalog'}</td><td>{ctrl_control 'catalogConnected'}</td><td>{ctrl_control 'catalogHidden'}</td></tr>
+      <tr><th>{ctrl_label 'layerCompare'}</th><td>{ctrl_control 'layerCompare'}</td><td>{ctrl_control 'layerCompareConnected'}</td><td>{ctrl_control 'layerCompareHidden'}</td></tr>
+      <tr><th>{ctrl_label 'overlay'}</th><td>{ctrl_control 'overlay'}</td><td>{ctrl_control 'overlayConnected'}</td><td>{ctrl_control 'overlayHidden'}</td></tr>
+      <tr><th>{ctrl_label 'aiAssistant'}</th><td>{ctrl_control 'aiAssistant'}</td><td><span class="form-text">{@admin~modules.connectedOnly.ai@}</span></td><td>{ctrl_control 'aiAssistantHidden'}</td></tr>
+    </tbody>
   </table>
 </div>
 

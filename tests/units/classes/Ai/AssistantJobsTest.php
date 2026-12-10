@@ -64,8 +64,8 @@ class AssistantJobsTest extends TestCase
         file_put_contents($file, json_encode($job));
         $this->assertNull($jobs->refusal('session-b', 2));
 
-        array_map('unlink', glob($dir.'/{,.}*.*', GLOB_BRACE) ?: array());
-        @unlink($dir.'/.lock');
+        array_map('unlink', glob($dir.'/*'));
+        unlink($dir.'/.lock');
         rmdir($dir);
     }
 }
