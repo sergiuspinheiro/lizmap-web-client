@@ -12,6 +12,12 @@ use PHPUnit\Framework\TestCase;
 #[CoversNothing]
 class SameOriginTest extends TestCase
 {
+    #[DataProvider('getRequests')]
+    public function testIsCrossSite($origin, $fetchSite, $host, $crossSite): void
+    {
+        $this->assertSame($crossSite, SameOrigin::isCrossSite($origin, $fetchSite, $host));
+    }
+
     public static function getRequests(): array
     {
         return array(
@@ -29,12 +35,6 @@ class SameOriginTest extends TestCase
             // Not a browser
             array(null, null, 'geo.cm.pt', false),
         );
-    }
-
-    #[DataProvider('getRequests')]
-    public function testIsCrossSite($origin, $fetchSite, $host, $crossSite): void
-    {
-        $this->assertSame($crossSite, SameOrigin::isCrossSite($origin, $fetchSite, $host));
     }
 
     public function testHttpStatusPhrases(): void
