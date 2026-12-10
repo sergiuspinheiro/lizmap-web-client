@@ -314,7 +314,7 @@ class userimportCtrl extends jController
      */
     protected function checkMap($rep)
     {
-        if (!(new \Lizmap\App\ModulesConfig())->isEnabled('catalog')) {
+        if (!(new \Lizmap\App\ModulesConfig())->isEnabledFor('catalog', null, null, jAuth::isConnected())) {
             $this->error($rep, 404, 'The data catalog is not enabled');
 
             return null;

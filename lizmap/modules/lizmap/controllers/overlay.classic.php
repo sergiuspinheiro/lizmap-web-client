@@ -305,7 +305,7 @@ class overlayCtrl extends jController
      */
     protected function overlay()
     {
-        if (!(new ModulesConfig())->isEnabled('overlay')) {
+        if (!(new ModulesConfig())->isEnabledFor('overlay', (string) $this->param('repository'), (string) $this->param('project'), jAuth::isConnected())) {
             return array('error' => array(404, 'The overlay analysis is not enabled'));
         }
         if (!$this->request->isPostMethod()) {
