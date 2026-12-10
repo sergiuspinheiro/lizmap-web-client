@@ -121,7 +121,7 @@ class convertCtrl extends jController
      */
     protected function error($rep, $code, $message)
     {
-        $rep->setHttpStatus($code, $message);
+        $rep->setHttpStatus($code, \Lizmap\App\HttpStatus::phrase($code));
         $rep->data = array('error' => $message);
 
         return $rep;
