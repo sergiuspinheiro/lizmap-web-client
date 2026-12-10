@@ -98,6 +98,9 @@ class userimportCtrl extends jController
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST required');
         }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
+        }
         if (!jAcl2::check(UserImports::RIGHT, $repository)) {
             return $this->error($rep, 403, 'Saving imported files is not allowed');
         }
@@ -114,6 +117,34 @@ class userimportCtrl extends jController
         if ($geojson === null) {
             return $this->error($rep, 400, 'Invalid GeoJSON');
         }
+        // One save at a time by user: the quota is checked and the file saved together
+        $lockDir = jApp::tempPath('userimport/');
+        jFile::createDir($lockDir);
+        $lock = fopen($lockDir.'user-'.hash('sha256', $this->login()).'.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX)) {
+            return $this->error($rep, 503, 'Server busy, try again');
+        }
+
+        try {
+            return $this->saveFile($rep, $title, $geojson, $quota);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /**
+     * Save a file of the current user, if the quota allows it.
+     *
+     * @param jResponseJson $rep
+     * @param string        $title   the title
+     * @param string        $geojson the GeoJSON
+     * @param array         $quota   the quota
+     *
+     * @return jResponseJson
+     */
+    protected function saveFile($rep, $title, $geojson, $quota)
+    {
         $usedSize = 0;
         $usedCount = 0;
         foreach ($this->userFiles() as $file) {
@@ -153,6 +184,9 @@ class userimportCtrl extends jController
         }
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST required');
+        }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
         }
         $dao = $this->dao();
         $record = $dao->get($this->intParam('id'));
@@ -211,6 +245,9 @@ class userimportCtrl extends jController
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST required');
         }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
+        }
         $service = UserImports::normalizeService($this->param('type'), $this->param('url'), $this->param('title'));
         if ($service === null) {
             return $this->error($rep, 400, 'Invalid service');
@@ -256,6 +293,9 @@ class userimportCtrl extends jController
         }
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST required');
+        }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
         }
         $dao = $this->serviceDao();
         $record = $dao->get($this->intParam('id'));
@@ -363,7 +403,7 @@ class userimportCtrl extends jController
      */
     protected function error($rep, $code, $message)
     {
-        $rep->setHttpStatus($code, $message);
+        $rep->setHttpStatus($code, \Lizmap\App\HttpStatus::phrase($code));
         $rep->data = array('error' => $message);
 
         return $rep;

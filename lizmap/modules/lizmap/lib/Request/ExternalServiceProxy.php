@@ -91,6 +91,9 @@ class ExternalServiceProxy
         if (isset($parts['user']) || isset($parts['pass'])) {
             return 'URLs with credentials can not be read';
         }
+        if (isset($parts['port']) && !self::isAllowedPort($parts['port'])) {
+            return 'Only the ports 80, 443 and from 1024 can be read';
+        }
         if ($this->qgisServerUrl !== '' && stripos($url, $this->qgisServerUrl) === 0) {
             return 'The QGIS Server can not be read this way';
         }
@@ -115,7 +118,23 @@ class ExternalServiceProxy
     }
 
     /**
+     * Ranges which are never read: private, loopback, link local, shared,
+     * reserved, documentation, benchmark and multicast addresses (RFC 6890).
+     */
+    public const BLOCKED_RANGES = array(
+        '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16',
+        '172.16.0.0/12', '192.0.0.0/24', '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16',
+        '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4',
+        '::/128', '::1/128', '100::/64', '2001::/23', '2001:db8::/32', 'fc00::/7', 'fe80::/10',
+        'fec0::/10', 'ff00::/8',
+    );
+
+    /**
      * Is an IP address public.
+     *
+     * IPv6 addresses carrying an IPv4 address (IPv4 mapped or compatible,
+     * NAT64 and 6to4) are checked with the IPv4 address they carry, whatever
+     * their spelling (::ffff:7f00:1 is 127.0.0.1).
      *
      * @param string $ip the IP address
      *
@@ -123,23 +142,96 @@ class ExternalServiceProxy
      */
     public static function isPublicIp($ip)
     {
-        // IPv4 mapped in IPv6, like ::ffff:127.0.0.1
-        if (preg_match('/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i', $ip, $matches)) {
-            $ip = $matches[1];
-        }
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+        $binary = @inet_pton(trim((string) $ip, '[]'));
+        if ($binary === false) {
             return false;
         }
-        // Ranges not filtered by every PHP version: shared address space,
-        // IPv6 unique local and link local addresses
-        if (preg_match('/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./', $ip)
-            || preg_match('/^0\./', $ip)
-            || preg_match('/^(fc|fd|fe[89ab])/i', $ip)
-            || $ip === '::' || $ip === '::1') {
-            return false;
+        if (strlen($binary) === 16) {
+            $embedded = self::embeddedIpv4($binary);
+            if ($embedded !== null) {
+                return self::isPublicIp($embedded);
+            }
+        }
+        foreach (self::BLOCKED_RANGES as $range) {
+            if (self::inRange($binary, $range)) {
+                return false;
+            }
         }
 
         return true;
+    }
+
+    /**
+     * The IPv4 address carried by an IPv6 address.
+     *
+     * @param string $binary the IPv6 address, 16 bytes
+     *
+     * @return null|string the IPv4 address, null if none
+     */
+    protected static function embeddedIpv4($binary)
+    {
+        $first12 = substr($binary, 0, 12);
+        // IPv4 mapped ::ffff:0:0/96, IPv4 compatible ::/96 (not :: and ::1),
+        // IPv4 translated ::ffff:0:0:0/96, NAT64 64:ff9b::/96 and 64:ff9b:1::/48
+        if ($first12 === str_repeat("\0", 10)."\xff\xff"
+            || $first12 === str_repeat("\0", 8)."\xff\xff\0\0"
+            || $first12 === "\0\x64\xff\x9b".str_repeat("\0", 8)
+            || ($first12 === str_repeat("\0", 12) && ltrim(substr($binary, 12), "\0") !== '' && substr($binary, 12) !== "\0\0\0\1")) {
+            return inet_ntop(substr($binary, 12));
+        }
+        if (substr($binary, 0, 6) === "\0\x64\xff\x9b\0\x01") {
+            return inet_ntop(substr($binary, 12));
+        }
+        // 6to4 2002::/16
+        if (substr($binary, 0, 2) === "\x20\x02") {
+            return inet_ntop(substr($binary, 2, 4));
+        }
+
+        return null;
+    }
+
+    /**
+     * Is an IP address in a range.
+     *
+     * @param string $binary the address, from inet_pton
+     * @param string $range  the range, in CIDR notation
+     *
+     * @return bool
+     */
+    protected static function inRange($binary, $range)
+    {
+        list($subnet, $bits) = explode('/', $range);
+        $subnet = inet_pton($subnet);
+        if (strlen($subnet) !== strlen($binary)) {
+            return false;
+        }
+        $bits = (int) $bits;
+        $bytes = intdiv($bits, 8);
+        if (substr($binary, 0, $bytes) !== substr($subnet, 0, $bytes)) {
+            return false;
+        }
+        $rest = $bits % 8;
+        if ($rest === 0) {
+            return true;
+        }
+        $mask = (0xFF << (8 - $rest)) & 0xFF;
+
+        return (ord($binary[$bytes]) & $mask) === (ord($subnet[$bytes]) & $mask);
+    }
+
+    /**
+     * Can a port be read: 80, 443, and the ports from 1024 (no mail, SSH or
+     * database port of a remote host).
+     *
+     * @param int $port the port
+     *
+     * @return bool
+     */
+    public static function isAllowedPort($port)
+    {
+        $port = (int) $port;
+
+        return $port === 80 || $port === 443 || ($port >= 1024 && $port <= 65535);
     }
 
     /**

@@ -44,8 +44,32 @@ export const IMPORT_CRS = [
 ];
 
 /**
+ * The proj4 definition of a projection, from the PROJ database of the server
+ * @param {string} code - the projection code, like EPSG:3763
+ * @returns {Promise<string|null>} the definition, '' if unknown, null if the server cannot give it
+ */
+async function serverProjection(code) {
+    const url = globalThis.lizUrls?.convertCrs;
+    if (!url) {
+        return null;
+    }
+    try {
+        const response = await fetch(url + (url.includes('?') ? '&' : '?') + new URLSearchParams({ code }));
+        if (response.status === 404) {
+            return '';
+        }
+        if (!response.ok) {
+            return null;
+        }
+        return String((await response.json()).proj4 || '');
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Make a projection known by OpenLayers: from the list of IMPORT_CRS, else
- * its proj4 definition is read from epsg.io.
+ * its proj4 definition is read from the server (epsg.io without GDAL on the server).
  * @param {string} code - the projection code, like EPSG:3763
  * @returns {Promise<void>}
  */
@@ -55,8 +79,12 @@ export async function ensureProjection(code) {
     }
     let def = IMPORT_CRS.find(crs => crs.code === code)?.def;
     if (!def) {
-        const response = await fetch('https://epsg.io/' + code.split(':')[1] + '.proj4');
-        def = response.ok ? (await response.text()).trim() : '';
+        def = await serverProjection(code);
+        if (def === null) {
+            // No GDAL on the server
+            const response = await fetch('https://epsg.io/' + code.split(':')[1] + '.proj4');
+            def = response.ok ? (await response.text()).trim() : '';
+        }
         if (!def.startsWith('+proj=')) {
             throw new Error(lizDict['catalog.import.crs.unknown'].replace('%s', code));
         }

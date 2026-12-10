@@ -16,6 +16,7 @@ use Lizmap\Ai\AssistantException;
 use Lizmap\Ai\FeatureLocator;
 use Lizmap\Ai\FeatureSample;
 use Lizmap\Ai\LayerStatistics;
+use Lizmap\Ai\RequestCounter;
 use Lizmap\Documents\DocumentContext;
 use Lizmap\Documents\DocumentStore;
 use Lizmap\App\ModulesConfig;
@@ -24,6 +25,12 @@ use Lizmap\Request\WFSRequest;
 
 class catalogCtrl extends jController
 {
+    /** @var int Maximum number of requests of a user to external services by hour */
+    protected const MAX_PROXY_REQUESTS_PER_HOUR = 2000;
+
+    /** @var int Maximum number of searches of features of a user by hour */
+    protected const MAX_LOCATE_PER_HOUR = 300;
+
     /**
      * List the repositories and projects the user can access.
      *
@@ -202,6 +209,17 @@ class catalogCtrl extends jController
             if ($host === '' || !in_array($host, $hosts, true)) {
                 return $this->error($error, 403, 'Only connected users can read this service');
             }
+        }
+
+        // The server is not an open proxy: a number of requests by user (or address) and hour
+        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
+        $limit = (new RequestCounter(jApp::tempPath('proxycounters/')))->count(
+            RequestCounter::userKey($login, (string) $this->request->getIP()),
+            self::MAX_PROXY_REQUESTS_PER_HOUR,
+            PHP_INT_MAX,
+        );
+        if ($limit !== null) {
+            return $this->error($error, 429, 'Too many requests to external services, try again later');
         }
 
         $services = lizmap::getServices();
@@ -383,6 +401,8 @@ class catalogCtrl extends jController
         try {
             $rep->data = $assistant->analyse($entry, $statistics, $question, jLocale::getCurrentLocale(), $sample, $documents['text']);
             $rep->data['documents'] = $documents['sources'];
+            // Articles cited without a document sent: invented, or asked by the data
+            $rep->data['unsupported'] = $hasDocuments ? Assistant::unsupportedArticles($rep->data, $documents['sources']) : array();
             $rep->data['statistics'] = $statistics;
             $rep->data['features'] = $sample ? array('rows' => $sample['rows'], 'read' => $sample['read']) : null;
             // The feature asked about: found on the map, so that the user can zoom to it
@@ -423,21 +443,11 @@ class catalogCtrl extends jController
         if (!$this->request->isPostMethod()) {
             return array(405, 'POST is required');
         }
-        // Limit the costs: a number of requests by hour and user session
-        $now = time();
-        $requests = array_filter(
-            $_SESSION['lizmapAiRequests'] ?? array(),
-            static function ($time) use ($now) {
-                return $time > $now - 3600;
-            }
-        );
-        if (count($requests) >= (new ModulesConfig())->requestsPerHour()) {
-            return array(429, 'Too many requests to the AI assistant, try again later');
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return array(403, 'Cross-site request refused');
         }
-        $requests[] = $now;
-        $_SESSION['lizmapAiRequests'] = array_values($requests);
-
-        return null;
+        // Limit the costs: a number of requests by user and hour, and by day
+        return RequestCounter::checkCurrentUser((string) $this->request->getIP());
     }
 
     /**
@@ -500,7 +510,10 @@ class catalogCtrl extends jController
     protected function cachedCatalogIndex()
     {
         $login = jAuth::isConnected() ? jAuth::getUserSession()->login : '__anonymous';
-        $key = 'lizmapAiIndex_'.sha1($login);
+        // The groups in the key: a change of the groups of the user is seen at once
+        $groups = jAuth::isConnected() ? jAcl2DbUserGroup::getGroups() : array();
+        sort($groups);
+        $key = 'lizmapAiIndex_'.sha1($login."\n".implode(',', $groups));
 
         try {
             $cached = jCache::get($key);
@@ -516,7 +529,7 @@ class catalogCtrl extends jController
         $index = $this->withDocuments($this->catalogIndex());
 
         try {
-            jCache::set($key, json_encode($index), 900);
+            jCache::set($key, json_encode($index), 300);
         } catch (\Exception $e) {
             jLog::logEx($e, 'error');
         }
@@ -591,6 +604,9 @@ class catalogCtrl extends jController
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST is required');
         }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
+        }
         $value = trim((string) $this->param('value', ''));
         if ($value === '' || mb_strlen($value) > 200) {
             return $this->error($rep, 400, 'The value must have 1 to 200 characters');
@@ -598,6 +614,15 @@ class catalogCtrl extends jController
         list($project, $layer) = $this->requestedLayer();
         if (!$layer || $layer['geometryType'] === 'none') {
             return $this->error($rep, 404, 'Unknown layer');
+        }
+        // Reading the features is long: a number of requests by user and hour
+        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
+        if ((new RequestCounter(jApp::tempPath('locatecounters/')))->count(
+            RequestCounter::userKey($login, (string) $this->request->getIP()),
+            self::MAX_LOCATE_PER_HOUR,
+            PHP_INT_MAX,
+        ) !== null) {
+            return $this->error($rep, 429, 'Too many requests, try again later');
         }
         session_write_close();
 
@@ -785,7 +810,8 @@ class catalogCtrl extends jController
     {
         jLog::log('AI assistant: '.$e->getMessage(), 'lizmapadmin');
         $code = $e->getCode() >= 400 ? $e->getCode() : 502;
-        $this->error($rep, $code, $e->getMessage());
+        // The detail (addresses, answer of the provider) only for the administrators
+        $this->error($rep, $code, Assistant::publicMessage($e->getMessage(), jAcl2::check('lizmap.admin.services.view')));
         // A reason the user interface can explain in simple words
         $rep->data['reason'] = Assistant::errorReason($e->getMessage(), $e->getCode());
 
@@ -801,7 +827,7 @@ class catalogCtrl extends jController
      */
     protected function error($rep, $code, $message)
     {
-        $rep->setHttpStatus($code, $message);
+        $rep->setHttpStatus($code, \Lizmap\App\HttpStatus::phrase($code));
         $rep->data = array('error' => $message);
 
         return $rep;

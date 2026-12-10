@@ -319,7 +319,15 @@ export default class OverlayAnalysis extends HTMLElement {
                 }
             });
         }
-        const csv = rows.map(row => row.map(value => '"' + String(value).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+        // A text read as a formula by a spreadsheet is kept as text; the numbers stay numbers
+        const cell = value => {
+            let text = String(value ?? '');
+            if (typeof value !== 'number' && /^[=+\-@\t\r]/.test(text)) {
+                text = "'" + text;
+            }
+            return '"' + text.replace(/"/g, '""') + '"';
+        };
+        const csv = rows.map(row => row.map(cell).join(';')).join('\r\n');
         const link = document.createElement('a');
         link.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
         link.download = 'overlay.csv';
@@ -409,6 +417,9 @@ export default class OverlayAnalysis extends HTMLElement {
                     <ul>${data.suggestions.map(item => html`<li>${item}</li>`)}</ul>` : ''}
                 ${data.documents?.length ? html`<p class="catalog-ai-source">${lizDict['catalog.ai.documents']}
                     ${data.documents.map(doc => doc.collection + ' — ' + (/^\d/.test(doc.label) ? 'Art. ' : '') + doc.label).join('; ')}</p>` : ''}
+                ${data.unsupported?.length ? html`<p class="catalog-ai-unsupported">${lizDict['catalog.ai.unsupported']}
+                    ${data.unsupported.map(label => 'Art. ' + label).join('; ')}</p>` : ''}
+                <p class="catalog-ai-disclaimer">${lizDict['catalog.ai.disclaimer']}</p>
             </div>` : ''}
         </div>`;
     }

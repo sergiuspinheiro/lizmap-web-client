@@ -27,6 +27,19 @@ class ExternalServiceProxyTest extends TestCase
             array('http://100.64.1.1/', false),
             array('http://[::ffff:10.0.0.1]/', false),
             array('http://unknown.example/', false),
+            // IPv6 spellings of local IPv4 addresses
+            array('http://[::ffff:7f00:1]:8080/', false),
+            array('http://[0:0:0:0:0:ffff:7f00:1]/', false),
+            array('http://[::ffff:a9fe:a9fe]/latest/meta-data/', false),
+            array('http://[64:ff9b::a9fe:a9fe]/', false),
+            array('http://[2002:7f00:1::]/', false),
+            array('http://[::127.0.0.1]/', false),
+            array('http://[fec0::1]/', false),
+            array('http://198.18.0.1/', false),
+            // Ports
+            array('https://cartografia.dgterritorio.gov.pt:8443/wms', true),
+            array('http://cartografia.dgterritorio.gov.pt:22/', false),
+            array('http://cartografia.dgterritorio.gov.pt:25/', false),
         );
     }
 
@@ -42,6 +55,36 @@ class ExternalServiceProxyTest extends TestCase
             return $hosts[$host] ?? array();
         });
         $this->assertSame($allowed, $proxy->refusal($url) === null, $url);
+    }
+
+    public static function getIps(): array
+    {
+        return array(
+            array('8.8.8.8', true),
+            array('2a00:1450:4003::1', true),
+            array('::ffff:8.8.8.8', true),
+            array('64:ff9b::808:808', true),
+            array('2002:808:808::', true),
+            array('127.0.0.1', false),
+            array('::ffff:127.0.0.1', false),
+            array('::ffff:7f00:1', false),
+            array('::ffff:a9fe:a9fe', false),
+            array('64:ff9b::7f00:1', false),
+            array('2002:a00:1::', false),
+            array('::1', false),
+            array('::', false),
+            array('fd12::1', false),
+            array('fe80::1', false),
+            array('192.0.0.170', false),
+            array('224.0.0.1', false),
+            array('not an ip', false),
+        );
+    }
+
+    #[DataProvider('getIps')]
+    public function testIsPublicIp($ip, $public): void
+    {
+        $this->assertSame($public, ExternalServiceProxy::isPublicIp($ip), $ip);
     }
 
     public function testAbsoluteUrl(): void

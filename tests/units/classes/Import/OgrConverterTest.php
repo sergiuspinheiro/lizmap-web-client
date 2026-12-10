@@ -40,6 +40,59 @@ class OgrConverterTest extends TestCase
         $this->assertFalse(OgrConverter::isSupported('vrt'));
     }
 
+    public function testLayerNamesReadAsOptionsAreSkipped(): void
+    {
+        // The layer of a CSV file is named after the file: "-overwrite" would be an option
+        $zip = new ZipArchive();
+        $zip->open($this->tmpDir.'/options.zip', ZipArchive::CREATE);
+        $zip->addFile($this->tmpDir.'/points.csv', '-overwrite.csv');
+        $zip->close();
+
+        $converter = new OgrConverter();
+        $this->assertEquals(array(), $converter->layers($converter->datasetPath($this->tmpDir.'/options.zip', 'zip')));
+    }
+
+    public function testKmzBombRefused(): void
+    {
+        $zip = new ZipArchive();
+        $zip->open($this->tmpDir.'/bomb.kmz', ZipArchive::CREATE);
+        $zip->addFromString('doc.kml', str_repeat(' ', OgrConverter::MAX_UNCOMPRESSED_SIZE + 1));
+        $zip->close();
+
+        $converter = new OgrConverter();
+        $this->assertNull($converter->datasetPath($this->tmpDir.'/bomb.kmz', 'kmz'));
+        $this->expectException(RuntimeException::class);
+        $converter->toGeoJson($this->tmpDir.'/bomb.kmz', 'kmz');
+    }
+
+    public function testNoRemoteResource(): void
+    {
+        $args = OgrConverter::configArgs();
+        $this->assertContains('GDAL_HTTP_PROXY', $args);
+        $this->assertContains('GML_SKIP_RESOLVE_ELEMS', $args);
+        $this->assertEquals(array('-oo', 'DOWNLOAD_SCHEMA=NO'), OgrConverter::openOptions('/tmp/a.GML'));
+        $this->assertEquals(array(), OgrConverter::openOptions('/tmp/a.kml'));
+
+        // A GML file with a remote schema is read without it
+        file_put_contents($this->tmpDir.'/schema.gml', '<?xml version="1.0" encoding="UTF-8"?>
+<ogr:FeatureCollection xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://ogr.maptools.org/ http://127.0.0.1:9/remote.xsd"
+  xmlns:ogr="http://ogr.maptools.org/" xmlns:gml="http://www.opengis.net/gml">
+  <gml:featureMember><ogr:t fid="t.0"><ogr:geometryProperty><gml:Point srsName="EPSG:4326">
+  <gml:coordinates>-9,39</gml:coordinates></gml:Point></ogr:geometryProperty><ogr:name>a</ogr:name></ogr:t></gml:featureMember>
+</ogr:FeatureCollection>');
+        $geojson = (new OgrConverter())->toGeoJson($this->tmpDir.'/schema.gml', 'gml');
+        $this->assertCount(1, $geojson['features']);
+    }
+
+    public function testProj4(): void
+    {
+        $converter = new OgrConverter();
+        $this->assertStringStartsWith('+proj=tmerc', $converter->proj4('EPSG:3763'));
+        $this->assertNull($converter->proj4('EPSG:999999'));
+        $this->assertNull($converter->proj4('EPSG:3763; id'));
+    }
+
     public function testCsv(): void
     {
         $converter = new OgrConverter();

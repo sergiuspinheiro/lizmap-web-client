@@ -30,11 +30,33 @@ class OgrConverter
     /** Maximum size of the files of a zip archive, in bytes */
     public const MAX_UNCOMPRESSED_SIZE = 200000000;
 
+    /** Maximum memory of a command, in bytes */
+    public const MAX_MEMORY = 2147483648;
+
+    /**
+     * GDAL settings of every command: the files are read from the users, so
+     * GDAL never reads a remote resource (a GML schema, a KML network link, a
+     * /vsicurl/ path) nor resolves the links of a GML file.
+     */
+    public const GDAL_CONFIG = array(
+        'GDAL_HTTP_TIMEOUT' => '1',
+        'GDAL_HTTP_CONNECTTIMEOUT' => '1',
+        // Any HTTP request of GDAL goes to a closed port
+        'GDAL_HTTP_PROXY' => '127.0.0.1:9',
+        'CPL_VSIL_CURL_ALLOWED_EXTENSIONS' => '.lizmap-none',
+        'GML_SKIP_RESOLVE_ELEMS' => 'ALL',
+        'GML_DOWNLOAD_WFS_SCHEMA' => 'NO',
+        'GDAL_DISABLE_READDIR_ON_OPEN' => 'EMPTY_DIR',
+    );
+
     /** @var string */
     protected $ogr2ogr;
 
     /** @var string */
     protected $ogrinfo;
+
+    /** @var string */
+    protected $gdalsrsinfo;
 
     /** @var int Maximum size of the GeoJSON output, in bytes */
     protected $maxOutputSize;
@@ -55,6 +77,7 @@ class OgrConverter
         $prefix = $binDir ? rtrim($binDir, '/').'/' : '';
         $this->ogr2ogr = $prefix.'ogr2ogr';
         $this->ogrinfo = $prefix.'ogrinfo';
+        $this->gdalsrsinfo = $prefix.'gdalsrsinfo';
         $this->maxOutputSize = $maxOutputSize;
         $this->timeout = $timeout;
     }
@@ -69,6 +92,27 @@ class OgrConverter
         @exec(escapeshellarg($this->ogr2ogr).' --version 2>/dev/null', $output, $code);
 
         return $code === 0;
+    }
+
+    /**
+     * The proj4 definition of a coordinate reference system, from the PROJ
+     * database of the server: the browser does not ask a third party.
+     *
+     * @param string $code the code, like EPSG:3763
+     *
+     * @return null|string the definition, null if unknown
+     */
+    public function proj4($code)
+    {
+        if (!preg_match('/^EPSG:\d{4,6}$/', (string) $code)) {
+            return null;
+        }
+        $output = array();
+        $status = 1;
+        @exec($this->command($this->gdalsrsinfo, array('-o', 'proj4', $code)).' 2>/dev/null', $output, $status);
+        $definition = trim(implode(' ', $output));
+
+        return $status === 0 && str_starts_with($definition, '+proj=') ? $definition : null;
     }
 
     /**
@@ -95,10 +139,7 @@ class OgrConverter
     public function datasetPath($path, $extension)
     {
         $extension = strtolower($extension);
-        if ($extension == 'kmz') {
-            return '/vsizip/'.$path;
-        }
-        if ($extension != 'zip') {
+        if ($extension != 'zip' && $extension != 'kmz') {
             return $path;
         }
 
@@ -116,6 +157,11 @@ class OgrConverter
             $zip->close();
 
             return null;
+        }
+        if ($extension == 'kmz') {
+            $zip->close();
+
+            return '/vsizip/'.$path;
         }
         $found = null;
         foreach (self::ZIP_EXTENSIONS as $ext) {
@@ -154,7 +200,7 @@ class OgrConverter
     {
         $output = array();
         $code = 1;
-        exec($this->command($this->ogrinfo, array('-ro', '-q', $dataset)).' 2>/dev/null', $output, $code);
+        exec($this->command($this->ogrinfo, array_merge(self::configArgs(), self::openOptions($dataset), array('-ro', '-q', $dataset))).' 2>/dev/null', $output, $code);
         if ($code !== 0) {
             return array();
         }
@@ -162,6 +208,10 @@ class OgrConverter
         foreach ($output as $line) {
             // "1: layer_name (Point)" or "1: layer_name"
             if (preg_match('/^\d+: (.+?)(?: \([^()]*\))?$/', trim($line), $m)) {
+                // A name beginning with - would be read as an option of the commands
+                if (str_starts_with($m[1], '-')) {
+                    continue;
+                }
                 $layers[] = $m[1];
             }
         }
@@ -226,7 +276,8 @@ class OgrConverter
             if (!@mkdir($inDir) || !@mkdir($dxfDir) || !@copy($path, $inDir.'/drawing.dwg')) {
                 throw new \RuntimeException('Unable to prepare the DWG conversion');
             }
-            $cmd = $this->command($converter, array($inDir, $dxfDir, 'ACAD2018', 'DXF', '0', '1', '*.DWG'));
+            // A Qt application reserves much address space: a larger limit
+            $cmd = $this->command($converter, array($inDir, $dxfDir, 'ACAD2018', 'DXF', '0', '1', '*.DWG'), 4 * self::MAX_MEMORY);
             // It is a Qt application: it needs a display
             if (is_executable('/usr/bin/xvfb-run')) {
                 $cmd = '/usr/bin/xvfb-run -a '.$cmd;
@@ -265,7 +316,7 @@ class OgrConverter
     {
         $output = array();
         $code = 1;
-        $args = array_merge(array('-ro', '-so'), $openOptions, array($dataset, $layer));
+        $args = array_merge(self::configArgs(), self::openOptions($dataset), array('-ro', '-so'), $openOptions, array($dataset, $layer));
         exec($this->command($this->ogrinfo, $args).' 2>/dev/null', $output, $code);
         $text = implode("\n", $output);
         $extent = null;
@@ -376,14 +427,10 @@ class OgrConverter
         $features = array();
         $size = 0;
         foreach ($layers as $layer) {
-            $args = array_merge(array(
+            $args = array_merge(self::configArgs(), self::openOptions($dataset), array(
                 '-f', 'GeoJSON', '/vsistdout/', $dataset, $layer,
                 '-t_srs', 'EPSG:4326',
                 '-lco', 'RFC7946=YES',
-                // Do not follow links to remote resources
-                '--config', 'GDAL_HTTP_TIMEOUT', '1',
-                '--config', 'CPL_VSIL_CURL_ALLOWED_EXTENSIONS', '.lizmap-none',
-                '--config', 'GML_SKIP_RESOLVE_ELEMS', 'ALL',
             ), $openOptions);
             if (isset($sourceCrsOf[$layer])) {
                 $args[] = '-s_srs';
@@ -419,6 +466,37 @@ class OgrConverter
     }
 
     /**
+     * The --config arguments of GDAL_CONFIG.
+     *
+     * @return string[]
+     */
+    public static function configArgs()
+    {
+        $args = array();
+        foreach (self::GDAL_CONFIG as $key => $value) {
+            array_push($args, '--config', $key, $value);
+        }
+
+        return $args;
+    }
+
+    /**
+     * Open options of a dataset: a GML file never downloads its schema.
+     *
+     * @param string $dataset the GDAL dataset path
+     *
+     * @return string[] the -oo arguments
+     */
+    public static function openOptions($dataset)
+    {
+        if (preg_match('/\.gml$/i', $dataset)) {
+            return array('-oo', 'DOWNLOAD_SCHEMA=NO');
+        }
+
+        return array();
+    }
+
+    /**
      * Remove a directory and its content.
      *
      * @param string $dir
@@ -444,10 +522,11 @@ class OgrConverter
      *
      * @param string   $bin
      * @param string[] $args
+     * @param int      $memory maximum memory (address space), in bytes
      *
      * @return string
      */
-    protected function command($bin, $args)
+    protected function command($bin, $args, $memory = self::MAX_MEMORY)
     {
         $cmd = escapeshellarg($bin);
         foreach ($args as $arg) {
@@ -456,8 +535,28 @@ class OgrConverter
         if ($this->timeout > 0 && is_executable('/usr/bin/timeout')) {
             $cmd = '/usr/bin/timeout '.intval($this->timeout).' '.$cmd;
         }
+        // The files are read from the users: a bounded memory and CPU time
+        $prlimit = self::prlimit();
+        if ($prlimit !== null) {
+            $cmd = escapeshellarg($prlimit).' --as='.intval($memory)
+                .($this->timeout > 0 ? ' --cpu='.intval($this->timeout) : '').' '.$cmd;
+        }
 
         return $cmd;
+    }
+
+    /**
+     * @return null|string the path of prlimit (util-linux), null if not installed
+     */
+    protected static function prlimit()
+    {
+        foreach (array('/usr/bin/prlimit', '/bin/prlimit') as $path) {
+            if (is_executable($path)) {
+                return $path;
+            }
+        }
+
+        return null;
     }
 
     /**
