@@ -1,0 +1,14 @@
+# Layers cached by lizmap/scripts/wmts-seed.sh: copy this file to
+# lizmap/var/config/wmts-seed.conf and change it.
+#
+# repository project layers TileMatrixSet zoom-min zoom-max [bbox xmin,ymin,xmax,ymax]
+#
+# Orthophotos of the municipality, in PT-TM06, from the scale of the
+# municipality to the scale of the buildings (check the zoom levels with
+# "php lizmap/console.php wmts:capabilities repository project layer EPSG:3763";
+# the bbox below is only an approximate extent of Óbidos, check it in QGIS)
+#pdm obidos ortos2025 EPSG:3763 0 8 -98000,-45000,-78000,-25000
+#pdm obidos ortos2018 EPSG:3763 0 8 -98000,-45000,-78000,-25000
+#
+# Base layer of the municipality, every zoom level
+#base cartografia cartografia_base EPSG:3763 0 10
