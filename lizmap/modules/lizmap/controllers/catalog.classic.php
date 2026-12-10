@@ -25,6 +25,9 @@ use Lizmap\Request\WFSRequest;
 
 class catalogCtrl extends jController
 {
+    /** @var int Maximum number of requests of a user to external services by hour */
+    protected const MAX_PROXY_REQUESTS_PER_HOUR = 2000;
+
     /**
      * List the repositories and projects the user can access.
      *
@@ -203,6 +206,17 @@ class catalogCtrl extends jController
             if ($host === '' || !in_array($host, $hosts, true)) {
                 return $this->error($error, 403, 'Only connected users can read this service');
             }
+        }
+
+        // The server is not an open proxy: a number of requests by user (or address) and hour
+        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
+        $limit = (new RequestCounter(jApp::tempPath('proxycounters/')))->count(
+            RequestCounter::userKey($login, (string) $this->request->getIP()),
+            self::MAX_PROXY_REQUESTS_PER_HOUR,
+            PHP_INT_MAX,
+        );
+        if ($limit !== null) {
+            return $this->error($error, 429, 'Too many requests to external services, try again later');
         }
 
         $services = lizmap::getServices();
