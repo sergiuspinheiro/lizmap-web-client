@@ -102,6 +102,7 @@ class modulesCtrl extends jController
             'maxRows' => $form->getData('maxRows'),
             'contextLength' => $form->getData('contextLength'),
             'requestsPerHour' => $form->getData('requestsPerHour'),
+            'simultaneousRequests' => $form->getData('simultaneousRequests'),
             'quotaSize' => $form->getData('quotaSize'),
             'quotaLayers' => $form->getData('quotaLayers'),
         ));

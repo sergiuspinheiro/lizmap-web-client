@@ -29,10 +29,13 @@ class ModulesConfig
     public const MODULES = array('catalog', 'layerCompare', 'overlay', 'aiAssistant');
 
     /** Settings of the AI assistant editable in the administration */
-    public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour');
+    public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests');
 
     /** Default number of requests to the AI assistant by user and hour */
     public const DEFAULT_REQUESTS_PER_HOUR = 60;
+
+    /** Default number of answers of the AI assistant computed at the same time on the server */
+    public const DEFAULT_SIMULTANEOUS_REQUESTS = 2;
 
     /** @var array<string, array> cache of the files read, by path */
     protected static $cache = array();
@@ -130,6 +133,17 @@ class ModulesConfig
     }
 
     /**
+     * Maximum number of answers of the AI assistant computed at the same time
+     * on the server: a local model answers one request after the other.
+     */
+    public function simultaneousRequests(): int
+    {
+        $value = (int) ($this->aiConfig()['simultaneousRequests'] ?? 0);
+
+        return $value > 0 ? $value : self::DEFAULT_SIMULTANEOUS_REQUESTS;
+    }
+
+    /**
      * Does the AI assistant have an API key, saved in the administration or
      * in localconfig.ini.php. The key itself is never displayed.
      */
@@ -187,6 +201,7 @@ class ModulesConfig
             'maxRows' => (string) ($ai['maxRows'] ?? '100'),
             'contextLength' => (string) ($ai['contextLength'] ?? '8192'),
             'requestsPerHour' => (string) $this->requestsPerHour(),
+            'simultaneousRequests' => (string) $this->simultaneousRequests(),
             'quotaSize' => (string) ($import['quotaSize'] ?? '20'),
             'quotaLayers' => (string) ($import['quotaLayers'] ?? '20'),
         );
@@ -234,6 +249,7 @@ class ModulesConfig
             'maxRows' => array(1, 2000),
             'contextLength' => array(2048, 131072),
             'requestsPerHour' => array(1, 10000),
+            'simultaneousRequests' => array(1, 50),
             'quotaSize' => array(1, 10000),
             'quotaLayers' => array(1, 10000),
         );
@@ -262,6 +278,7 @@ class ModulesConfig
             'maxRows' => $values['maxRows'],
             'contextLength' => $values['contextLength'],
             'requestsPerHour' => $values['requestsPerHour'],
+            'simultaneousRequests' => $values['simultaneousRequests'],
             // The key is not displayed: an empty field keeps the saved one
             'apiKey' => !empty($data['removeApiKey']) ? '' : ($apiKey !== '' ? $apiKey : ($current['apiKey'] ?? '')),
         );

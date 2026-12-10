@@ -39,6 +39,7 @@ class ModulesConfigTest extends TestCase
         $this->assertTrue($config->isEnabled('aiAssistant'));
         $this->assertEquals('30', $config->formValues()['quotaSize']);
         $this->assertEquals(ModulesConfig::DEFAULT_REQUESTS_PER_HOUR, $config->requestsPerHour());
+        $this->assertEquals(ModulesConfig::DEFAULT_SIMULTANEOUS_REQUESTS, $config->simultaneousRequests());
         $this->assertFalse($config->hasApiKey());
     }
 
@@ -49,8 +50,9 @@ class ModulesConfigTest extends TestCase
             'url' => 'file:///etc/passwd',
             'apiKey' => "key\nother=1",
             'maxFeatures' => 'abc',
+            'simultaneousRequests' => '0',
         ));
-        $this->assertEquals(array('provider', 'url', 'apiKey', 'maxFeatures'), $errors);
+        $this->assertEquals(array('provider', 'url', 'apiKey', 'maxFeatures', 'simultaneousRequests'), $errors);
         $this->assertFileDoesNotExist($this->file);
     }
 
@@ -64,6 +66,7 @@ class ModulesConfigTest extends TestCase
             'url' => '',
             'apiKey' => 'sk-test-123',
             'requestsPerHour' => '30',
+            'simultaneousRequests' => '1',
             'quotaSize' => '50',
         );
         $this->assertEquals(array(), $this->config()->save($data));
@@ -71,6 +74,7 @@ class ModulesConfigTest extends TestCase
         $this->assertFalse($config->isEnabled('layerCompare'));
         $this->assertTrue($config->hasApiKey());
         $this->assertEquals(30, $config->requestsPerHour());
+        $this->assertEquals(1, $config->simultaneousRequests());
         $this->assertEquals('claude', $config->aiConfig()['provider']);
         $this->assertEquals('claude-haiku-5-5', $config->formValues()['searchModel']);
         $this->assertEquals('sk-test-123', $config->aiConfig()['apiKey']);
