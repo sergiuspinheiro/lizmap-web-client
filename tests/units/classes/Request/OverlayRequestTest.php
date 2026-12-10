@@ -59,4 +59,13 @@ class OverlayRequestTest extends TestCase
         // The geometries are quoted
         $this->assertStringContainsString("\"1''\"", $cnx->sql);
     }
+
+    public function testCountPositions()
+    {
+        $this->assertEquals(1, OverlayRequest::countPositions(array(array('type' => 'Point', 'coordinates' => array(-9.2, 39.3)))));
+        $this->assertEquals(5, OverlayRequest::countPositions(array(
+            array('type' => 'Polygon', 'coordinates' => array(array(array(0, 0), array(1, 0), array(1, 1), array(0, 0)))),
+            array('type' => 'Point', 'coordinates' => array(2, 2)),
+        )));
+    }
 }

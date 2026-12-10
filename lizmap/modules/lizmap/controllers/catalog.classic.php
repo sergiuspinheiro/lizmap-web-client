@@ -28,6 +28,9 @@ class catalogCtrl extends jController
     /** @var int Maximum number of requests of a user to external services by hour */
     protected const MAX_PROXY_REQUESTS_PER_HOUR = 2000;
 
+    /** @var int Maximum number of searches of features of a user by hour */
+    protected const MAX_LOCATE_PER_HOUR = 300;
+
     /**
      * List the repositories and projects the user can access.
      *
@@ -507,7 +510,10 @@ class catalogCtrl extends jController
     protected function cachedCatalogIndex()
     {
         $login = jAuth::isConnected() ? jAuth::getUserSession()->login : '__anonymous';
-        $key = 'lizmapAiIndex_'.sha1($login);
+        // The groups in the key: a change of the groups of the user is seen at once
+        $groups = jAuth::isConnected() ? jAcl2DbUserGroup::getGroups() : array();
+        sort($groups);
+        $key = 'lizmapAiIndex_'.sha1($login."\n".implode(',', $groups));
 
         try {
             $cached = jCache::get($key);
@@ -523,7 +529,7 @@ class catalogCtrl extends jController
         $index = $this->withDocuments($this->catalogIndex());
 
         try {
-            jCache::set($key, json_encode($index), 900);
+            jCache::set($key, json_encode($index), 300);
         } catch (\Exception $e) {
             jLog::logEx($e, 'error');
         }
@@ -608,6 +614,15 @@ class catalogCtrl extends jController
         list($project, $layer) = $this->requestedLayer();
         if (!$layer || $layer['geometryType'] === 'none') {
             return $this->error($rep, 404, 'Unknown layer');
+        }
+        // Reading the features is long: a number of requests by user and hour
+        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
+        if ((new RequestCounter(jApp::tempPath('locatecounters/')))->count(
+            RequestCounter::userKey($login, (string) $this->request->getIP()),
+            self::MAX_LOCATE_PER_HOUR,
+            PHP_INT_MAX,
+        ) !== null) {
+            return $this->error($rep, 429, 'Too many requests, try again later');
         }
         session_write_close();
 

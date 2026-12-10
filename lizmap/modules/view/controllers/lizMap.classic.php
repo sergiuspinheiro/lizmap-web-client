@@ -213,6 +213,7 @@ class lizMapCtrl extends jController
             'ign' => jUrl::get('lizmap~ign:address'),
             'edition' => jUrl::get('lizmap~edition:getFeature'),
             'convert' => jUrl::get('lizmap~convert:index'),
+            'convertCrs' => jUrl::get('lizmap~convert:crs'),
             'editableFeatures' => jUrl::get('lizmap~edition:editableFeatures'),
             'unlinkChild' => jUrl::get('lizmap~edition:unlinkChild'),
             'permalink' => jUrl::getFull('view~map:index'),
@@ -329,7 +330,7 @@ class lizMapCtrl extends jController
                 'saveService' => jUrl::get('lizmap~userimport:saveService'),
                 'deleteService' => jUrl::get('lizmap~userimport:deleteService'),
                 // The temporary files kept in the browser are separated by user, without giving the login
-                'scope' => sha1('lizmap-import-'.jAuth::getUserSession()->login),
+                'scope' => \Lizmap\App\ServerSecret::identifier('lizmap-import', jAuth::getUserSession()->login),
             );
         }
 

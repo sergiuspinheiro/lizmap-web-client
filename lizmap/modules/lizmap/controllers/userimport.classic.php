@@ -117,6 +117,34 @@ class userimportCtrl extends jController
         if ($geojson === null) {
             return $this->error($rep, 400, 'Invalid GeoJSON');
         }
+        // One save at a time by user: the quota is checked and the file saved together
+        $lockDir = jApp::tempPath('userimport/');
+        jFile::createDir($lockDir);
+        $lock = fopen($lockDir.'user-'.hash('sha256', $this->login()).'.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX)) {
+            return $this->error($rep, 503, 'Server busy, try again');
+        }
+
+        try {
+            return $this->saveFile($rep, $title, $geojson, $quota);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /**
+     * Save a file of the current user, if the quota allows it.
+     *
+     * @param jResponseJson $rep
+     * @param string        $title   the title
+     * @param string        $geojson the GeoJSON
+     * @param array         $quota   the quota
+     *
+     * @return jResponseJson
+     */
+    protected function saveFile($rep, $title, $geojson, $quota)
+    {
         $usedSize = 0;
         $usedCount = 0;
         foreach ($this->userFiles() as $file) {

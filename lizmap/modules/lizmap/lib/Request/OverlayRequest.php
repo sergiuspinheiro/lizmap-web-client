@@ -20,6 +20,55 @@ namespace Lizmap\Request;
 
 class OverlayRequest extends WFSRequest
 {
+    /** Maximum duration of a query of the analysis, in milliseconds */
+    public const STATEMENT_TIMEOUT = 60000;
+
+    /** Maximum number of positions of the geometries of an analysis */
+    public const MAX_POSITIONS = 20000;
+
+    /**
+     * The number of positions of GeoJSON geometries.
+     *
+     * @param array $geometries GeoJSON geometries
+     *
+     * @return int
+     */
+    public static function countPositions(array $geometries)
+    {
+        $count = 0;
+        array_walk_recursive($geometries, static function ($value, $key) use (&$count) {
+            if (is_numeric($value) && is_int($key) && $key === 0) {
+                ++$count;
+            }
+        });
+
+        return $count;
+    }
+
+    /**
+     * Run a query with a bounded duration: a large area must not hold the database.
+     *
+     * @param \jDbConnection $cnx   the connection
+     * @param callable       $query runs the query
+     *
+     * @return mixed what the query gives
+     */
+    protected static function withTimeout($cnx, callable $query)
+    {
+        $bounded = method_exists($cnx, 'exec');
+        if ($bounded) {
+            $cnx->exec('SET statement_timeout = '.(int) self::STATEMENT_TIMEOUT);
+        }
+
+        try {
+            return $query();
+        } finally {
+            if ($bounded) {
+                $cnx->exec('RESET statement_timeout');
+            }
+        }
+    }
+
     /**
      * The area of an analysis: the union of the geometries, each one with a buffer.
      *
@@ -38,7 +87,9 @@ class OverlayRequest extends WFSRequest
             .' FROM (SELECT ST_Union(CASE WHEN '.$buffer.' > 0 THEN ST_Buffer(g::geography, '.$buffer.')::geometry ELSE g END) AS geom'
             .' FROM (SELECT ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(j), 4326)) AS g'
             .' FROM json_array_elements_text('.$cnx->quote($json).'::json) AS j) AS s) AS u';
-        $record = $cnx->query($sql)->fetch();
+        $record = self::withTimeout($cnx, static function () use ($cnx, $sql) {
+            return $cnx->query($sql)->fetch();
+        });
         if (!$record || !$record->geojson) {
             return null;
         }
@@ -114,7 +165,15 @@ class OverlayRequest extends WFSRequest
 
         $features = array();
         $truncated = false;
-        foreach ($cnx->query($sql) as $record) {
+        $records = self::withTimeout($cnx, static function () use ($cnx, $sql) {
+            $records = array();
+            foreach ($cnx->query($sql) as $record) {
+                $records[] = $record;
+            }
+
+            return $records;
+        });
+        foreach ($records as $record) {
             if (count($features) >= $maxFeatures) {
                 $truncated = true;
 

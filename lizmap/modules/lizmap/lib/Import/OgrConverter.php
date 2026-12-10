@@ -55,6 +55,9 @@ class OgrConverter
     /** @var string */
     protected $ogrinfo;
 
+    /** @var string */
+    protected $gdalsrsinfo;
+
     /** @var int Maximum size of the GeoJSON output, in bytes */
     protected $maxOutputSize;
 
@@ -74,6 +77,7 @@ class OgrConverter
         $prefix = $binDir ? rtrim($binDir, '/').'/' : '';
         $this->ogr2ogr = $prefix.'ogr2ogr';
         $this->ogrinfo = $prefix.'ogrinfo';
+        $this->gdalsrsinfo = $prefix.'gdalsrsinfo';
         $this->maxOutputSize = $maxOutputSize;
         $this->timeout = $timeout;
     }
@@ -88,6 +92,27 @@ class OgrConverter
         @exec(escapeshellarg($this->ogr2ogr).' --version 2>/dev/null', $output, $code);
 
         return $code === 0;
+    }
+
+    /**
+     * The proj4 definition of a coordinate reference system, from the PROJ
+     * database of the server: the browser does not ask a third party.
+     *
+     * @param string $code the code, like EPSG:3763
+     *
+     * @return null|string the definition, null if unknown
+     */
+    public function proj4($code)
+    {
+        if (!preg_match('/^EPSG:\d{4,6}$/', (string) $code)) {
+            return null;
+        }
+        $output = array();
+        $status = 1;
+        @exec($this->command($this->gdalsrsinfo, array('-o', 'proj4', $code)).' 2>/dev/null', $output, $status);
+        $definition = trim(implode(' ', $output));
+
+        return $status === 0 && str_starts_with($definition, '+proj=') ? $definition : null;
     }
 
     /**
