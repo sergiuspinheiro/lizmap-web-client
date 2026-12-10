@@ -50,6 +50,7 @@ describe('DatavizTraceConfig', function () {
         expect(trace.name).to.be.null
         expect(trace.unit).to.be.null
         expect(trace.axis).to.be.null
+        expect(trace.axisReversed).to.be.null
         expect(trace.type).to.be.null
         expect(trace.aggregation).to.be.null
     })
@@ -62,6 +63,7 @@ describe('DatavizTraceConfig', function () {
             "trace_name": "Average",
             "trace_unit": "°C",
             "trace_axis": "secondary",
+            "trace_axis_reversed": true,
             "trace_type": "scatter",
             "trace_aggregation": "avg"
         })
@@ -69,6 +71,7 @@ describe('DatavizTraceConfig', function () {
         expect(trace.name).to.be.eq("Average")
         expect(trace.unit).to.be.eq("°C")
         expect(trace.axis).to.be.eq("secondary")
+        expect(trace.axisReversed).to.be.true
         expect(trace.type).to.be.eq("scatter")
         expect(trace.aggregation).to.be.eq("avg")
     })
