@@ -220,7 +220,7 @@ var lizLayerActionButtons = function() {
                 // Export layer
                 if( options != '' && exportEnabled) {
                     html+= '        <dt>'+lizDict['layer.metadata.export.title']+'</dt>';
-                    html+= '<dd class="d-flex">';
+                    html+= '<dd class="d-flex exportLayer container">';
                     html+= '<select class="exportLayer form-select '+isBaselayer+'">';
                     html+= options;
                     html+= '</select>';
@@ -283,10 +283,21 @@ var lizLayerActionButtons = function() {
          * @param {LayerSelectionChanged} evt
          */
         const layerSelectionChanged = (evt) => {
+            const exportButton = document.querySelector('#sub-dock button.exportLayer');
+            // Check if the export is still here
+            if (exportButton === null) {
+                return;
+            }
             if (evt.selectedFeatures.length > 0 && evt.selectedFeatures.length <= attrLayerConfig.exportMaxFeatures) {
-                $('#sub-dock button.exportLayer').prop('disabled', false);
+                exportButton.disabled = false;
+                document.querySelector('#sub-dock .container.exportLayer').title = '';
             } else {
-                $('#sub-dock button.exportLayer').prop('disabled', true);
+                exportButton.disabled = true;
+                if (evt.selectedFeatures.length == 0) {
+                    document.querySelector('#sub-dock .container.exportLayer').title = lizDict['switcher.layer.export.warn.no.features'];
+                } else {
+                    document.querySelector('#sub-dock .container.exportLayer').title = lizDict['switcher.layer.export.warn.less.features'];
+                }
             }
         }
 
@@ -295,13 +306,21 @@ var lizLayerActionButtons = function() {
          * @param {LayerFilterChanged} evt
          */
         const layerFilterChanged = (evt) => {
-            if (layerState.isFiltered) {
-                const filteredFeaturesLength = lizMap.config.layers[lname]['filteredFeatures'].length;
-                if (filteredFeaturesLength > 0 && filteredFeaturesLength <= attrLayerConfig.exportMaxFeatures) {
-                    $('#sub-dock button.exportLayer').prop('disabled', false);
-                } else {
-                    $('#sub-dock button.exportLayer').prop('disabled', true);
-                }
+            if (!layerState.isFiltered) {
+                return;
+            }
+            const exportButton = document.querySelector('#sub-dock button.exportLayer');
+            // Check if the export is still here
+            if (exportButton === null) {
+                return;
+            }
+            const filteredFeaturesLength = lizMap.config.layers[evt.name]['filteredFeatures'].length;
+            if (filteredFeaturesLength > 0 && filteredFeaturesLength <= attrLayerConfig.exportMaxFeatures) {
+                document.querySelector('#sub-dock button.exportLayer').disabled = false;
+                document.querySelector('#sub-dock .container.exportLayer').title = '';
+            } else {
+                document.querySelector('#sub-dock button.exportLayer').disabled = true;
+                document.querySelector('#sub-dock .container.exportLayer').title = lizDict['switcher.layer.export.warn.no.features'];
             }
         }
 
@@ -316,16 +335,21 @@ var lizLayerActionButtons = function() {
                 // Check if layer has export limited
                 if (attrLayerConfig && attrLayerConfig.exportLimited) {
                     // Disable by default the export layer button because export is limited to some features.
-                    $('#sub-dock button.exportLayer').prop('disabled', true);
+                    document.querySelector('#sub-dock button.exportLayer').disabled = true;
+                    document.querySelector('#sub-dock .container.exportLayer').title = lizDict['switcher.layer.export.warn.no.features'];
                     // Check if there are already selected features to enable the export button
                     if (layerState.selectedFeatures.length > 0 && layerState.selectedFeatures.length <= attrLayerConfig.exportMaxFeatures) {
-                            $('#sub-dock button.exportLayer').prop('disabled', false);
+                        document.querySelector('#sub-dock button.exportLayer').disabled = false;
+                        document.querySelector('#sub-dock .container.exportLayer').title = '';
+                    } else if (layerState.selectedFeatures.length > attrLayerConfig.exportMaxFeatures) {
+                        document.querySelector('#sub-dock .container.exportLayer').title = lizDict['switcher.layer.export.warn.less.features'];
                     }
                     // Check if there are already filtered features to enable the export button
                     if (layerState.isFiltered) {
-                        const filteredFeaturesLength = config.layers[lname]['filteredFeatures'].length;
+                        const filteredFeaturesLength = lizMap.config.layers[layerName]['filteredFeatures'].length;
                         if (filteredFeaturesLength > 0 && filteredFeaturesLength <= attrLayerConfig.exportMaxFeatures) {
-                            $('#sub-dock button.exportLayer').prop('disabled', false);
+                            document.querySelector('#sub-dock button.exportLayer').disabled = false;
+                            document.querySelector('#sub-dock .container.exportLayer').title = '';
                         }
                     }
                     // Add listeners
@@ -357,6 +381,10 @@ var lizLayerActionButtons = function() {
     lizMap.events.on({
 
         'uicreated': function(){
+            // When true, apply the first map theme for its tree state and the
+            // mapthemechanged event only, keeping the layers visibility that the
+            // automatic permalink restored from the URL. See the activation below.
+            let keepPermalinkVisibility = false;
             initialConfig = lizMap.mainLizmap.initialConfig;
             lizmapState = lizMap.mainLizmap.state;
             lizmapMap = lizMap.mainLizmap.map;
@@ -380,6 +408,7 @@ var lizLayerActionButtons = function() {
 
                 // Handle theme switching
                 $('#theme-selector .dropdown-menu').on('click', 'button', function () {
+                    const preserveVisibility = keepPermalinkVisibility;
                     // Set theme as active
                     $('#theme-selector button').removeClass('active');
                     $(this).addClass('active');
@@ -418,18 +447,22 @@ var lizLayerActionButtons = function() {
                             const layerParams = themeSelected?.layers?.[item.layerConfig.id];
                             if (!layerParams) {
                                 // Layer not in theme: uncheck it
-                                item.checked = false;
+                                if (!preserveVisibility) {
+                                    item.checked = false;
+                                }
                                 item.expanded = false;
                                 continue;
                             }
 
                             const style = layerParams?.style;
-                            if (style) {
+                            if (style && !preserveVisibility) {
                                 item.wmsSelectedStyleName = style;
                             }
 
                             // Layer in theme: check it
-                            item.checked = true;
+                            if (!preserveVisibility) {
+                                item.checked = true;
+                            }
                             item.expanded = layerParams?.expanded === "1" || layerParams?.expanded === true;
 
                             // Handle legend node states (symbology categories)
@@ -447,13 +480,17 @@ var lizLayerActionButtons = function() {
                                         // Layer has checked-legend-nodes defined in theme:
                                         // Toggle rule checkbox based on layer configuration
                                         for (const symbol of symbologyChildren) {
-                                            symbol.checked = layerCheckedLegendNodes.includes(symbol.ruleKey);
+                                            if (!preserveVisibility) {
+                                                symbol.checked = layerCheckedLegendNodes.includes(symbol.ruleKey);
+                                            }
                                         }
                                     } else {
                                         // Layer in theme but no checked-legend-nodes defined:
                                         // Check all symbology children (default/full state)
                                         for (const symbol of symbologyChildren) {
-                                            symbol.checked = true;
+                                            if (!preserveVisibility) {
+                                                symbol.checked = true;
+                                            }
                                         }
                                     }
 
@@ -519,7 +556,9 @@ var lizLayerActionButtons = function() {
                                 continue; // Skip layers
                             }
 
-                            item.checked = isInList(checkedGroupNodes, item.wmsName, item.name);
+                            if (!preserveVisibility) {
+                                item.checked = isInList(checkedGroupNodes, item.wmsName, item.name);
+                            }
                             item.expanded = isInList(expandedGroupNodes, item.wmsName, item.name);
                         }
 
@@ -540,7 +579,7 @@ var lizLayerActionButtons = function() {
                             const shouldBeChecked = isInList(checkedGroupNodes, item.wmsName, item.name);
 
                             // If it's checked but not in the theme list, uncheck it
-                            if (!shouldBeChecked) {
+                            if (!shouldBeChecked && !preserveVisibility) {
                                 item.checked = false;
                             }
                         }
@@ -560,14 +599,18 @@ var lizLayerActionButtons = function() {
 
                         // Set baseLayers checked state
                         if (themeSelected?.checkedGroupNode?.includes("baselayers/project-background-color")) {
-                            lizmapState.baseLayers.selectedBaseLayerName = "project-background-color";
+                            if (!preserveVisibility) {
+                                lizmapState.baseLayers.selectedBaseLayerName = "project-background-color";
+                            }
                         } else {
                             for (const baseLayer of lizmapState.baseLayers.getBaseLayers()) {
                                 if (!baseLayer.layerConfig) {
                                     continue;
                                 }
                                 if (themeSelected?.layers?.[baseLayer.layerConfig.id]) {
-                                    lizmapState.baseLayers.selectedBaseLayerName = baseLayer.name;
+                                    if (!preserveVisibility) {
+                                        lizmapState.baseLayers.selectedBaseLayerName = baseLayer.name;
+                                    }
                                     break;
                                 }
                             }
@@ -590,18 +633,33 @@ var lizLayerActionButtons = function() {
                     }
                 );
 
+                if (lizmapPermalink === null) {
+                    lizmapPermalink = lizMap.mainLizmap.permalink;
+                }
+                const urlParameters = (new URL(document.location)).searchParams;
+                // An explicitly shared permalink (or a mapTheme parameter) defines the
+                // layers state and must fully win over the first map theme.
+                const explicitPermalinkInUrl = window.location.hash !== ''
+                    && !initialConfig.options.automatic_permalink
+                    && (!initialConfig.options.short_link_permalink || !!lizmapPermalink?.currentPermalinkProperties);
+                const explicitLayersStateInUrl = explicitPermalinkInUrl || urlParameters.has('mapTheme');
+                // The automatic permalink restores the layers state on every (re)load. The
+                // first map theme is still applied, but only for its tree state (expanded
+                // nodes, active theme, mapthemechanged event); it must not override the
+                // restored layers visibility.
+                const automaticPermalinkInUrl = !!initialConfig.options.automatic_permalink
+                    && window.location.hash !== '';
+
                 // Activate first map theme on load
-                if (initialConfig.options.activateFirstMapTheme) {
+                if (initialConfig.options.activateFirstMapTheme && !explicitLayersStateInUrl) {
                     // Prevent permalink from writing until after first theme is applied
-                    if (lizmapPermalink === null) {
-                        lizmapPermalink = lizMap.mainLizmap.permalink;
-                    }
                     if (lizmapPermalink) {
                         lizmapPermalink._suspendInitialWrite = true;
                     }
+                    keepPermalinkVisibility = automaticPermalinkInUrl;
                     document.querySelector('#theme-selector .dropdown-menu button:nth-child(1)').click();
+                    keepPermalinkVisibility = false;
                 }
-                const urlParameters = (new URL(document.location)).searchParams;
                 if (urlParameters.has('mapTheme')) {
                     const urlMapTheme = urlParameters.get('mapTheme');
                     document.querySelector('#theme-selector button[data-theme="'+urlMapTheme+'"]').click();

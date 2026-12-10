@@ -8,6 +8,7 @@
 
 import { mainLizmap, mainEventDispatcher } from '../modules/Globals.js';
 import { Utils } from '../modules/Utils.js';
+import { getPrintMainMapId, getPrintLayersParameters } from '../modules/PrintLayers.js';
 import { html, render } from 'lit-html';
 
 import { transformExtent } from 'ol/proj.js';
@@ -822,6 +823,15 @@ export default class FeatureToolbar extends HTMLElement {
             EXP_FILTER: '$id IN ('+ escapeFeatureId(this._fid) +')',
         };
 
+        // Print the selected base layer and the visible layers
+        // instead of the project default visibility
+        const template = mainLizmap.config?.printTemplates?.find(t => t?.title === templateName);
+        Object.assign(wmsParams, getPrintLayersParameters(
+            getPrintMainMapId(template),
+            mainLizmap.state.baseLayers.selectedBaseLayer,
+            mainLizmap.state.rootMapGroup,
+        ));
+
         // Custom labels
         this.querySelectorAll(
             '.custom-labels:not(.hide) .custom-label'
@@ -851,7 +861,17 @@ export default class FeatureToolbar extends HTMLElement {
 
             document.querySelector('#message .print-in-progress button').click();
         }, (errorEvent) => {
-            console.error(errorEvent)
+            console.error(errorEvent);
+            // Reset the atlas buttons, so that the user can print again
+            this.querySelectorAll('.feature-atlas button').forEach(element => {
+                element.disabled = false;
+                if (element.classList.contains('btn-print-launch')) {
+                    element.classList.remove('spinner');
+                }
+            });
+
+            // Close the "print in progress" message before displaying the error
+            document.querySelector('#message .print-in-progress button')?.click();
             mainLizmap._lizmap3.addMessage(
                 lizDict['print.error'],
                 'danger',
