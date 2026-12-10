@@ -76,6 +76,10 @@
         <label locale="admin~modules.requestsPerHour.label"/>
         <help locale="admin~modules.requestsPerHour.help"/>
     </input>
+    <input ref="simultaneousRequests" type="integer" minvalue="1" maxvalue="50">
+        <label locale="admin~modules.simultaneousRequests.label"/>
+        <help locale="admin~modules.simultaneousRequests.help"/>
+    </input>
 
     <!-- catalog import -->
     <input ref="quotaSize" type="integer" minvalue="1" maxvalue="10000">

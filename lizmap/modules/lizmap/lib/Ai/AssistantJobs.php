@@ -20,6 +20,15 @@ class AssistantJobs
     /** Time after which a job is deleted, in seconds */
     public const LIFETIME = 3600;
 
+    /** Time after which a running job is considered stopped, in seconds */
+    public const RUNNING_TIMEOUT = 360;
+
+    /** Refusal of a new job: the server already computes the maximum number of answers */
+    public const BUSY = 'busy';
+
+    /** Refusal of a new job: the owner already waits for an answer */
+    public const OWNER_RUNNING = 'running';
+
     /** @var string the directory of the jobs */
     protected $dir;
 
@@ -89,6 +98,65 @@ class AssistantJobs
         $this->write($id, array('owner' => hash('sha256', (string) $owner), 'state' => 'running', 'started' => time()));
 
         return $id;
+    }
+
+    /**
+     * Why a new job would be refused now: too many jobs running on the server,
+     * or a job of the same owner running.
+     *
+     * @param string $owner the owner of the new job
+     * @param int    $max   the maximum number of jobs running at the same time
+     *
+     * @return null|string BUSY, OWNER_RUNNING, or null when a job can start
+     */
+    public function refusal($owner, $max)
+    {
+        $running = 0;
+        $hash = hash('sha256', (string) $owner);
+        $limit = time() - self::RUNNING_TIMEOUT;
+        foreach (glob($this->dir.'*.json') ?: array() as $file) {
+            $job = json_decode((string) @file_get_contents($file), true);
+            if (!is_array($job) || ($job['state'] ?? '') !== 'running' || ($job['started'] ?? 0) < $limit) {
+                continue;
+            }
+            if (hash_equals((string) ($job['owner'] ?? ''), $hash)) {
+                return self::OWNER_RUNNING;
+            }
+            ++$running;
+        }
+
+        return $running >= max(1, (int) $max) ? self::BUSY : null;
+    }
+
+    /**
+     * Create a job if the limits allow it: the check and the creation are
+     * done under a lock, so that two requests cannot both take the last place.
+     *
+     * @param string $owner the owner of the job, e.g. the session id
+     * @param int    $max   the maximum number of jobs running at the same time
+     *
+     * @return array{0: null|string, 1: null|string} the job id, or null and the refusal (BUSY, OWNER_RUNNING)
+     */
+    public function createIfAllowed($owner, $max)
+    {
+        if (!is_dir($this->dir)) {
+            @mkdir($this->dir, 0775, true);
+        }
+        $lock = @fopen($this->dir.'.lock', 'c');
+        if ($lock) {
+            flock($lock, LOCK_EX);
+        }
+
+        try {
+            $refusal = $this->refusal($owner, $max);
+
+            return $refusal === null ? array($this->create($owner), null) : array(null, $refusal);
+        } finally {
+            if ($lock) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
     }
 
     /**
