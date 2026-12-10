@@ -61,6 +61,8 @@
 ;provider=ollama
 ;; the API key, or leave it empty and set the environment variable of PHP:
 ;; ANTHROPIC_API_KEY, OPENAI_API_KEY, MISTRAL_API_KEY or GEMINI_API_KEY. Not needed for ollama.
+;; The key goes only to its provider and URL: the key of the environment only to the official
+;; URL, and this key is not used when the administration sets another provider or URL
 ;apiKey=
 ;; the model: gemma3:4b by default with ollama, claude-opus-5-5 with claude,
 ;; required with the other providers
@@ -72,8 +74,10 @@
 ;searchModel=
 ;; let anonymous users use the assistant (each request has a cost)
 ;allowAnonymous=off
-;; send aggregated statistics of the attributes for the layer analysis (off: metadata only)
-;sendStatistics=on
+;; send aggregated statistics of the attributes for the layer analysis (off: metadata only),
+;; with the most frequent values of each field (personal data?): on by default with a local
+;; model only (ollama, or openai-compatible at a local address)
+;sendStatistics=
 ;; number of features read for the statistics
 ;maxFeatures=1000
 ;; send the features themselves (attributes and position) for the layer analysis,
@@ -83,3 +87,6 @@
 ;maxRows=100
 ;; context window of a local model (tokens): 4096 on a server with 4 GB of memory or less
 ;contextLength=8192
+;; requests by user (or address of an anonymous user) and hour, and by day for all the users
+;requestsPerHour=60
+;requestsPerDay=1000

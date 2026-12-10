@@ -29,7 +29,8 @@
  *     ; let anonymous users use the assistant (costs!)
  *     allowAnonymous=off
  *     ; send aggregated statistics of the attributes for the layer analysis
- *     sendStatistics=on
+ *     ; (on by default with a local model only)
+ *     sendStatistics=
  *     ; number of features read for the statistics
  *     maxFeatures=1000
  *
