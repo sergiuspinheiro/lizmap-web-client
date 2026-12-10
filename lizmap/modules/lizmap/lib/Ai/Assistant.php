@@ -76,6 +76,9 @@ class Assistant
      *           read in about 90 s by a server without GPU */
     public const MAX_LOCAL_CATALOG_LENGTH = 3000;
 
+    /** @var int Maximum number of tokens of an answer of Claude */
+    public const MAX_OUTPUT_TOKENS = 8000;
+
     /** @var int Maximum length of an abstract sent to the assistant */
     public const MAX_ABSTRACT_LENGTH = 300;
 
@@ -102,12 +105,15 @@ class Assistant
             $provider = self::DEFAULT_PROVIDER;
         }
         $settings = self::PROVIDERS[$provider];
-        $apiKey = trim((string) ($config['apiKey'] ?? ''));
-        if ($apiKey === '' && $settings['env'] !== '') {
-            $apiKey = (string) getenv($settings['env']);
-        }
         // ollamaUrl: name of the URL setting in the first version
         $url = trim((string) ($config['url'] ?? ($config['ollamaUrl'] ?? '')));
+        $apiKey = trim((string) ($config['apiKey'] ?? ''));
+        // The key of the environment goes only to the official URL of its provider:
+        // another URL set in the administration would receive it
+        if ($apiKey === '' && $settings['env'] !== ''
+            && ($url === '' || rtrim($url, '/') === $settings['url'])) {
+            $apiKey = (string) getenv($settings['env']);
+        }
         $this->config = array(
             'provider' => $provider,
             'url' => rtrim($url ?: $settings['url'], '/'),
@@ -117,14 +123,59 @@ class Assistant
             // Optional smaller and faster model for the search
             'searchModel' => trim((string) ($config['searchModel'] ?? '')),
             'allowAnonymous' => $bool($config['allowAnonymous'] ?? null, false),
-            'sendStatistics' => $bool($config['sendStatistics'] ?? null, true),
+            // The statistics of the attributes (their most frequent values) leave
+            // the server by default only to a local model
+            'sendStatistics' => $bool($config['sendStatistics'] ?? null, self::isLocal($provider, $url ?: $settings['url'])),
             'maxFeatures' => max(1, (int) ($config['maxFeatures'] ?? 1000)),
             // The features themselves leave the server only to a local model, unless set
-            'sendFeatures' => $bool($config['sendFeatures'] ?? null, $provider === 'ollama'),
+            'sendFeatures' => $bool($config['sendFeatures'] ?? null, self::isLocal($provider, $url ?: $settings['url'])),
             'maxRows' => max(1, (int) ($config['maxRows'] ?? 100)),
             // Context window of a local model, in tokens: the memory used grows with it
             'contextLength' => max(2048, (int) ($config['contextLength'] ?? 8192)),
         );
+    }
+
+    /**
+     * Is the model served on the server or the local network: Ollama, or an
+     * OpenAI compatible service at a local address (LM Studio, vLLM...).
+     *
+     * @param string $provider the provider, a key of PROVIDERS
+     * @param string $url      the API URL
+     *
+     * @return bool
+     */
+    public static function isLocal($provider, $url)
+    {
+        if ($provider === 'ollama') {
+            return true;
+        }
+        if ($provider !== 'openai-compatible') {
+            return false;
+        }
+        $host = strtolower(trim((string) parse_url((string) $url, PHP_URL_HOST), '[]'));
+        if ($host === '') {
+            return false;
+        }
+        if ($host === 'localhost' || str_ends_with($host, '.localhost') || str_ends_with($host, '.local')
+            || str_ends_with($host, '.internal') || !str_contains($host, '.') && !str_contains($host, ':')) {
+            return true;
+        }
+
+        return filter_var($host, FILTER_VALIDATE_IP) !== false
+            && !\Lizmap\Request\ExternalServiceProxy::isPublicIp($host);
+    }
+
+    /**
+     * A text read from the data, the documents or the user, to put inside the
+     * tags of a request: it cannot close the tag or open another one.
+     *
+     * @param string $text the text
+     *
+     * @return string
+     */
+    public static function untrusted($text)
+    {
+        return str_replace(array('<', '>'), array('‹', '›'), (string) $text);
     }
 
     /**
@@ -373,8 +424,8 @@ EOT;
                 $system,
                 array(
                     // The catalog is the same for the requests of a user: cached prefix
-                    array('type' => 'text', 'text' => "<catalog>\n".$catalog."\n</catalog>", 'cacheControl' => array('type' => 'ephemeral')),
-                    array('type' => 'text', 'text' => ($language !== '' ? 'language: '.$language."\n" : '')."<request>\n".$question."\n</request>"),
+                    array('type' => 'text', 'text' => "<catalog>\n".self::untrusted($catalog)."\n</catalog>", 'cacheControl' => array('type' => 'ephemeral')),
+                    array('type' => 'text', 'text' => ($language !== '' ? 'language: '.$language."\n" : '')."<request>\n".self::untrusted($question)."\n</request>"),
                 ),
                 $schema,
                 'low',
@@ -452,6 +503,56 @@ EOT;
     }
 
     /**
+     * The message of an error of the assistant for a user: the detail
+     * (addresses of the services, answer of the provider) only for the administrators.
+     *
+     * @param string $message  the message of the error
+     * @param bool   $detailed is the user an administrator
+     *
+     * @return string
+     */
+    public static function publicMessage($message, $detailed)
+    {
+        return $detailed ? (string) $message : 'The AI assistant request failed, see the lizmap admin log';
+    }
+
+    /**
+     * The articles cited by an answer which are not in the documents sent:
+     * the model may invent a rule, or follow an instruction found in the data.
+     *
+     * @param array                                            $data    the answer: answer, highlights
+     * @param list<array{collection: string, label: string}> $sources the parts of the documents sent
+     *
+     * @return list<string> the articles cited without source, like "20.º-A"
+     */
+    public static function unsupportedArticles(array $data, array $sources)
+    {
+        $normalize = static function ($number, $letter) {
+            return (int) $number.($letter !== '' ? '-'.strtoupper($letter) : '');
+        };
+        $known = array();
+        foreach ($sources as $source) {
+            if (preg_match('/^\s*(\d+)\s*\.?\s*[ºo°]?(?:\s*-\s*([A-Za-z]))?/u', (string) ($source['label'] ?? ''), $m)) {
+                $known[$normalize($m[1], $m[2] ?? '')] = true;
+            }
+        }
+        $texts = array((string) ($data['answer'] ?? ''));
+        foreach ((array) ($data['highlights'] ?? array()) as $item) {
+            $texts[] = is_array($item) ? (string) ($item['text'] ?? '') : (string) $item;
+        }
+        $unsupported = array();
+        preg_match_all('/\bart(?:igo|\.)?s?\s*(\d+)\s*\.?\s*[ºo°]?(?:\s*-\s*([A-Za-z])\b)?/iu', implode("\n", $texts), $matches, PREG_SET_ORDER);
+        foreach ($matches as $m) {
+            $key = $normalize($m[1], $m[2] ?? '');
+            if (!isset($known[$key])) {
+                $unsupported[$key] = str_replace('-', '.º-', $key).(str_contains($key, '-') ? '' : '.º');
+            }
+        }
+
+        return array_values($unsupported);
+    }
+
+    /**
      * Analyse a layer from its metadata and the statistics of its attributes.
      *
      * @param array      $layer      the layer, from layerIndexEntry()
@@ -505,7 +606,7 @@ EOT;
         $schema = $this->analysisSchema();
 
         $content = array(
-            array('type' => 'text', 'text' => "<layer>\n".json_encode($input, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n</layer>"),
+            array('type' => 'text', 'text' => "<layer>\n".self::untrusted(json_encode($input, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))."\n</layer>"),
         );
         if (is_array($sample) && ($sample['table'] ?? '') !== '') {
             $content[] = array('type' => 'text', 'text' => sprintf(
@@ -513,14 +614,14 @@ EOT;
                 $sample['read'],
                 $sample['rows'],
                 $sample['matched'],
-                $sample['table'],
+                self::untrusted($sample['table']),
             ));
         }
         if (trim((string) $documents) !== '') {
-            $content[] = array('type' => 'text', 'text' => "<documents>\n".$documents."\n</documents>");
+            $content[] = array('type' => 'text', 'text' => "<documents>\n".self::untrusted($documents)."\n</documents>");
         }
         if (trim((string) $question) !== '') {
-            $content[] = array('type' => 'text', 'text' => "<question>\n".$question."\n</question>");
+            $content[] = array('type' => 'text', 'text' => "<question>\n".self::untrusted($question)."\n</question>");
         }
 
         return $this->analysisResult($this->ask($system, $content, $schema, 'medium'));
@@ -557,23 +658,23 @@ EOT;
             'buffer_m' => (float) ($area['buffer'] ?? 0),
         );
         $content = array(
-            array('type' => 'text', 'text' => "<area>\n".json_encode($input, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n</area>"),
+            array('type' => 'text', 'text' => "<area>\n".self::untrusted(json_encode($input, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))."\n</area>"),
         );
         foreach ($layers as $layer) {
             $content[] = array('type' => 'text', 'text' => sprintf(
                 "<layer title=\"%s\" features=\"%d\" rows=\"%d\"%s>\n%s\n</layer>",
-                str_replace('"', "'", (string) $layer['title']),
+                str_replace('"', "'", self::untrusted($layer['title'])),
                 $layer['count'],
                 $layer['rows'],
                 $layer['truncated'] ? ' truncated="true"' : '',
-                $layer['table'],
+                self::untrusted($layer['table']),
             ));
         }
         if (trim((string) $documents) !== '') {
-            $content[] = array('type' => 'text', 'text' => "<documents>\n".$documents."\n</documents>");
+            $content[] = array('type' => 'text', 'text' => "<documents>\n".self::untrusted($documents)."\n</documents>");
         }
         if (trim((string) $question) !== '') {
-            $content[] = array('type' => 'text', 'text' => "<question>\n".$question."\n</question>");
+            $content[] = array('type' => 'text', 'text' => "<question>\n".self::untrusted($question)."\n</question>");
         }
 
         $schema = $this->analysisSchema();
@@ -1119,7 +1220,8 @@ EOT;
             $client = new \Anthropic\Client(apiKey: $this->config['apiKey']);
             $message = $client->beta->messages->create(
                 model: $this->config['model'],
-                maxTokens: 16000,
+                // The answers are short JSON documents: a bounded cost by request
+                maxTokens: self::MAX_OUTPUT_TOKENS,
                 system: $system,
                 messages: array(
                     array('role' => 'user', 'content' => $content),

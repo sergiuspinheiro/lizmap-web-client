@@ -2659,6 +2659,9 @@ export default class Catalog extends HTMLElement {
                             : lizDict['catalog.ai.nostatistics']}</p>
                     ${data.documents?.length ? html`<p class="catalog-ai-source">${lizDict['catalog.ai.documents']}
                         ${data.documents.map(doc => doc.collection + ' — ' + (/^\d/.test(doc.label) ? 'Art. ' : '') + doc.label).join('; ')}</p>` : ''}
+                    ${data.unsupported?.length ? html`<p class="catalog-ai-unsupported">${lizDict['catalog.ai.unsupported']}
+                        ${data.unsupported.map(label => 'Art. ' + label).join('; ')}</p>` : ''}
+                    <p class="catalog-ai-disclaimer">${lizDict['catalog.ai.disclaimer']}</p>
                 </div>` : ''}
         </div>`;
     }

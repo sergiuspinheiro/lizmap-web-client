@@ -5315,6 +5315,21 @@ lizmap-ai-assistant .catalog-ai-source {
   opacity: 0.8;
 }
 
+lizmap-catalog .catalog-ai-disclaimer,
+lizmap-overlay-analysis .catalog-ai-disclaimer {
+  margin: 4px 0 0;
+  font-size: 0.85em;
+  font-style: italic;
+  opacity: 0.75;
+}
+
+lizmap-catalog .catalog-ai-unsupported,
+lizmap-overlay-analysis .catalog-ai-unsupported {
+  margin: 4px 0 0;
+  font-size: 0.9em;
+  color: #8a5300;
+}
+
 lizmap-catalog .catalog-ai-error details,
 lizmap-ai-assistant .catalog-ai-error details {
   font-size: 0.85em;

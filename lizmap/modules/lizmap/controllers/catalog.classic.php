@@ -16,6 +16,7 @@ use Lizmap\Ai\AssistantException;
 use Lizmap\Ai\FeatureLocator;
 use Lizmap\Ai\FeatureSample;
 use Lizmap\Ai\LayerStatistics;
+use Lizmap\Ai\RequestCounter;
 use Lizmap\Documents\DocumentContext;
 use Lizmap\Documents\DocumentStore;
 use Lizmap\App\ModulesConfig;
@@ -383,6 +384,8 @@ class catalogCtrl extends jController
         try {
             $rep->data = $assistant->analyse($entry, $statistics, $question, jLocale::getCurrentLocale(), $sample, $documents['text']);
             $rep->data['documents'] = $documents['sources'];
+            // Articles cited without a document sent: invented, or asked by the data
+            $rep->data['unsupported'] = $hasDocuments ? Assistant::unsupportedArticles($rep->data, $documents['sources']) : array();
             $rep->data['statistics'] = $statistics;
             $rep->data['features'] = $sample ? array('rows' => $sample['rows'], 'read' => $sample['read']) : null;
             // The feature asked about: found on the map, so that the user can zoom to it
@@ -423,21 +426,8 @@ class catalogCtrl extends jController
         if (!$this->request->isPostMethod()) {
             return array(405, 'POST is required');
         }
-        // Limit the costs: a number of requests by hour and user session
-        $now = time();
-        $requests = array_filter(
-            $_SESSION['lizmapAiRequests'] ?? array(),
-            static function ($time) use ($now) {
-                return $time > $now - 3600;
-            }
-        );
-        if (count($requests) >= (new ModulesConfig())->requestsPerHour()) {
-            return array(429, 'Too many requests to the AI assistant, try again later');
-        }
-        $requests[] = $now;
-        $_SESSION['lizmapAiRequests'] = array_values($requests);
-
-        return null;
+        // Limit the costs: a number of requests by user and hour, and by day
+        return RequestCounter::checkCurrentUser((string) $this->request->getIP());
     }
 
     /**
@@ -785,7 +775,8 @@ class catalogCtrl extends jController
     {
         jLog::log('AI assistant: '.$e->getMessage(), 'lizmapadmin');
         $code = $e->getCode() >= 400 ? $e->getCode() : 502;
-        $this->error($rep, $code, $e->getMessage());
+        // The detail (addresses, answer of the provider) only for the administrators
+        $this->error($rep, $code, Assistant::publicMessage($e->getMessage(), jAcl2::check('lizmap.admin.services.view')));
         // A reason the user interface can explain in simple words
         $rep->data['reason'] = Assistant::errorReason($e->getMessage(), $e->getCode());
 
@@ -801,7 +792,7 @@ class catalogCtrl extends jController
      */
     protected function error($rep, $code, $message)
     {
-        $rep->setHttpStatus($code, $message);
+        $rep->setHttpStatus($code, \Lizmap\App\HttpStatus::phrase($code));
         $rep->data = array('error' => $message);
 
         return $rep;
