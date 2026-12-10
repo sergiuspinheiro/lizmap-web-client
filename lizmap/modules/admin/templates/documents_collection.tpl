@@ -34,7 +34,7 @@
 {if $canUpdate && count($collection['documents'])}
 <form method="post" action="{jurl 'admin~documents:deleteDocument'}" id="documents-bulk-documents" onsubmit="return confirm('{@admin~documents.confirm.selected@}');">
   <input type="hidden" name="token" value="{$token}">
-  <input type="hidden" name="collection" value="{$collection['id']}">
+  <input type="hidden" name="collection" value="{$collection['id']|eschtml}">
 </form>
 {/if}
 <table class="table">
@@ -53,16 +53,16 @@
     <tr>
       {if $canUpdate}<td><input type="checkbox" class="form-check-input" name="documents[]" value="{$document['id']|eschtml}" form="documents-bulk-documents" aria-label="{$document['title']|eschtml}"></td>{/if}
       <td><a href="{jurl 'admin~documents:document', array('collection' => $collection['id'], 'document' => $document['id'])}">{$document['title']|eschtml}</a></td>
-      <td>{$document['date']}</td>
-      <td>{$document['partCount']} {if $document['kind'] == 'articles'}{@admin~documents.kind.articles@}{else}{@admin~documents.kind.sections@}{/if}
+      <td>{$document['date']|eschtml}</td>
+      <td>{$document['partCount']|eschtml} {if $document['kind'] == 'articles'}{@admin~documents.kind.articles@}{else}{@admin~documents.kind.sections@}{/if}
         {if $document['revokedText']}<br><small>{@admin~documents.revoked@} {$document['revokedText']|eschtml}</small>{/if}</td>
       <td><a href="{jurl 'admin~documents:file', array('collection' => $collection['id'], 'document' => $document['id'])}" target="_blank">{$document['fileName']|eschtml}</a></td>
       {if $canUpdate}<td class="text-nowrap">
         <button type="button" class="btn btn-sm btn-outline-secondary documents-edit-toggle" data-target="document-edit-{$document['id']|eschtml}">{@admin~documents.edit@}</button>
         <form method="post" action="{jurl 'admin~documents:deleteDocument'}" class="d-inline" onsubmit="return confirm('{@admin~documents.confirm@}');">
           <input type="hidden" name="token" value="{$token}">
-          <input type="hidden" name="collection" value="{$collection['id']}">
-          <input type="hidden" name="document" value="{$document['id']}">
+          <input type="hidden" name="collection" value="{$collection['id']|eschtml}">
+          <input type="hidden" name="document" value="{$document['id']|eschtml}">
           <button type="submit" class="btn btn-sm btn-outline-danger">{@admin~documents.delete@}</button>
         </form>
       </td>{/if}
@@ -73,11 +73,11 @@
       <td colspan="5">
         <form method="post" action="{jurl 'admin~documents:saveDocument'}" class="row g-2">
           <input type="hidden" name="token" value="{$token}">
-          <input type="hidden" name="collection" value="{$collection['id']}">
+          <input type="hidden" name="collection" value="{$collection['id']|eschtml}">
           <input type="hidden" name="document" value="{$document['id']|eschtml}">
           <input type="hidden" name="back" value="collection">
           <div class="col-md-6"><input name="title" class="form-control" value="{$document['title']|eschtml}" maxlength="200" required aria-label="{@admin~documents.document.title@}"></div>
-          <div class="col-md-3"><input type="date" name="date" class="form-control" value="{$document['date']}" required aria-label="{@admin~documents.document.date@}"></div>
+          <div class="col-md-3"><input type="date" name="date" class="form-control" value="{$document['date']|eschtml}" required aria-label="{@admin~documents.document.date@}"></div>
           <div class="col-md-3 text-nowrap">
             <button type="submit" class="btn btn-sm btn-primary">{@admin~documents.save@}</button>
             <button type="button" class="btn btn-sm btn-outline-secondary documents-edit-toggle" data-target="document-edit-{$document['id']|eschtml}">{@admin~documents.cancel@}</button>
@@ -100,7 +100,7 @@
 <h3>{@admin~documents.document.new@}</h3>
 <form method="post" action="{jurl 'admin~documents:upload'}" enctype="multipart/form-data" class="mb-4">
   <input type="hidden" name="token" value="{$token}">
-  <input type="hidden" name="collection" value="{$collection['id']}">
+  <input type="hidden" name="collection" value="{$collection['id']|eschtml}">
   <table class="table services-table">
     <tr><th><label for="doc-file">{@admin~documents.document.file@}</label></th>
       <td><input id="doc-file" type="file" name="file" class="form-control" accept=".pdf,.txt,.md" required>
@@ -120,7 +120,7 @@
 {if $canUpdate && count($links)}
 <form method="post" action="{jurl 'admin~documents:deleteLink'}" id="documents-bulk-links" onsubmit="return confirm('{@admin~documents.confirm.selected@}');">
   <input type="hidden" name="token" value="{$token}">
-  <input type="hidden" name="collection" value="{$collection['id']}">
+  <input type="hidden" name="collection" value="{$collection['id']|eschtml}">
 </form>
 {/if}
 <table class="table">
@@ -148,8 +148,8 @@
         <button type="button" class="btn btn-sm btn-outline-secondary documents-link-edit" data-link="{$link['json']|eschtml}">{@admin~documents.link.edit@}</button>
         <form method="post" action="{jurl 'admin~documents:deleteLink'}" class="d-inline" onsubmit="return confirm('{@admin~documents.confirm@}');">
           <input type="hidden" name="token" value="{$token}">
-          <input type="hidden" name="collection" value="{$collection['id']}">
-          <input type="hidden" name="link" value="{$link['id']}">
+          <input type="hidden" name="collection" value="{$collection['id']|eschtml}">
+          <input type="hidden" name="link" value="{$link['id']|eschtml}">
           <button type="submit" class="btn btn-sm btn-outline-danger">{@admin~documents.delete@}</button>
         </form>
       </td>{/if}
@@ -165,9 +165,9 @@
 
 {if $canUpdate}
 <h3 id="link-form-title" data-new="{@admin~documents.link.new@}" data-edit="{@admin~documents.link.editing@}">{@admin~documents.link.new@}</h3>
-<form method="post" action="{jurl 'admin~documents:addLink'}" class="mb-4" id="documents-link-form" data-layers-url="{$layersUrl}" data-values-url="{$valuesUrl}" data-values-label="{@admin~documents.link.values.count@}">
+<form method="post" action="{jurl 'admin~documents:addLink'}" class="mb-4" id="documents-link-form" data-layers-url="{$layersUrl|eschtml}" data-values-url="{$valuesUrl|eschtml}" data-values-label="{@admin~documents.link.values.count@}">
   <input type="hidden" name="token" value="{$token}">
-  <input type="hidden" name="collection" value="{$collection['id']}">
+  <input type="hidden" name="collection" value="{$collection['id']|eschtml}">
   <input type="hidden" name="link" id="link-id" value="">
   <table class="table services-table">
     <tr><th><label for="link-map">{@admin~documents.link.map@}</label></th>
@@ -400,7 +400,7 @@
 <h2>{@admin~documents.collection.delete@}</h2>
 <form method="post" action="{jurl 'admin~documents:deleteCollection'}" onsubmit="return confirm('{@admin~documents.confirm@}');">
   <input type="hidden" name="token" value="{$token}">
-  <input type="hidden" name="id" value="{$collection['id']}">
+  <input type="hidden" name="id" value="{$collection['id']|eschtml}">
   <button type="submit" class="btn btn-outline-danger">{@admin~documents.collection.delete@}</button>
 </form>
 {/if}
