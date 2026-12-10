@@ -60,6 +60,9 @@ class convertCtrl extends jController
             // An empty $_FILES may come from a request bigger than post_max_size
             return $this->error($rep, 400, 'No file, or the file is bigger than the server limit ('.ini_get('post_max_size').')');
         }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
+        }
         $file = $_FILES['file'];
         if (in_array($file['error'], array(UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE))) {
             return $this->error($rep, 413, 'The file is bigger than the server upload limit ('.ini_get('upload_max_filesize').')');
