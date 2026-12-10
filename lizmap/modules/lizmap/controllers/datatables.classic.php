@@ -67,6 +67,16 @@ class datatablesCtrl extends jController
     private $DTSearchBuilder;
 
     /**
+     * @var string Value of the quick search on all the columns
+     */
+    private $searchValue = '';
+
+    /**
+     * @var string[] the columns not searched by the quick search, because too many labels match the search
+     */
+    private $quickSearchSkippedColumns = array();
+
+    /**
      * @var null|string srs code
      */
     private $srsName;
@@ -163,6 +173,12 @@ class datatablesCtrl extends jController
         $this->DTOrder = $this->param('order');
         $this->DTColumns = $this->param('columns');
         $this->DTSearchBuilder = $this->param('searchBuilder');
+        // Quick search on all the columns, sent by DataTables as search[value]
+        $search = $this->param('search');
+        $this->searchValue = '';
+        if (is_array($search) && isset($search['value']) && is_string($search['value'])) {
+            $this->searchValue = trim($search['value']);
+        }
         $this->filteredFeatureIDs = $this->param('filteredfeatureids') ? explode(',', $this->param('filteredfeatureids')) : array();
         $this->srsName = $this->param('srsname');
         $this->bbox = $this->param('bbox') && $this->srsName ? explode(',', $this->param('bbox')) : array();
@@ -192,6 +208,338 @@ class datatablesCtrl extends jController
 
         return $expFilter;
 
+    }
+
+    /**
+     * Get the columns searched by the quick search.
+     *
+     * The columns are the DataTables columns which are searchable and published
+     * in WFS, as the client can not be trusted.
+     *
+     * @param qgisVectorLayer $layer the layer
+     *
+     * @return string[] the names of the searched columns
+     */
+    private function getQuickSearchColumns(qgisVectorLayer $layer): array
+    {
+        if (!is_array($this->DTColumns)) {
+            return array();
+        }
+
+        $wfsFields = $layer->getWfsFields();
+        $columns = array();
+        foreach ($this->DTColumns as $column) {
+            // A column without data or not searchable
+            if (!is_array($column) || !isset($column['data']) || !is_string($column['data'])) {
+                continue;
+            }
+            if (isset($column['searchable'])
+                && ($column['searchable'] === false || $column['searchable'] === 'false')) {
+                continue;
+            }
+            // Only the fields published in WFS
+            if (in_array($column['data'], $wfsFields, true) && !in_array($column['data'], $columns, true)) {
+                $columns[] = $column['data'];
+            }
+        }
+
+        return $columns;
+    }
+
+    /**
+     * Get the labels of the searched columns displayed with labels in the table.
+     *
+     * The labels of the value maps are stored in the project. For the value relations
+     * and the relation references, only the labels matching the quick search are requested
+     * in the source layer. If there are too many, the column is not searched and is added
+     * to the skipped columns. If they can not be requested, e.g. the source layer is not
+     * published in WFS, or for the value relations with multiple values, the codes are
+     * searched as for the other columns.
+     *
+     * @param Project         $lproj   the project
+     * @param qgisVectorLayer $layer   the layer
+     * @param string[]        $columns the names of the searched columns
+     *
+     * @return array<string, array> the labels indexed by code, for each column with labels
+     */
+    private function getQuickSearchLabeledValues(Project $lproj, qgisVectorLayer $layer, array $columns): array
+    {
+        $fieldsConfig = $lproj->getLayersLabeledFieldsConfig()[$layer->getName()] ?? array();
+        if (!is_array($fieldsConfig)) {
+            return array();
+        }
+
+        $labeledValues = array();
+        foreach ($columns as $column) {
+            $fieldConfig = $fieldsConfig[$column] ?? null;
+            if (!is_array($fieldConfig)) {
+                continue;
+            }
+            $type = $fieldConfig['type'] ?? '';
+
+            // Value map: the labels are in the project
+            if ($type === 'ValueMap') {
+                if (!empty($fieldConfig['data']) && is_array($fieldConfig['data'])) {
+                    $labeledValues[$column] = $fieldConfig['data'];
+                }
+
+                continue;
+            }
+
+            // Value relation with a single value or relation reference: the labels are in the source layer
+            if ($type === 'RelationReference' || ($type === 'ValueRelation' && empty($fieldConfig['allow_multi']))) {
+                $labels = $this->getSourceLayerLabels($lproj, $fieldConfig);
+                if ($labels === null) {
+                    continue;
+                }
+                if (count($labels) > DataTables::QUICK_SEARCH_MAX_LABELS) {
+                    // Too many labels: the column is not searched
+                    $this->quickSearchSkippedColumns[] = $column;
+                    $labels = array();
+                }
+                $labeledValues[$column] = $labels;
+            }
+        }
+
+        return $labeledValues;
+    }
+
+    /**
+     * Get the labels of the source layer of a value relation or of a relation reference
+     * matching the quick search.
+     *
+     * At most DataTables::QUICK_SEARCH_MAX_LABELS + 1 labels are requested, to know if
+     * there are too many. The filter expression of the value relation is not used: it often
+     * depends on the form, and only the codes stored in the layer can be found.
+     *
+     * @param Project $lproj       the project
+     * @param array   $fieldConfig the configuration of the field with labels, with the keys
+     *                             source_layer_id, code_field and label_field
+     *
+     * @return null|array<string, string> the labels indexed by code, or null if they can not be requested
+     */
+    private function getSourceLayerLabels(Project $lproj, array $fieldConfig): ?array
+    {
+        // The source layer, with the code and the label fields published in WFS
+        $sourceLayer = $lproj->getLayer($fieldConfig['source_layer_id'] ?? '');
+        if (!$sourceLayer instanceof qgisVectorLayer) {
+            return null;
+        }
+        $codeField = $fieldConfig['code_field'] ?? '';
+        $labelField = $fieldConfig['label_field'] ?? '';
+        $wfsFields = $sourceLayer->getWfsFields();
+        if (!is_string($codeField) || !is_string($labelField)
+            || !in_array($codeField, $wfsFields, true) || !in_array($labelField, $wfsFields, true)) {
+            return null;
+        }
+
+        // The filter on the label, run as SQL by Lizmap if possible
+        $dbFieldTypes = $this->getQuickSearchDbFieldTypes(
+            $lproj,
+            $sourceLayer,
+            array('PROPERTYNAME' => $codeField.','.$labelField, 'GEOMETRYNAME' => 'none')
+        );
+        $unaccentFunction = ($dbFieldTypes !== null) ? $this->getUnaccentFunction($sourceLayer) : null;
+        $filter = DataTables::buildLabelSearchExpression($this->searchValue, $labelField, $dbFieldTypes, $unaccentFunction);
+        if ($filter === '') {
+            return null;
+        }
+
+        // Request the codes and the labels
+        $wfsParams = WFSRequest::buildGetFeatureParameters(
+            $sourceLayer->getWfsTypeName(),
+            array(
+                'PROPERTYNAME' => $codeField.','.$labelField,
+                'GEOMETRYNAME' => 'none',
+                'EXP_FILTER' => $filter,
+                'MAXFEATURES' => (string) (DataTables::QUICK_SEARCH_MAX_LABELS + 1),
+            )
+        );
+        $wfsrequest = new WFSRequest($lproj, $wfsParams, lizmap::getServices());
+        $wfsresponse = $wfsrequest->process();
+        if ($wfsresponse->getCode() >= 400
+            || !str_contains(strtolower($wfsresponse->getMime()), 'application/vnd.geo+json')) {
+            return null;
+        }
+        $data = json_decode($wfsresponse->getBodyAsString(), true);
+        if (!is_array($data) || !isset($data['features']) || !is_array($data['features'])) {
+            return null;
+        }
+
+        // The labels indexed by code
+        $labels = array();
+        foreach ($data['features'] as $feature) {
+            $properties = $feature['properties'] ?? null;
+            if (!is_array($properties) || !isset($properties[$codeField], $properties[$labelField])) {
+                continue;
+            }
+            if (!is_scalar($properties[$codeField]) || !is_scalar($properties[$labelField])) {
+                continue;
+            }
+            $labels[(string) $properties[$codeField]] = (string) $properties[$labelField];
+        }
+
+        return $labels;
+    }
+
+    /**
+     * Get the PostgreSQL types of the layer fields, if the WFS request is run as SQL by Lizmap.
+     *
+     * The GetFeature request decides, see WFSRequest::getSqlTableFields(). When the fields
+     * types are returned, the quick search can use database functions, not known by QGIS Server.
+     *
+     * @param Project               $lproj           the project
+     * @param qgisVectorLayer       $layer           the layer
+     * @param array<string, string> $otherParameters the GetFeature parameters, except the type name
+     *
+     * @return null|array<string, string> the type of each WFS table field,
+     *                                    or null if the request is evaluated by QGIS Server
+     */
+    private function getQuickSearchDbFieldTypes(Project $lproj, qgisVectorLayer $layer, array $otherParameters): ?array
+    {
+        // The table fields, if the request is run as SQL
+        $wfsParams = WFSRequest::buildGetFeatureParameters($layer->getWfsTypeName(), $otherParameters);
+        $wfsrequest = new WFSRequest($lproj, $wfsParams, lizmap::getServices());
+
+        try {
+            $dbFields = $wfsrequest->getSqlTableFields();
+        } catch (Exception $e) {
+            jLog::logEx($e, 'lizmapadmin');
+
+            return null;
+        }
+        if ($dbFields === null) {
+            return null;
+        }
+
+        // The types of the WFS fields stored in the table
+        $types = array();
+        foreach ($layer->getWfsFields() as $field) {
+            if (array_key_exists($field, $dbFields)) {
+                $types[$field] = $dbFields[$field]->type;
+            }
+        }
+
+        return $types;
+    }
+
+    /**
+     * Get the PostgreSQL function removing the accents, if it exists in the layer database.
+     *
+     * The f_unaccent immutable function, advised by the Lizmap documentation, is preferred,
+     * as it can be used in an index. It is searched with the search path of the layer connection.
+     *
+     * @param qgisVectorLayer $layer the PostgreSQL layer
+     *
+     * @return null|string the function name, f_unaccent or unaccent, or null
+     */
+    private function getUnaccentFunction(qgisVectorLayer $layer): ?string
+    {
+        try {
+            $cnx = $layer->getDatasourceConnection();
+            $sql = "SELECT CASE
+                WHEN to_regprocedure('f_unaccent(text)') IS NOT NULL THEN 'f_unaccent'
+                WHEN to_regprocedure('unaccent(text)') IS NOT NULL THEN 'unaccent'
+                ELSE '' END AS fn";
+            $result = $cnx->query($sql)->fetch();
+        } catch (Exception $e) {
+            jLog::logEx($e, 'lizmapadmin');
+
+            return null;
+        }
+
+        if (is_object($result) && in_array($result->fn, array('f_unaccent', 'unaccent'), true)) {
+            return $result->fn;
+        }
+
+        return null;
+    }
+
+    /**
+     * Get the number of features of a layer.
+     *
+     * @param Project $lproj    the project
+     * @param string  $typeName the WFS type name of the layer
+     *
+     * @return null|int the number of features, or null if the request failed
+     */
+    private function getFeatureCount(Project $lproj, string $typeName): ?int
+    {
+        $wfsParams = array_merge(
+            WFSRequest::buildGetFeatureParameters($typeName),
+            WFSRequest::$hitsGetFeatureParameters
+        );
+        $wfsrequest = new WFSRequest($lproj, $wfsParams, lizmap::getServices());
+        $wfsresponse = $wfsrequest->process();
+        if ($wfsresponse->getCode() >= 400
+            || !str_contains(strtolower($wfsresponse->getMime()), 'application/vnd.geo+json')) {
+            return null;
+        }
+
+        $hitsData = json_decode($wfsresponse->getBodyAsString());
+        if (!is_object($hitsData) || !property_exists($hitsData, 'numberOfFeatures')) {
+            return null;
+        }
+
+        return (int) $hitsData->numberOfFeatures;
+    }
+
+    /**
+     * Add the quick search on all the columns to the expression filter.
+     *
+     * The quick search is disabled for the layers evaluated by QGIS Server above
+     * DataTables::QUICK_SEARCH_MAX_FEATURES features. When it is disabled, the search is ignored.
+     *
+     * @param Project         $lproj        the project
+     * @param qgisVectorLayer $layer        the layer
+     * @param null|int        $featureCount the number of features of the layer, requested if null and needed
+     *
+     * @return bool true if the quick search is enabled for the layer
+     */
+    private function applyQuickSearch(Project $lproj, qgisVectorLayer $layer, ?int $featureCount = null): bool
+    {
+        $columns = $this->getQuickSearchColumns($layer);
+        $dbFieldTypes = $this->getQuickSearchDbFieldTypes(
+            $lproj,
+            $layer,
+            $this->expFilter ? array('EXP_FILTER' => (string) $this->expFilter) : array()
+        );
+        $sqlQuery = ($dbFieldTypes !== null);
+
+        // Only the columns which can be searched
+        if ($sqlQuery) {
+            $columns = array_values(array_filter($columns, function ($column) use ($dbFieldTypes) {
+                return isset($dbFieldTypes[$column]) && DataTables::isQuickSearchDbType($dbFieldTypes[$column]);
+            }));
+        }
+
+        // The number of features is only needed to search a layer evaluated by QGIS Server
+        if ($featureCount === null) {
+            $featureCount = 0;
+            if (!$sqlQuery && $this->searchValue !== '') {
+                $featureCount = $this->getFeatureCount($lproj, $layer->getWfsTypeName());
+                if ($featureCount === null) {
+                    return false;
+                }
+            }
+        }
+
+        $enabled = DataTables::isQuickSearchEnabled($sqlQuery, $featureCount, count($columns));
+
+        // Nothing to search or search disabled
+        if ($this->searchValue === '' || !$enabled) {
+            return $enabled;
+        }
+
+        // Build the expression, without accents if possible, on the labels of the columns with labels
+        $unaccentFunction = $sqlQuery ? $this->getUnaccentFunction($layer) : null;
+        $labeledValues = $this->getQuickSearchLabeledValues($lproj, $layer, $columns);
+        $searchFilter = DataTables::buildQuickSearchExpression($this->searchValue, $columns, $dbFieldTypes, $unaccentFunction, $labeledValues);
+        if ($searchFilter) {
+            $this->expFilter = !$this->expFilter ? $searchFilter : "( {$this->expFilter} ) AND ( {$searchFilter} )";
+        }
+
+        return $enabled;
     }
 
     public function index()
@@ -281,8 +629,15 @@ class datatablesCtrl extends jController
             $recordsFiltered = count($this->filteredFeatureIDs);
         }
 
+        // Quick search on all the columns, depending on the size of the layer
+        $quickSearchEnabled = $this->applyQuickSearch($lproj, $layer, (int) $hits);
+
         if ($this->expFilter) {
             $wfsParamsData['EXP_FILTER'] = $this->expFilter;
+        }
+
+        if ($this->srsName) {
+            $wfsParamsData['SRSNAME'] = $this->srsName;
         }
 
         // Handle filter by extent
@@ -290,7 +645,6 @@ class datatablesCtrl extends jController
             // Add parameters to get features in the bounding box (paginated)
             $bboxString = implode(',', $this->bbox);
             $wfsParamsData['BBOX'] = $bboxString;
-            $wfsParamsData['SRSNAME'] = $this->srsName;
         }
 
         $wfsParamsPaginated = array(
@@ -350,6 +704,10 @@ class datatablesCtrl extends jController
             'recordsFiltered' => (int) $recordsFiltered,
             'data' => json_decode($featureData),
             'editableFeatures' => $editableFeaturesRep,
+            'quickSearch' => array(
+                'enabled' => $quickSearchEnabled,
+                'skippedColumns' => $this->quickSearchSkippedColumns,
+            ),
         );
 
         $rep->data = $returnedData;
@@ -410,6 +768,9 @@ class datatablesCtrl extends jController
         $pointGeom = $layerCfg->geometryType == 'point';
 
         $typeName = $layer->getWfsTypeName();
+
+        // Quick search on all the columns, as for the features displayed in the table
+        $this->applyQuickSearch($lproj, $layer);
 
         $wfsParamsData = WFSRequest::buildGetFeatureParameters($typeName);
 
@@ -608,6 +969,9 @@ class datatablesCtrl extends jController
         }
 
         $typeName = $layer->getWfsTypeName();
+
+        // Quick search on all the columns, as for the features displayed in the table
+        $this->applyQuickSearch($lproj, $layer);
 
         $wfsParamsData = WFSRequest::buildGetFeatureParameters($typeName);
 

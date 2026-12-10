@@ -13,6 +13,7 @@ import {
     SnapModes, snapCandidateLayers, fetchSnapFeatures, computeSnapPoints, tracePath,
     EXTERNAL_PREFIX, externalSnapLayers, externalSnapFeatures,
     readSnapSettings, saveSnapSettings,
+    EDITION_DRAWINGS_ID, drawingSnapFeatures,
 } from './SnapTargets.js';
 
 /**
@@ -43,14 +44,16 @@ export default class Snapping {
      * @param {TreeRootState} layerTree    - Root tree layer group
      * @param {object}        lizmap3      - The old lizmap object
      * @param {object[]}      featureTypes - WFS feature types
+     * @param {object}        [digitizing] - The digitizing module, to snap to the drawings
      */
-    constructor(edition, rootMapGroup, layerTree, lizmap3, featureTypes = []) {
+    constructor(edition, rootMapGroup, layerTree, lizmap3, featureTypes = [], digitizing = null) {
 
         this._edition = edition;
         this._rootMapGroup = rootMapGroup;
         this._layerTree = layerTree;
         this._lizmap3 = lizmap3;
         this._featureTypes = featureTypes;
+        this._digitizing = digitizing;
 
         this._active = false;
         this._snapLayersRefreshable = false;
@@ -69,6 +72,9 @@ export default class Snapping {
         this._wfsErrorNotified = false;
         this._fetchedFeatures = [];
         this._requestId = 0;
+        // Delay before reloading the snap data after the map has moved or the drawings changed
+        this._refreshDelay = 500;
+        this._refreshTimeout = null;
 
         // Layer to store snap features (vertices and segments)
         const snapLayer = new OpenLayers.Layer.Vector('snaplayer', {
@@ -167,8 +173,27 @@ export default class Snapping {
         this._setSnapLayersRefreshable = () => {
             if(this._active){
                 this.snapLayersRefreshable = true;
+                // The snap data is restricted to the map extent and to a maximum
+                // number of features: reload it for the new extent, otherwise
+                // a snap activated on a wide extent (e.g. with snap_on_start)
+                // keeps features far from the area the user zoomed to.
+                clearTimeout(this._refreshTimeout);
+                this._refreshTimeout = setTimeout(() => {
+                    this._refreshTimeout = null;
+                    if (this._active) {
+                        this.getSnappingData();
+                    }
+                }, this._refreshDelay);
             }
         }
+
+        // The drawings changed: reload them when the snapping uses them
+        this._onDrawingsChanged = () => {
+            if (this._config !== undefined && this._snapToggled[EDITION_DRAWINGS_ID]) {
+                this._setSnapLayersRefreshable();
+            }
+        }
+        this._digitizing?._drawSource?.on?.('change', this._onDrawingsChanged);
 
         this._setSnapLayersVisibility = () => {
             if (this._config === undefined) {
@@ -236,6 +261,8 @@ export default class Snapping {
                     );
                     this._pendingMapReadyListener = null;
                 }
+                clearTimeout(this._refreshTimeout);
+                this._refreshTimeout = null;
                 this.active = false;
                 this._snapLayer.destroyFeatures();
                 this._snapPointsLayer.destroyFeatures();
@@ -259,9 +286,11 @@ export default class Snapping {
      */
     _sortSnapLayers() {
         const byTitle = (a, b) => this.getLayerTitle(a).localeCompare(this.getLayerTitle(b));
-        const visible = this._snapLayers.filter(id => this._snapEnabled[id]).sort(byTitle);
-        const hidden = this._snapLayers.filter(id => !this._snapEnabled[id]).sort(byTitle);
-        this._snapLayers = visible.concat(hidden);
+        const others = this._snapLayers.filter(id => id !== EDITION_DRAWINGS_ID);
+        const visible = others.filter(id => this._snapEnabled[id]).sort(byTitle);
+        const hidden = others.filter(id => !this._snapEnabled[id]).sort(byTitle);
+        const drawings = this._snapLayers.includes(EDITION_DRAWINGS_ID) ? [EDITION_DRAWINGS_ID] : [];
+        this._snapLayers = drawings.concat(visible, hidden);
     }
 
     /**
@@ -289,8 +318,9 @@ export default class Snapping {
         const configuredLayers = Array.isArray(editionLayerConfig.snap_layers) ? editionLayerConfig.snap_layers : [];
         const hasConfig = configuredLayers.length > 0;
 
-        // All the layers the user can snap to
-        const layers = [...configuredLayers];
+        // All the layers the user can snap to, the drawings first
+        const layers = this._digitizing ? [EDITION_DRAWINGS_ID] : [];
+        layers.push(...configuredLayers);
         for (const layer of snapCandidateLayers(this._lizmap3, this._featureTypes)) {
             if (!layers.includes(layer.id)) {
                 layers.push(layer.id);
@@ -300,7 +330,7 @@ export default class Snapping {
         for (const layer of this._externalLayers()) {
             layers.push(layer.id);
         }
-        if (layers.length === 0) {
+        if (layers.length === 0 || (layers.length === 1 && layers[0] === EDITION_DRAWINGS_ID)) {
             return;
         }
         this._snapLayers = layers;
@@ -572,12 +602,15 @@ export default class Snapping {
         };
 
         const requests = currentSnapLayers.map(layerId =>
-            (layerId.startsWith(EXTERNAL_PREFIX)
+            (layerId === EDITION_DRAWINGS_ID
+                // the drawings of the draw tools
+                ? Promise.resolve(drawingSnapFeatures(this._digitizing, options.extent))
+                : layerId.startsWith(EXTERNAL_PREFIX)
                 // the features of the loaded files and external services are already on the map
-                ? Promise.resolve(externalSnapFeatures(
-                    this._externalLayers().find(l => l.id === layerId)?.state, options.extent
-                ))
-                : fetchSnapFeatures(this._lizmap3, layerId, options)
+                    ? Promise.resolve(externalSnapFeatures(
+                        this._externalLayers().find(l => l.id === layerId)?.state, options.extent
+                    ))
+                    : fetchSnapFeatures(this._lizmap3, layerId, options)
             ).then(features => {
                 if (requestId !== this._requestId) {
                     return;
@@ -614,6 +647,9 @@ export default class Snapping {
      * @returns {boolean} the layer visibility
      */
     getLayerTreeVisibility(layerId){
+        if (layerId === EDITION_DRAWINGS_ID) {
+            return true;
+        }
         if (layerId.startsWith(EXTERNAL_PREFIX)) {
             const external = this._externalLayers().find(l => l.id === layerId);
             return !!external && !!external.state.visibility;
@@ -637,6 +673,9 @@ export default class Snapping {
      * @returns {string} the layer title or layer name
      */
     getLayerTitle(layerId){
+        if (layerId === EDITION_DRAWINGS_ID) {
+            return lizDict['snapping.list.drawings'] || 'Drawings';
+        }
         if (layerId.startsWith(EXTERNAL_PREFIX)) {
             return this._externalLayers().find(l => l.id === layerId)?.title || layerId;
         }

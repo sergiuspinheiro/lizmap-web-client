@@ -41,6 +41,8 @@ import MapViews from './components/MapViews.js';
 import CatalogTable from './components/CatalogTable.js';
 import { initDockResizer } from './modules/DockResizer.js';
 import { patchLegacyBootstrap } from './modules/LegacyBootstrap.js';
+import FeatureButton from './components/FeatureButton.js';
+import SnapSelector from './components/SnapSelector.js';
 
 import { mainLizmap, mainEventDispatcher } from './modules/Globals.js';
 import executeJSFromServer from './modules/ExecuteJSFromServer.js';
@@ -129,6 +131,8 @@ const definedCustomElements = () => {
     window.customElements.define('lizmap-overlay-analysis', OverlayAnalysis);
     window.customElements.define('lizmap-mapviews', MapViews);
     window.customElements.define('lizmap-catalog-table', CatalogTable);
+    window.customElements.define('lizmap-feature-button', FeatureButton);
+    window.customElements.define('lizmap-snap-selector', SnapSelector);
 
     /**
          * At this point the user interface is fully loaded.
