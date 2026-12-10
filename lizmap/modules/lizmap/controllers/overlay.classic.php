@@ -34,6 +34,9 @@ class overlayCtrl extends jController
     /** Maximum buffer, in meters */
     protected const MAX_BUFFER = 5000;
 
+    /** Maximum number of analyses of a user by hour */
+    protected const MAX_ANALYSES_PER_HOUR = 120;
+
     /**
      * The features of the layers intersecting the area.
      *
@@ -338,6 +341,19 @@ class overlayCtrl extends jController
             if (!is_array($geometry) || !is_string($geometry['type'] ?? null) || !is_array($geometry['coordinates'] ?? null)) {
                 return array('error' => array(400, 'Invalid geometry'));
             }
+        }
+        if (OverlayRequest::countPositions($geometries) > OverlayRequest::MAX_POSITIONS) {
+            return array('error' => array(400, 'The area has too many vertices'));
+        }
+        // A number of analyses by user (or address) and hour: they are long for the database
+        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
+        $limit = (new RequestCounter(jApp::tempPath('overlaycounters/')))->count(
+            RequestCounter::userKey($login, (string) $this->request->getIP()),
+            self::MAX_ANALYSES_PER_HOUR,
+            PHP_INT_MAX,
+        );
+        if ($limit !== null) {
+            return array('error' => array(429, 'Too many analyses, try again later'));
         }
         $buffer = (float) $this->param('buffer', 0);
         if ($buffer < 0 || $buffer > self::MAX_BUFFER) {

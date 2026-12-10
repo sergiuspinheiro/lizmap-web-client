@@ -85,6 +85,14 @@ class OgrConverterTest extends TestCase
         $this->assertCount(1, $geojson['features']);
     }
 
+    public function testProj4(): void
+    {
+        $converter = new OgrConverter();
+        $this->assertStringStartsWith('+proj=tmerc', $converter->proj4('EPSG:3763'));
+        $this->assertNull($converter->proj4('EPSG:999999'));
+        $this->assertNull($converter->proj4('EPSG:3763; id'));
+    }
+
     public function testCsv(): void
     {
         $converter = new OgrConverter();

@@ -135,6 +135,36 @@ class convertCtrl extends jController
     }
 
     /**
+     * The proj4 definition of a coordinate reference system, for the files
+     * imported in the browser: read on the server, not from a third party.
+     *
+     * Parameter: code, like EPSG:3763.
+     *
+     * @return jResponseJson
+     */
+    public function crs()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $code = strtoupper(trim((string) $this->param('code', '')));
+        if (!preg_match('/^EPSG:\d{4,6}$/', $code)) {
+            return $this->error($rep, 400, 'Invalid code');
+        }
+        $converter = new OgrConverter();
+        if (!$converter->isAvailable()) {
+            return $this->error($rep, 501, 'GDAL/OGR is not installed on the server');
+        }
+        $definition = $converter->proj4($code);
+        if ($definition === null) {
+            return $this->error($rep, 404, 'Unknown coordinate reference system');
+        }
+        $rep->data = array('code' => $code, 'proj4' => $definition);
+        $rep->addHttpHeader('Cache-Control', 'public, max-age=86400');
+
+        return $rep;
+    }
+
+    /**
      * @param jResponseJson $rep
      * @param int           $code
      * @param string        $message

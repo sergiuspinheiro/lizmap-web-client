@@ -19,6 +19,9 @@ class mapviewCtrl extends jController
     /** @var string Database profile of the users tables */
     protected const PROFILE = 'jauth';
 
+    /** @var int Maximum number of saved views of a user, all the maps together */
+    protected const MAX_VIEWS = 200;
+
     /**
      * List the views of the current user for a map.
      *
@@ -117,6 +120,11 @@ class mapviewCtrl extends jController
             $record->config = json_encode($decoded);
             $dao->update($record);
         } else {
+            $conditions = jDao::createConditions();
+            $conditions->addCondition('login', '=', $this->login());
+            if ($dao->countBy($conditions) >= self::MAX_VIEWS) {
+                return $this->error($rep, 413, 'Too many saved views');
+            }
             $record = jDao::createRecord('lizmap~mapview', self::PROFILE);
             $record->login = $this->login();
             $record->map = $map;
@@ -178,7 +186,7 @@ class mapviewCtrl extends jController
             jLog::log('Map views: '.$e->getMessage(), 'lizmapadmin');
             jLog::logEx($e, 'error');
 
-            return $this->error($this->getResponse('json'), 500, $e->getMessage());
+            return $this->error($this->getResponse('json'), 500, 'Server error, see the lizmap admin log');
         }
     }
 
