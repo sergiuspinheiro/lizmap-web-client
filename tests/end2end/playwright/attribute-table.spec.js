@@ -162,7 +162,14 @@ test.describe('Attribute table @readonly', () => {
 
         // Use line with id 2
         let tr2 = tableHtml.locator('tbody tr[id="2"]');
-        expect(tr2.locator('lizmap-feature-toolbar .feature-select')).toBeVisible();
+        let featureToolbar2 = tr2.locator('lizmap-feature-toolbar');
+        await expect(featureToolbar2.locator('.feature-select')).toBeVisible();
+        await expect(featureToolbar2).not.toHaveAttribute('crs', 'EPSG:4326');
+        await expect(featureToolbar2).toHaveAttribute('crs', 'EPSG:2154');
+        await expect(featureToolbar2).toHaveAttribute('bbox-minx', /^\d+\.\d{3,4}$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-miny', /^\d+\.\d{3,4}$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-maxx', /^\d+\.\d{3,4}$/);
+        await expect(featureToolbar2).toHaveAttribute('bbox-maxy', /^\d+\.\d{3,4}$/);
 
         // Selection disabled
         await expect(tr2.locator('lizmap-feature-toolbar .feature-select')).not.toContainClass('active'); // old bootstrap: btn-primary
@@ -815,6 +822,59 @@ test.describe('Attribute table @readonly', () => {
             .toBeLessThan(zoomBefore);
     });
 
+    test('Quick search in all the columns', async ({ page }) => {
+        const project = new ProjectPage(page, 'attribute_table');
+        await project.open();
+
+        const tableName = 'Les_quartiers_a_Montpellier';
+        const typeName = 'quartiers';
+
+        const datatablesRequest = await project.openAttributeTable(tableName);
+        responseExpect(await datatablesRequest.response()).toBeJson();
+        const tableWrapper = project.attributeTableWrapper(tableName);
+        await expect(tableWrapper.locator('div.dt-info'))
+            .toContainText('Showing 1 to 7 of 7 entries');
+
+        // The native DataTables quick search input is in the action bar, and enabled
+        const searchInput = project.attributeTableActionBar(tableName).locator('.dt-search input');
+        await expect(searchInput).toBeVisible();
+        await expect(searchInput).toBeEnabled();
+        await expect(searchInput).toHaveAttribute('placeholder', 'Search');
+        await expect(searchInput).toHaveAttribute('title', 'Search in all the columns');
+        // No search input above the table
+        await expect(tableWrapper.locator('.dt-search')).toHaveCount(0);
+
+        // Type a search: the request is sent to the server with the search value
+        let datatablesRequestPromise = project.waitForDatatablesRequest();
+        await searchInput.fill("d'ar");
+        let searchRequest = await datatablesRequestPromise;
+        responseExpect(await searchRequest.response()).toBeJson();
+        expect(searchRequest.postData()).toContain('search%5Bvalue%5D=d\'ar');
+        await expect(tableWrapper.locator('div.dt-info'))
+            .toContainText('Showing 1 to 2 of 2 entries (filtered from 7 total entries)');
+
+        // Select searched features: only the 2 searched features are selected
+        const getSelectionTokenRequestPromise = project.waitForGetSelectionTokenRequest(typeName);
+        await project.attributeTableActionBar(tableName).locator('.btn-select-searched').click();
+        const getSelectionTokenRequest = await getSelectionTokenRequestPromise;
+        responseExpect(await getSelectionTokenRequest.response()).toBeJson();
+        requestExpect(getSelectionTokenRequest).toContainParametersInPostData({
+            'service': 'WMS',
+            'request': 'GETSELECTIONTOKEN',
+            'typename': typeName,
+            'ids': '4,5',
+        });
+
+        // Clear the search
+        datatablesRequestPromise = project.waitForDatatablesRequest();
+        await searchInput.fill('');
+        searchRequest = await datatablesRequestPromise;
+        responseExpect(await searchRequest.response()).toBeJson();
+        await expect(searchInput).toHaveValue('');
+        await expect(tableWrapper.locator('div.dt-info'))
+            .toContainText('Showing 1 to 7 of 7 entries');
+    });
+
     test('Thumbnail class generate img with good path', async ({ page }) => {
         const project = new ProjectPage(page, 'attribute_table');
         await project.open();
@@ -927,7 +987,7 @@ test.describe('Attribute table @readonly', () => {
 
         getMapRequest = await getMapRequestPromise;
         // Update expected GetMap Parameters
-        getMapExpectedParameters['BBOX'] = /766383.9\d+,6280282.4\d+,772720.7\d+,6284469.4\d+/;
+        getMapExpectedParameters['BBOX'] = /766388.33\d+,6280278.06\d+,772725.12\d+,6284465.10\d+/;
         requestExpect(getMapRequest).toContainParametersInUrl(getMapExpectedParameters);
         await getMapRequest.response();
 
@@ -1700,6 +1760,12 @@ test.describe('Attribute table atlas print button', () => {
             'LAYER': 'quartiers',
             // EXP_FILTER should contain the selected feature IDs
             'EXP_FILTER': /\$id IN \(.+\)/,
+            // The selected base layer and the visible layers are printed
+            'map0:LAYERS': 'OpenStreetMap,quartiers,sousquartiers',
+            'map0:STYLES': 'default,défaut,défaut',
+            'map0:OPACITIES': '204,255,255',
+            // The selection is sent to highlight the selected features
+            'SELECTIONTOKEN': /.+/,
         };
 
         await expectParametersToContain('Atlas print with selected features', getPrintRequest.postData() ?? '', expectedParameters);
