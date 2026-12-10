@@ -39,6 +39,7 @@ import MapViews from './components/MapViews.js';
 import CatalogTable from './components/CatalogTable.js';
 import { initDockResizer } from './modules/DockResizer.js';
 import { defineOnDockOpened } from './modules/LazyElements.js';
+import GeoportalLink from './modules/GeoportalLink.js';
 import { patchLegacyBootstrap } from './modules/LegacyBootstrap.js';
 
 import { mainLizmap, mainEventDispatcher } from './modules/Globals.js';
@@ -160,6 +161,11 @@ const definedCustomElements = () => {
     initDockResizer();
 
     lizMap.mainEventDispatcher.dispatch('lizmap.uicreated');
+
+    // Geoportal: the layers of the data catalog and the layer comparison in the permalink
+    mainLizmap.geoportalLink = new GeoportalLink();
+    mainLizmap.geoportalLink.listen(() => mainLizmap.permalink);
+    mainLizmap.geoportalLink.restoreFromUrl().catch(error => console.error(error));
 }
 
 /**

@@ -10,6 +10,7 @@ import {transformExtent} from 'ol/proj.js';
 import { html, render } from 'lit-html';
 import { Config } from './Config.js';
 import { Utils } from './Utils.js';
+import { GEOPORTAL_PARAM } from './GeoportalLink.js';
 
 /**
  * @class
@@ -786,6 +787,11 @@ export default class Permalink {
             if (urlParameters.has('crs')) {
                 searchParams['crs'] = urlParameters.get('crs');
             }
+        }
+        // Geoportal: layers of the data catalog and layer comparison
+        const geoportal = mainLizmap.geoportalLink?.param;
+        if (geoportal) {
+            searchParams[GEOPORTAL_PARAM] = geoportal;
         }
 
         const permalinkValue = window.location.origin
