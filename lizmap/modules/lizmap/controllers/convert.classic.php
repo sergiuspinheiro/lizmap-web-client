@@ -20,6 +20,9 @@ class convertCtrl extends jController
     /** @var int Maximum size of the uploaded file, in bytes */
     protected const MAX_UPLOAD_SIZE = 20000000;
 
+    /** @var int Maximum number of conversions of a user by hour */
+    protected const MAX_CONVERSIONS_PER_HOUR = 60;
+
     /**
      * Convert the uploaded file `file` to GeoJSON in EPSG:4326.
      *
@@ -34,7 +37,6 @@ class convertCtrl extends jController
     {
         /** @var jResponseJson $rep */
         $rep = $this->getResponse('json');
-
         $repository = $this->param('repository');
         $projectKey = $this->param('project');
         $project = null;
@@ -83,6 +85,21 @@ class convertCtrl extends jController
             return $this->error($rep, 501, 'GDAL/OGR is not installed on the server');
         }
 
+        // The converters read files of the users: a number of conversions by user
+        // and hour, one at a time
+        $login = jAuth::getUserSession()->login;
+        $limit = (new \Lizmap\Ai\RequestCounter(jApp::tempPath('convertcounters/')))
+            ->count('login:'.$login, self::MAX_CONVERSIONS_PER_HOUR, PHP_INT_MAX);
+        if ($limit !== null) {
+            return $this->error($rep, 429, 'Too many conversions, try again later');
+        }
+        $lockDir = jApp::tempPath('convert/');
+        jFile::createDir($lockDir);
+        $lock = fopen($lockDir.'user-'.hash('sha256', $login).'.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+            return $this->error($rep, 429, 'A conversion is already running, try again later');
+        }
+
         // GDAL needs the right extension to choose the driver
         $tmpDir = jApp::tempPath('convert/');
         jFile::createDir($tmpDir);
@@ -107,6 +124,8 @@ class convertCtrl extends jController
             return $this->error($rep, 422, 'Unable to convert the file');
         } finally {
             @unlink($tmpFile);
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
 
         return $rep;
