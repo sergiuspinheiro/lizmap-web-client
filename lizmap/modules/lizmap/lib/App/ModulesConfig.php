@@ -28,11 +28,17 @@ class ModulesConfig
     /** The optional modules */
     public const MODULES = array('catalog', 'layerCompare', 'overlay', 'aiAssistant');
 
+    /** The modules that can be kept for the connected users: the AI assistant has its own setting, allowAnonymous */
+    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay');
+
     /** Settings of the AI assistant editable in the administration */
-    public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour');
+    public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests');
 
     /** Default number of requests to the AI assistant by user and hour */
     public const DEFAULT_REQUESTS_PER_HOUR = 60;
+
+    /** Default number of answers of the AI assistant computed at the same time on the server */
+    public const DEFAULT_SIMULTANEOUS_REQUESTS = 2;
 
     /** @var array<string, array> cache of the files read, by path */
     protected static $cache = array();
@@ -101,6 +107,90 @@ class ModulesConfig
     }
 
     /**
+     * Is a module shown in a map: enabled, not hidden in this project, and
+     * the user is connected when the module is kept for the connected users.
+     *
+     * @param string      $module     one of MODULES
+     * @param null|string $repository the repository key, null to skip the check of the project
+     * @param null|string $project    the project key
+     * @param bool        $connected  is the user connected
+     */
+    public function isEnabledFor($module, $repository, $project, $connected): bool
+    {
+        if (!$this->isEnabled($module)) {
+            return false;
+        }
+        if (!$connected && $this->isConnectedOnly($module)) {
+            return false;
+        }
+        if ($repository !== null && in_array($repository.'/'.$project, $this->hiddenIn($module), true)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Is a module kept for the connected users.
+     *
+     * @param string $module one of MODULES
+     */
+    public function isConnectedOnly($module): bool
+    {
+        if (!in_array($module, self::CONNECTED_ONLY_MODULES, true)) {
+            return false;
+        }
+
+        return self::bool($this->read()['modulesConnectedOnly'][$module] ?? null, false);
+    }
+
+    /**
+     * The projects where a module is hidden.
+     *
+     * @param string $module one of MODULES
+     *
+     * @return string[] the projects, as repository/project
+     */
+    public function hiddenIn($module): array
+    {
+        return self::projectList((string) ($this->read()['modulesHiddenIn'][$module] ?? ''));
+    }
+
+    /**
+     * Read a list of projects typed in the administration: repository/project,
+     * separated by commas, spaces or new lines.
+     *
+     * @param string $value the list
+     *
+     * @return null|string[] the projects, null if one of them is not valid
+     */
+    public static function parseProjectList($value): ?array
+    {
+        $projects = array();
+        foreach (preg_split('/[\s,;]+/', trim((string) $value)) ?: array() as $item) {
+            if ($item === '') {
+                continue;
+            }
+            if (!preg_match('#^[\w.-]+/[\w.-]+$#u', $item)) {
+                return null;
+            }
+            $projects[] = $item;
+        }
+
+        return array_values(array_unique($projects));
+    }
+
+    /**
+     * @param string $value the list saved
+     *
+     * @return string[] the valid projects
+     */
+    protected static function projectList($value): array
+    {
+        return self::parseProjectList($value) ?? array();
+    }
+
+    /**
      * Configuration of the AI assistant, for Lizmap\Ai\Assistant.
      *
      * @return array the [lizmapAi] settings, with the ones of the administration
@@ -127,6 +217,17 @@ class ModulesConfig
         $value = (int) ($this->aiConfig()['requestsPerHour'] ?? 0);
 
         return $value > 0 ? $value : self::DEFAULT_REQUESTS_PER_HOUR;
+    }
+
+    /**
+     * Maximum number of answers of the AI assistant computed at the same time
+     * on the server: a local model answers one request after the other.
+     */
+    public function simultaneousRequests(): int
+    {
+        $value = (int) ($this->aiConfig()['simultaneousRequests'] ?? 0);
+
+        return $value > 0 ? $value : self::DEFAULT_SIMULTANEOUS_REQUESTS;
     }
 
     /**
@@ -174,6 +275,13 @@ class ModulesConfig
             'layerCompare' => $this->isEnabled('layerCompare') ? 'on' : 'off',
             'overlay' => $this->isEnabled('overlay') ? 'on' : 'off',
             'aiAssistant' => $this->isEnabled('aiAssistant') ? 'on' : 'off',
+            'catalogConnected' => $this->isConnectedOnly('catalog') ? 'on' : 'off',
+            'layerCompareConnected' => $this->isConnectedOnly('layerCompare') ? 'on' : 'off',
+            'overlayConnected' => $this->isConnectedOnly('overlay') ? 'on' : 'off',
+            'catalogHidden' => implode(', ', $this->hiddenIn('catalog')),
+            'layerCompareHidden' => implode(', ', $this->hiddenIn('layerCompare')),
+            'overlayHidden' => implode(', ', $this->hiddenIn('overlay')),
+            'aiAssistantHidden' => implode(', ', $this->hiddenIn('aiAssistant')),
             'provider' => array_key_exists((string) ($ai['provider'] ?? ''), \Lizmap\Ai\Assistant::PROVIDERS)
                 ? $ai['provider'] : \Lizmap\Ai\Assistant::DEFAULT_PROVIDER,
             'model' => (string) ($ai['model'] ?? ''),
@@ -187,6 +295,7 @@ class ModulesConfig
             'maxRows' => (string) ($ai['maxRows'] ?? '100'),
             'contextLength' => (string) ($ai['contextLength'] ?? '8192'),
             'requestsPerHour' => (string) $this->requestsPerHour(),
+            'simultaneousRequests' => (string) $this->simultaneousRequests(),
             'quotaSize' => (string) ($import['quotaSize'] ?? '20'),
             'quotaLayers' => (string) ($import['quotaLayers'] ?? '20'),
         );
@@ -205,8 +314,19 @@ class ModulesConfig
     {
         $errors = array();
         $modules = array();
+        $connectedOnly = array();
+        $hiddenIn = array();
         foreach (self::MODULES as $module) {
             $modules[$module] = !empty($data['modules'][$module]) ? 'on' : 'off';
+            if (in_array($module, self::CONNECTED_ONLY_MODULES, true)) {
+                $connectedOnly[$module] = !empty($data['connectedOnly'][$module]) ? 'on' : 'off';
+            }
+            $projects = self::parseProjectList($data['hiddenIn'][$module] ?? '');
+            if ($projects === null) {
+                $errors[] = $module.'Hidden';
+            } else {
+                $hiddenIn[$module] = implode(',', $projects);
+            }
         }
 
         $provider = (string) ($data['provider'] ?? '');
@@ -234,6 +354,7 @@ class ModulesConfig
             'maxRows' => array(1, 2000),
             'contextLength' => array(2048, 131072),
             'requestsPerHour' => array(1, 10000),
+            'simultaneousRequests' => array(1, 50),
             'quotaSize' => array(1, 10000),
             'quotaLayers' => array(1, 10000),
         );
@@ -262,6 +383,7 @@ class ModulesConfig
             'maxRows' => $values['maxRows'],
             'contextLength' => $values['contextLength'],
             'requestsPerHour' => $values['requestsPerHour'],
+            'simultaneousRequests' => $values['simultaneousRequests'],
             // The key is not displayed: an empty field keeps the saved one
             'apiKey' => !empty($data['removeApiKey']) ? '' : ($apiKey !== '' ? $apiKey : ($current['apiKey'] ?? '')),
         );
@@ -272,6 +394,8 @@ class ModulesConfig
         }
         $ini = new IniModifier($this->path);
         $ini->setValues($modules, 'modules');
+        $ini->setValues($connectedOnly, 'modulesConnectedOnly');
+        $ini->setValues($hiddenIn, 'modulesHiddenIn');
         $ini->setValues($ai, 'lizmapAi');
         $ini->setValues(array('quotaSize' => $values['quotaSize'], 'quotaLayers' => $values['quotaLayers']), 'catalogImport');
         $ini->save();

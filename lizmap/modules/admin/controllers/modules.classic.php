@@ -89,6 +89,17 @@ class modulesCtrl extends jController
                 'overlay' => $form->getData('overlay') === 'on',
                 'aiAssistant' => $form->getData('aiAssistant') === 'on',
             ),
+            'connectedOnly' => array(
+                'catalog' => $form->getData('catalogConnected') === 'on',
+                'layerCompare' => $form->getData('layerCompareConnected') === 'on',
+                'overlay' => $form->getData('overlayConnected') === 'on',
+            ),
+            'hiddenIn' => array(
+                'catalog' => $form->getData('catalogHidden'),
+                'layerCompare' => $form->getData('layerCompareHidden'),
+                'overlay' => $form->getData('overlayHidden'),
+                'aiAssistant' => $form->getData('aiAssistantHidden'),
+            ),
             'provider' => $form->getData('provider'),
             'model' => $form->getData('model'),
             'searchModel' => $form->getData('searchModel'),
@@ -102,6 +113,7 @@ class modulesCtrl extends jController
             'maxRows' => $form->getData('maxRows'),
             'contextLength' => $form->getData('contextLength'),
             'requestsPerHour' => $form->getData('requestsPerHour'),
+            'simultaneousRequests' => $form->getData('simultaneousRequests'),
             'quotaSize' => $form->getData('quotaSize'),
             'quotaLayers' => $form->getData('quotaLayers'),
         ));

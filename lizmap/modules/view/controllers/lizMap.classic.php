@@ -314,11 +314,11 @@ class lizMapCtrl extends jController
             );
         }
         // External services read through Lizmap when they do not allow requests from this site (CORS)
-        if ((new \Lizmap\App\ModulesConfig())->isEnabled('catalog')) {
+        if ((new \Lizmap\App\ModulesConfig())->isEnabledFor('catalog', null, null, jAuth::isConnected())) {
             $lizUrls['externalProxy'] = jUrl::get('lizmap~catalog:external');
         }
         // Files imported in the data catalog and saved in the user profile
-        if (jAuth::isConnected() && (new \Lizmap\App\ModulesConfig())->isEnabled('catalog')) {
+        if (jAuth::isConnected() && (new \Lizmap\App\ModulesConfig())->isEnabledFor('catalog', null, null, true)) {
             \Lizmap\Import\UserImports::ensureInstalled();
             $lizUrls['userImports'] = array(
                 'list' => jUrl::get('lizmap~userimport:index'),

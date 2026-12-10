@@ -148,3 +148,5 @@ assets/node_modules/
 /.composer
 /.npm
 lizmap/var/config/catalogServices.json
+lizmap/var/config/wmts-seed.conf
+lizmap/var/wmts-seed.lock

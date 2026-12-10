@@ -174,7 +174,7 @@ export default class OverlayAnalysis extends HTMLElement {
         }
         if (!response.ok) {
             const error = new Error(data.error || response.statusText);
-            error.reason = data.reason || ({ 504: 'timeout', 429: 'busy', 401: 'login' })[response.status] || 'error';
+            error.reason = data.reason || ({ 504: 'timeout', 429: 'busy', 503: 'busy', 401: 'login' })[response.status] || 'error';
             throw error;
         }
         return data;
@@ -185,7 +185,7 @@ export default class OverlayAnalysis extends HTMLElement {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
             const error = new Error(data.error || response.statusText);
-            error.reason = data.reason || ({ 504: 'timeout', 429: 'busy', 401: 'login' })[response.status] || 'error';
+            error.reason = data.reason || ({ 504: 'timeout', 429: 'busy', 503: 'busy', 401: 'login' })[response.status] || 'error';
             throw error;
         }
         return data;

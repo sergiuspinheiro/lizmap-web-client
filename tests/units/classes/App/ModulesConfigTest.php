@@ -39,6 +39,7 @@ class ModulesConfigTest extends TestCase
         $this->assertTrue($config->isEnabled('aiAssistant'));
         $this->assertEquals('30', $config->formValues()['quotaSize']);
         $this->assertEquals(ModulesConfig::DEFAULT_REQUESTS_PER_HOUR, $config->requestsPerHour());
+        $this->assertEquals(ModulesConfig::DEFAULT_SIMULTANEOUS_REQUESTS, $config->simultaneousRequests());
         $this->assertFalse($config->hasApiKey());
     }
 
@@ -49,8 +50,9 @@ class ModulesConfigTest extends TestCase
             'url' => 'file:///etc/passwd',
             'apiKey' => "key\nother=1",
             'maxFeatures' => 'abc',
+            'simultaneousRequests' => '0',
         ));
-        $this->assertEquals(array('provider', 'url', 'apiKey', 'maxFeatures'), $errors);
+        $this->assertEquals(array('provider', 'url', 'apiKey', 'maxFeatures', 'simultaneousRequests'), $errors);
         $this->assertFileDoesNotExist($this->file);
     }
 
@@ -64,6 +66,7 @@ class ModulesConfigTest extends TestCase
             'url' => '',
             'apiKey' => 'sk-test-123',
             'requestsPerHour' => '30',
+            'simultaneousRequests' => '1',
             'quotaSize' => '50',
         );
         $this->assertEquals(array(), $this->config()->save($data));
@@ -71,6 +74,7 @@ class ModulesConfigTest extends TestCase
         $this->assertFalse($config->isEnabled('layerCompare'));
         $this->assertTrue($config->hasApiKey());
         $this->assertEquals(30, $config->requestsPerHour());
+        $this->assertEquals(1, $config->simultaneousRequests());
         $this->assertEquals('claude', $config->aiConfig()['provider']);
         $this->assertEquals('claude-haiku-5-5', $config->formValues()['searchModel']);
         $this->assertEquals('sk-test-123', $config->aiConfig()['apiKey']);
@@ -84,5 +88,47 @@ class ModulesConfigTest extends TestCase
         $data['removeApiKey'] = true;
         $this->config()->save($data);
         $this->assertFalse($this->config()->hasApiKey());
+    }
+
+    public function testByProjectAndUser(): void
+    {
+        $config = $this->config();
+        // By default, a module enabled is shown in every map, to every user
+        $this->assertTrue($config->isEnabledFor('overlay', 'pdm', 'obidos', false));
+        $this->assertEquals('', $config->formValues()['overlayHidden']);
+
+        $this->assertEquals(array('pdm/obidos', 'publico/turismo'), ModulesConfig::parseProjectList("pdm/obidos, publico/turismo\npdm/obidos"));
+        $this->assertNull(ModulesConfig::parseProjectList('pdm/../etc'));
+        $this->assertNull(ModulesConfig::parseProjectList('obidos'));
+
+        $errors = $config->save(array(
+            'modules' => array('catalog' => true, 'layerCompare' => true, 'overlay' => true, 'aiAssistant' => true),
+            'provider' => 'ollama',
+            'hiddenIn' => array('catalog' => 'obidos'),
+        ));
+        $this->assertEquals(array('catalogHidden'), $errors);
+
+        $errors = $config->save(array(
+            'modules' => array('catalog' => true, 'layerCompare' => true, 'overlay' => true, 'aiAssistant' => true),
+            'provider' => 'ollama',
+            'connectedOnly' => array('overlay' => true, 'aiAssistant' => true),
+            'hiddenIn' => array('layerCompare' => 'publico/turismo', 'aiAssistant' => 'publico/turismo, publico/praias'),
+        ));
+        $this->assertEquals(array(), $errors);
+        $config = $this->config();
+
+        // Kept for the connected users
+        $this->assertFalse($config->isEnabledFor('overlay', 'pdm', 'obidos', false));
+        $this->assertTrue($config->isEnabledFor('overlay', 'pdm', 'obidos', true));
+        $this->assertEquals('on', $config->formValues()['overlayConnected']);
+        // The AI assistant has its own setting for the anonymous users
+        $this->assertFalse($config->isConnectedOnly('aiAssistant'));
+
+        // Hidden in a project only
+        $this->assertFalse($config->isEnabledFor('layerCompare', 'publico', 'turismo', true));
+        $this->assertTrue($config->isEnabledFor('layerCompare', 'pdm', 'obidos', true));
+        // Without a project, only the user is checked
+        $this->assertTrue($config->isEnabledFor('layerCompare', null, null, false));
+        $this->assertEquals('publico/turismo, publico/praias', $config->formValues()['aiAssistantHidden']);
     }
 }

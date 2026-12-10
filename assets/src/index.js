@@ -33,13 +33,13 @@ import Message from './components/Message.js';
 import TypeAHead from './components/TypeAHead.js';
 import GroupPopupByLayer from './components/GroupPopupByLayer.js';
 import Panoramax from './components/Panoramax.js';
-import LayerCompare from './components/LayerCompare.js';
 import Catalog from './components/Catalog.js';
 import AiAssistant from './components/AiAssistant.js';
-import OverlayAnalysis from './components/OverlayAnalysis.js';
 import MapViews from './components/MapViews.js';
 import CatalogTable from './components/CatalogTable.js';
 import { initDockResizer } from './modules/DockResizer.js';
+import { defineOnDockOpened } from './modules/LazyElements.js';
+import GeoportalLink from './modules/GeoportalLink.js';
 import { patchLegacyBootstrap } from './modules/LegacyBootstrap.js';
 
 import { mainLizmap, mainEventDispatcher } from './modules/Globals.js';
@@ -123,12 +123,24 @@ const definedCustomElements = () => {
     window.customElements.define('lizmap-typeahead', TypeAHead);
     window.customElements.define('lizmap-group-popup-layer', GroupPopupByLayer);
     window.customElements.define('lizmap-panoramax', Panoramax);
-    window.customElements.define('lizmap-layercompare', LayerCompare);
     window.customElements.define('lizmap-catalog', Catalog);
     window.customElements.define('lizmap-ai-assistant', AiAssistant);
-    window.customElements.define('lizmap-overlay-analysis', OverlayAnalysis);
     window.customElements.define('lizmap-mapviews', MapViews);
     window.customElements.define('lizmap-catalog-table', CatalogTable);
+
+    // Tools of the geoportal read only when their dock is opened
+    defineOnDockOpened([
+        {
+            tag: 'lizmap-layercompare',
+            dock: 'layercompare',
+            load: () => import(/* webpackChunkName: 'layer-compare' */ './components/LayerCompare.js'),
+        },
+        {
+            tag: 'lizmap-overlay-analysis',
+            dock: 'overlay',
+            load: () => import(/* webpackChunkName: 'overlay-analysis' */ './components/OverlayAnalysis.js'),
+        },
+    ], lizMap.events);
 
     /**
          * At this point the user interface is fully loaded.
@@ -149,6 +161,11 @@ const definedCustomElements = () => {
     initDockResizer();
 
     lizMap.mainEventDispatcher.dispatch('lizmap.uicreated');
+
+    // Geoportal: the layers of the data catalog and the layer comparison in the permalink
+    mainLizmap.geoportalLink = new GeoportalLink();
+    mainLizmap.geoportalLink.listen(() => mainLizmap.permalink);
+    mainLizmap.geoportalLink.restoreFromUrl().catch(error => console.error(error));
 }
 
 /**
