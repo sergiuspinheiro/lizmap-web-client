@@ -12,7 +12,17 @@ import TileLayer from 'ol/layer/Tile.js';
 import TileWMS from 'ol/source/TileWMS.js';
 import { getRenderPixel } from 'ol/render.js';
 import WMSCapabilities from 'ol/format/WMSCapabilities.js';
+import { getUid } from 'ol/util.js';
 import { fetchService } from '../modules/ExternalServices.js';
+
+/**
+ * A layer that can be shown on one side of the divider.
+ * @typedef {object} CompareCandidate
+ * @property {string} name - Layer name
+ * @property {string} title - Title displayed in the lists
+ * @property {object} olLayer - OpenLayers layer (ol/layer/Base)
+ * @property {string} group - Group of the lists: map, project, base or external
+ */
 
 /**
  * Layer comparator (swipe): displays one layer on the left of a draggable
@@ -63,6 +73,13 @@ export default class LayerCompare extends HTMLElement {
         // Close button of the mini-dock title, like the other tools
         this._stopHandler = () => document.getElementById('button-layercompare')?.click();
         document.getElementById('layercompare-stop')?.addEventListener('click', this._stopHandler);
+
+        // Refresh the lists when layers are added, removed, shown or hidden:
+        // layers of the data catalog, external layers, layers added by scripts
+        this._layersHandler = () => this._scheduleRefresh();
+        mainLizmap.state.rootMapGroup.addListener(this._layersHandler);
+        this._mapLayers = mainLizmap.map?.getLayers();
+        this._mapLayers?.on(['add', 'remove'], this._layersHandler);
         this._render();
     }
 
@@ -73,45 +90,112 @@ export default class LayerCompare extends HTMLElement {
             minidockclosed: this._dockHandler,
         });
         document.getElementById('layercompare-stop')?.removeEventListener('click', this._stopHandler);
+        mainLizmap.state.rootMapGroup.removeListener(this._layersHandler);
+        this._mapLayers?.un(['add', 'remove'], this._layersHandler);
     }
 
     /**
-     * Candidate layers for comparison: base layers, overlay layers and
-     * external WMS layers added in the tool.
-     * @type {Array<{name: string, title: string, olLayer: import('ol/layer/Base.js').default}>}
+     * Name of the side showing the current map, without any compared layer
+     * @type {string}
+     */
+    static get CURRENT_MAP() {
+        return '__current_map__';
+    }
+
+    /**
+     * Refresh the lists, and the comparison if a compared layer has been removed,
+     * once for all the changes of the same frame
+     */
+    _scheduleRefresh() {
+        if (this._refreshScheduled) {
+            return;
+        }
+        this._refreshScheduled = true;
+        requestAnimationFrame(() => {
+            this._refreshScheduled = false;
+            const names = this.candidates.map(c => c.name);
+            const removed = [this._leftName, this._rightName]
+                .some(name => name !== LayerCompare.CURRENT_MAP && !names.includes(name));
+            if (this._active && removed) {
+                this.activate();
+            } else {
+                this._render();
+            }
+        });
+    }
+
+    /**
+     * Title and visibility of the layers of the layer tree, by layer name:
+     * the project layers and the layers of the external groups (data catalog, external services).
+     * @returns {Map<string, {title: string, visible: boolean}>} the layers of the layer tree
+     */
+    _layerTreeInfo() {
+        const info = new Map();
+        const rootMapGroup = mainLizmap.state.rootMapGroup;
+        for (const layer of rootMapGroup.findMapLayers()) {
+            info.set(layer.name, { title: layer.wmsTitle, visible: layer.visibility });
+        }
+        for (const item of rootMapGroup.getChildren()) {
+            if (item.type !== 'ext-group') {
+                continue;
+            }
+            for (const layer of item.getChildren()) {
+                info.set(layer.name, { title: layer.wmsTitle, visible: item.visibility && layer.visibility });
+            }
+        }
+        return info;
+    }
+
+    /**
+     * Candidate layers for comparison:
+     * - the layers displayed in the map (project layers, data catalog, layers added by scripts),
+     * - the other project layers,
+     * - the base layers,
+     * - the external WMS layers added in the tool.
+     * @type {CompareCandidate[]}
      */
     get candidates() {
         const map = mainLizmap.map;
         const list = [];
         const seen = new Set();
-        const push = (olLayer, title) => {
-            const name = olLayer.get('name');
+        const push = (olLayer, title, group, name = olLayer.get('name')) => {
             // Layer groups and nameless layers cannot be cloned
             if (!name || seen.has(name) || typeof olLayer.getSource !== 'function' || !olLayer.getSource()) {
                 return;
             }
             seen.add(name);
-            list.push({ name, title: title || name, olLayer });
+            list.push({ name, title: title || name, olLayer, group });
         };
 
-        for (const [name, ext] of this._externalLayers) {
-            push(ext.olLayer, ext.title);
-            seen.add(name);
-        }
+        // Layers of the layer tree: project layers, data catalog and external services
+        const treeInfo = this._layerTreeInfo();
+        map.overlayLayers.forEach(olLayer => {
+            const info = treeInfo.get(olLayer.get('name'));
+            const title = info?.title || olLayer.get('wmsTitle') || olLayer.get('title');
+            push(olLayer, title, info?.visible ?? olLayer.getVisible() ? 'map' : 'project');
+        });
+
+        // Layers added directly to the map by scripts, with a title
+        const lizmapGroups = [map.baseLayersGroup, map.overlayLayersGroup, map.toolsGroup];
+        map.getLayers().forEach(olLayer => {
+            if (lizmapGroups.includes(olLayer) || !olLayer.get('title')) {
+                return;
+            }
+            push(olLayer, olLayer.get('title'), olLayer.getVisible() ? 'map' : 'project',
+                olLayer.get('name') || `layercompare-map-${getUid(olLayer)}`);
+        });
+
         map.baseLayersGroup.getLayers().forEach(olLayer => {
             let title;
             try {
                 title = mainLizmap.state.baseLayers.getBaseLayerByName(olLayer.get('name'))?.title;
             } catch { /* not a known base layer */ }
-            push(olLayer, title);
+            push(olLayer, title, 'base');
         });
-        map.overlayLayers.forEach(olLayer => {
-            let title;
-            try {
-                title = mainLizmap.state.layersAndGroupsCollection.getLayerOrGroupByName(olLayer.get('name'))?.wmsTitle;
-            } catch { /* not a project layer */ }
-            push(olLayer, title);
-        });
+
+        for (const [name, ext] of this._externalLayers) {
+            push(ext.olLayer, ext.title, 'external', name);
+        }
         return list;
     }
 
@@ -202,15 +286,24 @@ export default class LayerCompare extends HTMLElement {
     activate() {
         this.deactivate();
         const candidates = this.candidates;
-        const left = candidates.find(c => c.name === this._leftName);
-        const right = candidates.find(c => c.name === this._rightName);
-        if (!left || !right) {
+        const find = name => name === LayerCompare.CURRENT_MAP
+            ? null
+            : candidates.find(c => c.name === name);
+        const left = find(this._leftName);
+        const right = find(this._rightName);
+        // Unknown layer, or the current map on both sides
+        if (left === undefined || right === undefined || (!left && !right)) {
+            this._render();
             return;
         }
         const map = mainLizmap.map;
         const toolLayers = map.toolsGroup.getLayers();
 
         [[left, 'left'], [right, 'right']].forEach(([candidate, side]) => {
+            // The side of the current map shows the map as it is
+            if (!candidate) {
+                return;
+            }
             const original = candidate.olLayer;
             // Same layer class sharing the same source
             const clone = new original.constructor({
@@ -379,19 +472,36 @@ export default class LayerCompare extends HTMLElement {
             return;
         }
         const candidates = this.candidates;
-        const names = candidates.map(c => c.name);
+        const names = [LayerCompare.CURRENT_MAP, ...candidates.map(c => c.name)];
+        // By default: a layer which is not in the map on the left, the current map on the right
         if (!names.includes(this._leftName)) {
-            this._leftName = names[0] || '';
+            this._leftName = (candidates.find(c => c.group !== 'map') || candidates[0])?.name || '';
         }
         if (!names.includes(this._rightName)) {
-            this._rightName = names.find(n => n !== this._leftName) || '';
+            this._rightName = LayerCompare.CURRENT_MAP;
         }
+        const groups = [
+            ['map', lizDict['layercompare.group.map']],
+            ['project', lizDict['layercompare.group.project']],
+            ['base', lizDict['layercompare.group.base']],
+            ['external', lizDict['layercompare.group.external']],
+        ];
         const select = (side, value) => html`
             <select class="form-select form-select-sm layercompare-${side}"
                 @change=${(e) => this._onSelect(side, e.target.value)}>
-                ${candidates.map(c => html`
-                    <option value=${c.name} ?selected=${c.name === value}>${c.title}</option>`)}
+                <option value=${LayerCompare.CURRENT_MAP} ?selected=${value === LayerCompare.CURRENT_MAP}>
+                    ${lizDict['layercompare.currentmap']}</option>
+                ${groups.map(([group, label]) => {
+                    const items = candidates.filter(c => c.group === group);
+                    return items.length ? html`
+                        <optgroup label=${label}>
+                            ${items.map(c => html`
+                                <option value=${c.name} ?selected=${c.name === value}>${c.title}</option>`)}
+                        </optgroup>` : '';
+                })}
             </select>`;
+        const canCompare = this._leftName && this._rightName
+            && !(this._leftName === LayerCompare.CURRENT_MAP && this._rightName === LayerCompare.CURRENT_MAP);
 
         render(html`
             <div class="menu-content">
@@ -400,7 +510,7 @@ export default class LayerCompare extends HTMLElement {
                 <label class="form-label">${lizDict['layercompare.right']}</label>
                 ${select('right', this._rightName)}
                 <button type="button" class="btn btn-sm ${this._active ? 'active' : ''} layercompare-toggle"
-                    ?disabled=${!this._leftName || !this._rightName}
+                    ?disabled=${!canCompare}
                     @click=${() => this._active ? this.deactivate() : this.activate()}>
                     ${this._active ? lizDict['layercompare.stop'] : lizDict['layercompare.start']}
                 </button>
