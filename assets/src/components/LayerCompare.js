@@ -10,6 +10,8 @@ import { html, render } from 'lit-html';
 
 import TileLayer from 'ol/layer/Tile.js';
 import TileWMS from 'ol/source/TileWMS.js';
+import ImageLayer from 'ol/layer/Image.js';
+import ImageWMS from 'ol/source/ImageWMS.js';
 import { getRenderPixel } from 'ol/render.js';
 import WMSCapabilities from 'ol/format/WMSCapabilities.js';
 import { getUid } from 'ol/util.js';
@@ -47,6 +49,8 @@ export default class LayerCompare extends HTMLElement {
         this._rightName = '';
         // External WMS layers added by the user: name => {title, olLayer}
         this._externalLayers = new Map();
+        // Layers of the project drawn in the single WMS image of the map: name => olLayer
+        this._singleWmsLayers = new Map();
         this._compareLayers = [];
         this._divider = null;
         // Layers read from the WMS capabilities: [{name, title}]
@@ -175,6 +179,14 @@ export default class LayerCompare extends HTMLElement {
             push(olLayer, title, info?.visible ?? olLayer.getVisible() ? 'map' : 'project');
         });
 
+        // Layers of the project drawn in the single WMS image of the map
+        // (option "Load all layers in a single WMS request"): they have no layer of their own
+        for (const [name, layerState] of map.statesSingleWMSLayers ?? []) {
+            const info = treeInfo.get(name);
+            push(this._singleWmsLayer(name, layerState), info?.title || layerState.wmsTitle,
+                info?.visible ?? layerState.visibility ? 'map' : 'project');
+        }
+
         // Layers added directly to the map by scripts, with a title
         const lizmapGroups = [map.baseLayersGroup, map.overlayLayersGroup, map.toolsGroup];
         map.getLayers().forEach(olLayer => {
@@ -197,6 +209,34 @@ export default class LayerCompare extends HTMLElement {
             push(ext.olLayer, ext.title, 'external', name);
         }
         return list;
+    }
+
+    /**
+     * OpenLayers layer of a project layer drawn in the single WMS image of the map,
+     * created the first time it is used.
+     * @param {string} name - The layer name
+     * @param {object} layerState - The layer state (MapLayerState)
+     * @returns {ImageLayer} The layer, which is not added to the map
+     */
+    _singleWmsLayer(name, layerState) {
+        let olLayer = this._singleWmsLayers.get(name);
+        if (!olLayer) {
+            olLayer = new ImageLayer({
+                source: new ImageWMS({
+                    url: mainLizmap.serviceURL,
+                    serverType: 'qgis',
+                    params: {
+                        LAYERS: layerState.wmsName,
+                        FORMAT: layerState.layerConfig?.imageFormat || 'image/png',
+                        STYLES: layerState.wmsSelectedStyleName || '',
+                        DPI: 96,
+                    },
+                }),
+            });
+            olLayer.set('name', name);
+            this._singleWmsLayers.set(name, olLayer);
+        }
+        return olLayer;
     }
 
     /**
