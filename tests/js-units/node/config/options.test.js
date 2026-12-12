@@ -228,6 +228,36 @@ describe('OptionsConfig', function () {
         expect(opt.wms_single_request_for_all_layers).to.be.eq(true)
     })
 
+    it('layerCompare', function () {
+        const baseOptions = {
+            "projection": {
+                "proj4": "+proj=longlat +datum=WGS84 +no_defs",
+                "ref": "EPSG:4326"
+            },
+            "bbox": ["-3.5", "-1.0", "3.5", "1.0"],
+            "mapScales": [10000, 500000],
+            "minScale": 10000,
+            "maxScale": 500000,
+            "initialExtent": [-3.5, -1.0, 3.5, 1.0],
+            "popupLocation": "dock",
+            "pointTolerance": 25,
+            "lineTolerance": 10,
+            "polygonTolerance": 5,
+            "datavizLocation": "dock",
+        };
+
+        // Not set: the tool follows the activation of the module
+        let opt = new OptionsConfig(baseOptions);
+        expect(opt.layerCompare).to.be.null
+
+        // Set by the Lizmap plugin
+        opt = new OptionsConfig({...baseOptions, "layerCompare": "True"});
+        expect(opt.layerCompare).to.be.eq(true)
+
+        opt = new OptionsConfig({...baseOptions, "layerCompare": "False"});
+        expect(opt.layerCompare).to.be.eq(false)
+    })
+
     it('ValidationError', function () {
         try {
             new OptionsConfig()

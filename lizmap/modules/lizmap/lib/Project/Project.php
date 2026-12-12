@@ -663,6 +663,20 @@ class Project
             && in_array($this->getOption('panoramaxLocation'), array('dock', 'bottom-dock', 'mini-dock', 'right-dock'), true);
     }
 
+    /**
+     * Check if the layer comparator (swipe) tool is enabled in the project.
+     *
+     * The `layerCompare` option is the checkbox of the Lizmap plugin enabling the
+     * tool per map. When it is not set, as in the projects configured before this
+     * option, the tool follows the activation of the module in the administration.
+     *
+     * @return bool false if the tool is disabled in the project
+     */
+    public function hasLayerCompareEnabled()
+    {
+        return $this->getBooleanOption('layerCompare') !== false;
+    }
+
     public function getLayers()
     {
         return $this->cfg->getLayers();
@@ -2583,7 +2597,7 @@ class Project
             );
         }
 
-        if ((new \Lizmap\App\ModulesConfig())->isEnabled('layerCompare')) {
+        if ((new \Lizmap\App\ModulesConfig())->isEnabled('layerCompare') && $this->hasLayerCompareEnabled()) {
             $tpl = new \jTpl();
             $dockable[] = new \lizmapMapDockItem(
                 'layercompare',
