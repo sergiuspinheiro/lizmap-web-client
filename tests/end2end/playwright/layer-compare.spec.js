@@ -73,4 +73,11 @@ test.describe('Layer compare @readonly', () => {
         await tool.locator('.layercompare-toggle').click();
         await expect(divider).toHaveCount(0);
     });
+
+    test('The tool is not available when the layerCompare option is disabled', async ({ page }) => {
+        const project = new ProjectPage(page, 'world-3857');
+        await project.open();
+
+        await expect(page.locator('#mapmenu li.layercompare')).toHaveCount(0);
+    });
 });
