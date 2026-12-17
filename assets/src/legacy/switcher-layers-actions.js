@@ -49,7 +49,8 @@ var lizLayerActionButtons = function() {
             });
         $('#hide-sub-dock').click(function(){
             var itemName = $(this).val();
-            var itemConfig = lizMap.config.layers[itemName];
+            // The item can be unknown to the config, e.g. a layer added to the map
+            var itemConfig = lizMap.config.layers[itemName] || {};
             var itemType = 'baselayer';
             if('type' in itemConfig)
                 itemType = itemConfig.type;
@@ -269,10 +270,21 @@ var lizLayerActionButtons = function() {
      * @param selected
      */
     function toggleMetadataSubDock(layerName, selected){
-        // Layer config
-        const layerConfig = initialConfig.layers.getLayerConfigByLayerName(layerName);
-        // Layer state
-        const layerState = lizMap.mainLizmap.state.layersAndGroupsCollection.getLayerOrGroupByName(layerName);
+        let layerConfig;
+        let layerState;
+        try {
+            // Layer config
+            layerConfig = initialConfig.layers.getLayerConfigByLayerName(layerName);
+            // Layer state
+            layerState = lizMap.mainLizmap.state.layersAndGroupsCollection.getLayerOrGroupByName(layerName);
+        } catch (error) {
+            if (selected) {
+                throw error;
+            }
+            // Unknown item: close the sub-dock anyway
+            $('#sub-dock').hide().html( '' );
+            return;
+        }
         // Find the attribute layer config, can be undefined
         const attrLayerConfig = initialConfig.hasAttributeLayers ? initialConfig.attributeLayers.layerConfigs.find(
             layer => layer.id === layerConfig.id
