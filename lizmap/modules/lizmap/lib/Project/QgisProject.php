@@ -1112,6 +1112,7 @@ class QgisProject
                     $fields_config[$fieldName]['code_field'] = $valueRelationData['key'];
                     $fields_config[$fieldName]['label_field'] = $valueRelationData['value'];
                     $fields_config[$fieldName]['exp_filter'] = $valueRelationData['filterExpression'];
+                    $fields_config[$fieldName]['allow_multi'] = (bool) $valueRelationData['allowMulti'];
                 } else {
                     // RelationReference
                     // We need to get the relation properties
@@ -1212,8 +1213,8 @@ class QgisProject
 
         // Build data
         $this->data = array(
-            'title' => $project->properties->WMSServiceTitle,
-            'abstract' => $project->properties->WMSServiceAbstract,
+            'title' => $this->appContext->cleanhtml($project->properties->WMSServiceTitle),
+            'abstract' => $this->appContext->cleanhtml($project->properties->WMSServiceAbstract),
             'keywordList' => is_array($project->properties->WMSKeywordList) ? implode(', ', $project->properties->WMSKeywordList) : '',
             'wmsMaxWidth' => $project->properties->WMSMaxWidth,
             'wmsMaxHeight' => $project->properties->WMSMaxHeight,
