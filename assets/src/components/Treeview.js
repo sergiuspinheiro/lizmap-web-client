@@ -11,6 +11,8 @@ import { Utils } from '../modules/Utils.js';
 import { MapLayerLoadStatus } from '../modules/state/MapLayer.js';
 import { MEDIA_REGEX } from '../utils/Constants.js';
 import TreeArrangement from '../modules/TreeArrangement.js';
+import TreeFilter from '../modules/TreeFilter.js';
+import TreeViewSettings from '../modules/TreeViewSettings.js';
 
 import { html, render } from 'lit-html';
 
@@ -34,6 +36,11 @@ export default class Treeview extends HTMLElement {
     connectedCallback() {
         const params = globalThis.lizUrls?.params || {};
         this._arrangement = new TreeArrangement(`lizmap-tree-arrangement-${params.repository}-${params.project}`);
+        this._settings = new TreeViewSettings(`lizmap-tree-expanded-${params.repository}-${params.project}`);
+        // Searched text and "only the checked layers" filter
+        this._searchText = '';
+        this._onlyChecked = false;
+        this._filter = new TreeFilter();
         this._arrangeButton = document.getElementById('layers-arrange');
         this._arrangeHandler = () => {
             this._arrangement.active = !this._arrangement.active;
@@ -52,9 +59,26 @@ export default class Treeview extends HTMLElement {
         this._foldHandler = () => this._collapseAll();
         this._foldButton?.addEventListener('click', this._foldHandler);
 
+        // Display only the checked layers
+        this._onlyCheckedButton = document.getElementById('layers-only-checked');
+        this._onlyCheckedHandler = () => {
+            this._onlyChecked = !this._onlyChecked;
+            this._onlyCheckedButton.classList.toggle('active', this._onlyChecked);
+            this._onChange();
+        };
+        this._onlyCheckedButton?.addEventListener('click', this._onlyCheckedHandler);
+
+        // Compact display, kept in the browser
+        this._compactButton = document.getElementById('layers-compact');
+        this._compactHandler = () => this._setCompact(!this._settings.compact);
+        this._compactButton?.addEventListener('click', this._compactHandler);
+        this._setCompact(this._settings.compact);
+
         this._onChange = () => {
             if (this._freeze) return;
-            render(this._rootTemplate(mainLizmap.state.layerTree), this);
+            const tree = mainLizmap.state.layerTree;
+            this._filter = new TreeFilter({ text: this._searchText, onlyChecked: this._onlyChecked }).apply(tree);
+            render(this._rootTemplate(tree), this);
         };
 
         this._olLayerTemplate = (olLayer, extGroup) =>
@@ -66,8 +90,7 @@ export default class Treeview extends HTMLElement {
             @drop=${(e) => this._drop(e, olLayer, extGroup)}
             @dragend=${() => this._dragEnd()}>
             ${this._catalogSymbols(olLayer).length
-                ? html`<div class="expandable ${this._catalogLegendOpen.has(this._olOf(olLayer)) ? 'expanded' : ''}"
-                    @click=${() => this._toggleCatalogLegend(olLayer)}></div>`
+                ? this._expanderTemplate(this._catalogLegendOpen.has(this._olOf(olLayer)), () => this._toggleCatalogLegend(olLayer))
                 : ''}
             <div class="${olLayer.checked ? 'checked' : ''} ${olLayer.type} ${this._catalogInfoShown(olLayer) ? 'selected' : ''}">
                 <div class="loading ${olLayer.loadStatus === MapLayerLoadStatus.Loading ? 'spinner' : ''}"></div>
@@ -106,7 +129,7 @@ export default class Treeview extends HTMLElement {
             @dragover=${(e) => this._dragOver(e, extGroup, parent)}
             @drop=${(e) => this._drop(e, extGroup, parent)}
             @dragend=${() => this._dragEnd()}>
-            <div class="expandable ${extGroup.expanded ? 'expanded' : ''}" @click=${() => extGroup.expanded = !extGroup.expanded}></div>
+            ${this._expanderTemplate(this._filter.isExpanded(extGroup), () => extGroup.expanded = !extGroup.expanded)}
             <div class="${extGroup.checked ? 'checked' : ''} ${extGroup.type} group">
                 <div class="node">
                     <label for="node-ext-${extGroup.name}" title="${extGroup.wmsTitle}">${extGroup.wmsTitle}</label>
@@ -115,7 +138,7 @@ export default class Treeview extends HTMLElement {
                 </div>
             </div>
             <ul>
-                ${this._arrangement.sortChildren(this._parentKey(extGroup), extGroup.children).map(item => html`
+                ${this._shownChildren(this._parentKey(extGroup), extGroup.children).map(item => html`
                     ${this._olLayerTemplate(item, extGroup)}
                 `)}
             </ul>
@@ -151,7 +174,7 @@ export default class Treeview extends HTMLElement {
         <li class="symbol ${symbol.type}${this._isInScale(symbol) ? '' : ' not-in-scale'}${symbol.ruleKey && !symbol.checked ? ' not-visible' : ''}">
             ${(symbol.childrenCount)
                 ? html`
-                        <div class="expandable ${symbol.expanded ? 'expanded' : ''}" @click=${() => symbol.expanded = !symbol.expanded}></div>`
+                        ${this._expanderTemplate(symbol.expanded, () => symbol.expanded = !symbol.expanded)}`
                     : ''
             }
             ${symbol.type === 'image' ? html`${this._symbolImageTemplate(symbol)}` : ''}
@@ -167,7 +190,7 @@ export default class Treeview extends HTMLElement {
             @drop=${(e) => this._drop(e, layer, parent)}
             @dragend=${() => this._dragEnd()}>
             ${layer.symbologyChildrenCount && layer.layerConfig.legendImageOption !== "disabled"
-                ? html`<div class="expandable ${layer.expanded ? 'expanded' : ''}" @click=${() => layer.expanded = !layer.expanded}></div>`
+                ? this._expanderTemplate(layer.expanded, () => layer.expanded = !layer.expanded)
                 : ''
             }
             <div class="${layer.checked ? 'checked' : ''} ${layer.type} ${layer.name === this._itemNameSelected ? 'selected' : ''}">
@@ -214,9 +237,7 @@ export default class Treeview extends HTMLElement {
             @dragover=${(e) => this._dragOver(e, group, parent)}
             @drop=${(e) => this._drop(e, group, parent)}
             @dragend=${() => this._dragEnd()}>
-            <div class="expandable ${group.expanded ? 'expanded' : ''}"
-                title="${lizDict['tree.button.expand.subgroups']}"
-                @click=${(evt) => this._toggleGroup(evt, group)}></div>
+            ${this._expanderTemplate(this._filter.isExpanded(group), (evt) => this._toggleGroup(evt, group), lizDict['tree.button.expand.subgroups'])}
             <div class="${group.checked ? 'checked' : ''} ${group.type} ${group.name === this._itemNameSelected ? 'selected' : ''}">
                 ${mainLizmap.initialConfig.options.hideGroupCheckbox
                     ? ''
@@ -233,7 +254,7 @@ export default class Treeview extends HTMLElement {
                           for="node-${group.name}" title="${group.layerConfig.title}"
                           @dblclick=${() => this._dblclickItem(group)} } >${group.layerConfig.title}</label>`
                     }
-                    ${group.expanded ? '' : this._layersCountTemplate(group)}
+                    ${this._filter.isExpanded(group) ? '' : this._layersCountTemplate(group)}
                     <div class="layer-actions">
                         <a href="${this._createDocLink(group.name)}" target="_blank" title="${lizDict['tree.button.link']}">
                             <i class="icon-share"></i>
@@ -250,7 +271,7 @@ export default class Treeview extends HTMLElement {
                 </div>
             </div>
             <ul>
-                ${this._arrangement.sortChildren(group.name, group.children).map(item => html`
+                ${this._shownChildren(group.name, group.children).map(item => html`
                     ${item.type === 'group' ? html`${this._groupTemplate(item, group)}` : ''}
                     ${item.type === 'layer' ? html`${this._layerTemplate(item, group)}` : ''}
                 `)}
@@ -260,15 +281,37 @@ export default class Treeview extends HTMLElement {
         this._rootTemplate = layerTreeRoot =>
             html`
         ${this._arrangement.active ? this._arrangeBarTemplate(layerTreeRoot) : ''}
+        <div class="tree-search">
+            <input type="search" class="form-control form-control-sm"
+                placeholder="${lizDict['tree.search.placeholder']}"
+                aria-label="${lizDict['tree.search.placeholder']}"
+                .value=${this._searchText}
+                @input=${(evt) => { this._searchText = evt.target.value; this._onChange(); }}>
+        </div>
+        ${this._filter.active && !this._shownChildren('', layerTreeRoot.children).length
+            ? html`<p class="tree-no-result">${lizDict['tree.search.noResult']}</p>`
+            : ''}
         <ul class="${this._arrangement.active ? 'arranging' : ''}">
-            ${this._arrangement.sortChildren('', layerTreeRoot.children).map(item => html`
+            ${this._shownChildren('', layerTreeRoot.children).map(item => html`
                 ${item.type === 'group' ? html`${this._groupTemplate(item, layerTreeRoot)}` : ''}
                 ${item.type === 'layer' ? html`${this._layerTemplate(item, layerTreeRoot)}` : ''}
                 ${item.type === 'ext-group' && item.childrenCount ? html`${this._extGroupTemplate(item, layerTreeRoot)}` : ''}
             `)}
         </ul>`;
 
-        render(this._rootTemplate(mainLizmap.state.layerTree), this);
+        // Groups expanded or collapsed as the user left them
+        this._settings.restoreExpandedGroups(mainLizmap.state.layerTree.findTreeGroups());
+        this._saveExpandedHandler = () => {
+            if (this._saveExpandedQueued) return;
+            this._saveExpandedQueued = true;
+            queueMicrotask(() => {
+                this._saveExpandedQueued = false;
+                this._settings.saveExpandedGroups(mainLizmap.state.layerTree.findTreeGroups());
+            });
+        };
+        mainLizmap.state.layerTree.addListener(this._saveExpandedHandler, 'group.expanded.changed');
+
+        this._onChange();
         if (this._arrangement.isCustomized) {
             this._arrangement.applyDrawingOrder(mainLizmap.state.layerTree, mainLizmap.map);
         }
@@ -304,6 +347,9 @@ export default class Treeview extends HTMLElement {
         this._arrangeButton?.removeEventListener('click', this._arrangeHandler);
         this._unfoldButton?.removeEventListener('click', this._unfoldHandler);
         this._foldButton?.removeEventListener('click', this._foldHandler);
+        this._onlyCheckedButton?.removeEventListener('click', this._onlyCheckedHandler);
+        this._compactButton?.removeEventListener('click', this._compactHandler);
+        mainLizmap.state.layerTree.removeListener(this._saveExpandedHandler, 'group.expanded.changed');
         document.removeEventListener('lizmapcatalogchanged', this._catalogHandler);
         mainLizmap.state.layerTree.removeListener(
             this._onChange,
@@ -341,6 +387,47 @@ export default class Treeview extends HTMLElement {
      */
     refresh() {
         this._onChange();
+    }
+
+    /**
+     * Arrow to expand or collapse an item, usable with the keyboard
+     * @param {boolean} expanded - the item is expanded
+     * @param {(evt: Event) => void} toggle - expand or collapse the item
+     * @param {string} [title] - the tooltip
+     * @returns {import('lit-html').TemplateResult} the arrow
+     */
+    _expanderTemplate(expanded, toggle, title = '') {
+        const label = title || lizDict[expanded ? 'tree.button.collapse' : 'tree.button.expand'];
+        return html`<div class="expandable ${expanded ? 'expanded' : ''}"
+            role="button" tabindex="0" aria-expanded="${expanded ? 'true' : 'false'}"
+            aria-label="${label}" title="${label}"
+            @click=${toggle}
+            @keydown=${(evt) => {
+                if (evt.key === 'Enter' || evt.key === ' ') {
+                    evt.preventDefault();
+                    toggle(evt);
+                }
+            }}></div>`;
+    }
+
+    /**
+     * Children of a group in the user order, without the ones hidden by the filter
+     * @param {string} parentKey - the key of the group in the arrangement
+     * @param {object[]} children - the children of the group
+     * @returns {object[]} the children to display
+     */
+    _shownChildren(parentKey, children) {
+        return this._arrangement.sortChildren(parentKey, children).filter(item => this._filter.isShown(item));
+    }
+
+    /**
+     * Compact display of the tree
+     * @param {boolean} compact - display the tree compact
+     */
+    _setCompact(compact) {
+        this._settings.compact = compact;
+        this.classList.toggle('compact', compact);
+        this._compactButton?.classList.toggle('active', compact);
     }
 
     /**

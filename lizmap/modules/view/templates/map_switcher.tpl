@@ -4,6 +4,8 @@
         "icon-resize-full icon-white"></i></button>
         <button class="btn btn-sm" id="layers-fold-all" title="{@view~map.switcher.layers.collapse.title@}"><i class=
         "icon-resize-small icon-white"></i></button>
+        <button class="btn btn-sm" id="layers-only-checked" title="{@view~map.switcher.layers.onlyChecked.title@}"><i class="icon-eye-open icon-white"></i></button>
+        <button class="btn btn-sm" id="layers-compact" title="{@view~map.switcher.layers.compact.title@}"><i class="icon-align-justify icon-white"></i></button>
         <button class="btn btn-sm" id="layers-arrange" title="{@view~map.switcher.layers.arrange.title@}"><i class="icon-move icon-white"></i></button>
         <button class="btn btn-sm" id="layerActionUnfilter" style="display:none;" title="{@view~map.switcher.layer.unfilter.title@}"><i class="icon-filter icon-white"></i></button>
     </div>

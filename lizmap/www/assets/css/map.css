@@ -4928,6 +4928,112 @@ lizmap-ai-assistant .catalog-layer-preview dd {
   margin: 0;
 }
 
+/* Layer tree search */
+lizmap-treeview .tree-search {
+  padding: 4px 8px;
+}
+
+lizmap-treeview .tree-no-result {
+  padding: 4px 8px;
+  margin: 0;
+  color: #666;
+  font-style: italic;
+}
+
+/* Group titles stay at the top of the panel while scrolling their layers.
+   The background follows the one of the panel. */
+lizmap-treeview,
+lizmap-treeview ul,
+lizmap-treeview li {
+  background-color: inherit;
+}
+
+lizmap-treeview li {
+  display: flow-root;
+}
+
+lizmap-treeview li > div.group {
+  min-height: var(--tree-row-height);
+  align-items: center;
+}
+
+lizmap-treeview li > div.group,
+lizmap-treeview li > div.expandable:has(+ div.group) {
+  position: sticky;
+  top: var(--tree-sticky-top, 0);
+  z-index: 3;
+  background-color: inherit;
+}
+
+lizmap-treeview li > div.expandable:has(+ div.group) {
+  left: auto;
+  float: left;
+  margin-left: -25px;
+  line-height: var(--tree-row-height);
+  z-index: 4;
+}
+
+lizmap-treeview ul ul > li {
+  --tree-sticky-top: var(--tree-row-height);
+}
+
+lizmap-treeview ul ul ul > li {
+  --tree-sticky-top: calc(2 * var(--tree-row-height));
+}
+
+lizmap-treeview ul ul ul ul > li {
+  --tree-sticky-top: calc(3 * var(--tree-row-height));
+}
+
+lizmap-treeview {
+  display: block;
+
+  --tree-row-height: 26px;
+}
+
+/* Keyboard focus of the arrows */
+lizmap-treeview div.expandable:focus-visible {
+  outline: 2px solid #0094D6;
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+/* Compact display */
+lizmap-treeview.compact {
+  --tree-row-height: 22px;
+}
+
+lizmap-treeview.compact ul {
+  padding-left: 1.4rem;
+}
+
+lizmap-treeview.compact .node label {
+  font-size: 13px;
+}
+
+lizmap-treeview.compact input[type="checkbox"] {
+  flex-basis: 14px;
+  height: 14px;
+  margin-top: 3px;
+  margin-right: 3px;
+}
+
+lizmap-treeview.compact .layer-actions > * {
+  padding: 0 3px;
+}
+
+lizmap-treeview.compact img.legend {
+  max-height: 16px;
+}
+
+lizmap-treeview.compact div.expandable {
+  font-size: 12px;
+}
+
+lizmap-treeview.compact div.expandable:has(+ div.group) {
+  margin-left: -20px;
+}
+
 /* Layer tree arrangement */
 lizmap-treeview .tree-arrange-bar {
   display: flex;
