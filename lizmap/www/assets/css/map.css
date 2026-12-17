@@ -2420,6 +2420,11 @@ lizmap-print .flex {
 }
 
 #switcher-layers-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
   background-color: inherit;
   margin-top: 5px;
   margin-bottom: 1px;
@@ -4928,9 +4933,15 @@ lizmap-ai-assistant .catalog-layer-preview dd {
   margin: 0;
 }
 
-/* Layer tree search */
-lizmap-treeview .tree-search {
+/* Layer tree search, on the left of the buttons above the tree */
+.tree-search {
   padding: 4px 8px;
+}
+
+#switcher-layers-actions .tree-search {
+  flex: 1 1 140px;
+  min-width: 120px;
+  padding: 2px 6px 2px 8px;
 }
 
 lizmap-treeview .tree-no-result {

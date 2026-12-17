@@ -74,6 +74,12 @@ export default class Treeview extends HTMLElement {
         this._compactButton?.addEventListener('click', this._compactHandler);
         this._setCompact(this._settings.compact);
 
+        // Search box: in the bar of the buttons above the tree, if it exists
+        this._searchContainer = document.getElementById('layers-search');
+        if (this._searchContainer) {
+            render(this._searchTemplate(), this._searchContainer);
+        }
+
         this._onChange = () => {
             if (this._freeze) return;
             const tree = mainLizmap.state.layerTree;
@@ -281,13 +287,7 @@ export default class Treeview extends HTMLElement {
         this._rootTemplate = layerTreeRoot =>
             html`
         ${this._arrangement.active ? this._arrangeBarTemplate(layerTreeRoot) : ''}
-        <div class="tree-search">
-            <input type="search" class="form-control form-control-sm"
-                placeholder="${lizDict['tree.search.placeholder']}"
-                aria-label="${lizDict['tree.search.placeholder']}"
-                .value=${this._searchText}
-                @input=${(evt) => { this._searchText = evt.target.value; this._onChange(); }}>
-        </div>
+        ${this._searchContainer ? '' : html`<div class="tree-search">${this._searchTemplate()}</div>`}
         ${this._filter.active && !this._shownChildren('', layerTreeRoot.children).length
             ? html`<p class="tree-no-result">${lizDict['tree.search.noResult']}</p>`
             : ''}
@@ -408,6 +408,18 @@ export default class Treeview extends HTMLElement {
                     toggle(evt);
                 }
             }}></div>`;
+    }
+
+    /**
+     * Search box of the layers and groups
+     * @returns {import('lit-html').TemplateResult} the search box
+     */
+    _searchTemplate() {
+        return html`<input type="search" class="form-control form-control-sm"
+            placeholder="${lizDict['tree.search.placeholder']}"
+            aria-label="${lizDict['tree.search.placeholder']}"
+            .value=${this._searchText}
+            @input=${(evt) => { this._searchText = evt.target.value; this._onChange(); }}>`;
     }
 
     /**
