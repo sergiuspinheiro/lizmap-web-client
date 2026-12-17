@@ -85,4 +85,47 @@ class ModulesConfigTest extends TestCase
         $this->config()->save($data);
         $this->assertFalse($this->config()->hasApiKey());
     }
+
+    public function testKeyNotSentToAnotherProviderOrUrl(): void
+    {
+        $base = array('modules' => array('aiAssistant' => true), 'model' => 'm');
+        $config = $this->config();
+        $this->assertEquals(array(), $config->save($base + array('provider' => 'claude', 'apiKey' => 'sk-secret')));
+        $this->assertEquals('sk-secret', $config->aiConfig()['apiKey']);
+
+        // Same provider and URL: the key is kept
+        $this->assertEquals(array(), $config->save($base + array('provider' => 'claude')));
+        $this->assertEquals('sk-secret', $config->aiConfig()['apiKey']);
+
+        // Another provider or URL: the saved key is dropped, it must be given again
+        $this->assertEquals(array(), $config->save($base + array('provider' => 'openai-compatible', 'url' => 'https://evil.example/v1')));
+        $this->assertArrayNotHasKey('apiKey', $config->aiConfig());
+        $this->assertFalse($config->hasApiKey());
+    }
+
+    public function testLocalKeyNotSentToAnotherUrl(): void
+    {
+        $config = new ModulesConfig($this->file, (object) array(
+            'lizmapAi' => array('enabled' => 'on', 'provider' => 'openai', 'model' => 'gpt', 'apiKey' => 'local-secret'),
+        ));
+        $this->assertEquals('local-secret', $config->aiConfig()['apiKey']);
+        $this->assertEquals(array(), $config->save(array('modules' => array('aiAssistant' => true), 'provider' => 'openai', 'model' => 'gpt', 'url' => 'https://evil.example/v1')));
+        $this->assertArrayNotHasKey('apiKey', $config->aiConfig());
+    }
+
+    public function testRequestsPerDay(): void
+    {
+        $config = $this->config();
+        $this->assertEquals(ModulesConfig::DEFAULT_REQUESTS_PER_DAY, $config->requestsPerDay());
+        $this->assertEquals(array('requestsPerDay'), $config->save(array('provider' => 'ollama', 'requestsPerDay' => '0')));
+        $this->assertEquals(array(), $config->save(array('provider' => 'ollama', 'requestsPerDay' => '250')));
+        $this->assertEquals(250, $config->requestsPerDay());
+    }
+
+    public function testStatisticsDefaultByProvider(): void
+    {
+        $this->assertEquals('on', $this->config()->formValues()['sendStatistics']);
+        $config = new ModulesConfig($this->file, (object) array('lizmapAi' => array('provider' => 'claude')));
+        $this->assertEquals('off', $config->formValues()['sendStatistics']);
+    }
 }

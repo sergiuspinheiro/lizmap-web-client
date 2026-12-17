@@ -344,7 +344,11 @@ export default class CatalogTable extends HTMLElement {
         }
         const columns = this.columns;
         const escape = value => {
-            const text = value === null || value === undefined ? '' : String(value);
+            let text = value === null || value === undefined ? '' : String(value);
+            // A value read as a formula by a spreadsheet: kept as text
+            if (typeof value !== 'number' && /^[=+\-@\t\r]/.test(text)) {
+                text = "'" + text;
+            }
             return /[",\n;]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
         };
         const lines = [columns.map(escape).join(',')];

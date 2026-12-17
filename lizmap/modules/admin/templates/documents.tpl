@@ -30,8 +30,8 @@
       <td><a href="{jurl 'admin~documents:collection', array('id' => $collection['id'])}">{$collection['title']|eschtml}</a>
         {if $collection['description']}<br><small>{$collection['description']|eschtml}</small>{/if}</td>
       <td>{if $collection['type'] == 'regulation'}{@admin~documents.type.regulation@}{else}{@admin~documents.type.documents@}{/if}</td>
-      <td>{$collection['documentCount']}</td>
-      <td>{$collection['linkCount']}</td>
+      <td>{$collection['documentCount']|eschtml}</td>
+      <td>{$collection['linkCount']|eschtml}</td>
       {if $canUpdate}<td class="text-nowrap">
         <button type="button" class="btn btn-sm btn-outline-secondary documents-edit-toggle" data-target="collection-edit-{$collection['id']|eschtml}">{@admin~documents.edit@}</button>
         <form method="post" action="{jurl 'admin~documents:deleteCollection'}" class="d-inline" onsubmit="return confirm('{@admin~documents.confirm@}');">
