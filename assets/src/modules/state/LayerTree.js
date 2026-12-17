@@ -366,6 +366,72 @@ export class LayerTreeGroupState extends LayerTreeItemState {
     }
 
     /**
+     * Number of layers in the group and its sub-groups, and how many are checked
+     * @type {{checked: number, total: number}}
+     */
+    get layersCount() {
+        const layers = this.findTreeLayers();
+        return {
+            checked: layers.filter(layer => layer.checked).length,
+            total: layers.length,
+        };
+    }
+
+    /**
+     * Find group items, in the group and its sub-groups
+     * @returns {LayerTreeGroupState[]} List of tree groups
+     */
+    findTreeGroups() {
+        return this.findTreeLayersAndGroups().filter(item => item instanceof LayerTreeGroupState);
+    }
+
+    /**
+     * Expand or collapse the group and all its sub-groups
+     * @param {boolean} val - the new expanded state
+     */
+    setExpandedRecursively(val) {
+        this.expanded = val;
+        for (const group of this.findTreeGroups()) {
+            group.expanded = val;
+        }
+    }
+
+    /**
+     * Collapse all the sub-groups and the legends of all the layers
+     */
+    collapseAll() {
+        for (const item of this.findTreeLayersAndGroups()) {
+            item.expanded = false;
+        }
+    }
+
+    /**
+     * Expand one more level of the tree:
+     * 1. the groups of the first level, if one of them is collapsed;
+     * 2. else all the sub-groups, if one of them is collapsed;
+     * 3. else the legends of the layers.
+     * @returns {number} the step done: 1, 2 or 3
+     */
+    expandNextLevel() {
+        const firstLevel = this.children.filter(item => item instanceof LayerTreeGroupState);
+        if (firstLevel.some(group => !group.expanded)) {
+            firstLevel.forEach(group => group.expanded = true);
+            return 1;
+        }
+        const groups = this.findTreeGroups();
+        if (groups.some(group => !group.expanded)) {
+            groups.forEach(group => group.expanded = true);
+            return 2;
+        }
+        for (const layer of this.findTreeLayers()) {
+            if (layer.symbologyChildrenCount) {
+                layer.expanded = true;
+            }
+        }
+        return 3;
+    }
+
+    /**
      * Find layer names
      * @returns {string[]} List of layer names
      */

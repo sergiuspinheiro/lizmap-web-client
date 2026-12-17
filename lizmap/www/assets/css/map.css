@@ -4157,6 +4157,7 @@ lizmap-treeview div.expandable.expanded ~ ul {
 lizmap-treeview .node {
   display: inline-flex;
   flex-grow: 1;
+  min-width: 0;
   padding-left: 2px;
   align-items: center;
   column-gap: 2px;
@@ -4204,6 +4205,27 @@ lizmap-treeview label {
 /* Layer and group titles were noticeably smaller than surrounding UI text. */
 lizmap-treeview .node label {
   font-size: 15px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Checked layers / layers of a collapsed group */
+lizmap-treeview .layers-count {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background-color: #EEE;
+  color: #666;
+  font-size: 11px;
+  font-weight: normal;
+  line-height: 16px;
+}
+
+lizmap-treeview .layers-count.has-checked {
+  background-color: #0094D6;
+  color: #FFF;
 }
 
 lizmap-treeview li.not-visible > div input[type="checkbox"],

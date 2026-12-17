@@ -668,13 +668,7 @@ var lizLayerActionButtons = function() {
 
             featureTypes = initialConfig.vectorLayerFeatureTypeList;
 
-            // Expand all or unfold all
-            document.getElementById('layers-unfold-all').addEventListener('click', () => {
-                document.querySelectorAll('lizmap-treeview .expandable').forEach(element => element.classList.add('expanded'));
-            });
-            document.getElementById('layers-fold-all').addEventListener('click', () => {
-                document.querySelectorAll('lizmap-treeview .expandable').forEach(element => element.classList.remove('expanded'));
-            });
+            // Expand all and collapse all buttons are handled by lizmap-treeview
 
             // Activate get-baselayer-metadata button
             $('#get-baselayer-metadata').click(function(){

@@ -44,6 +44,14 @@ export default class Treeview extends HTMLElement {
         this._catalogHandler = () => this._onChange();
         document.addEventListener('lizmapcatalogchanged', this._catalogHandler);
 
+        // Expand one more level of the tree on each click, or collapse it all
+        this._unfoldButton = document.getElementById('layers-unfold-all');
+        this._unfoldHandler = () => this._expandNextLevel();
+        this._unfoldButton?.addEventListener('click', this._unfoldHandler);
+        this._foldButton = document.getElementById('layers-fold-all');
+        this._foldHandler = () => this._collapseAll();
+        this._foldButton?.addEventListener('click', this._foldHandler);
+
         this._onChange = () => {
             if (this._freeze) return;
             render(this._rootTemplate(mainLizmap.state.layerTree), this);
@@ -66,7 +74,7 @@ export default class Treeview extends HTMLElement {
                 <input type="checkbox" id="node-ol-${olLayer.name}" .checked=${olLayer.checked} @click=${() => olLayer.checked = !olLayer.checked} >
                 <div class="node ${olLayer.isFiltered ? 'filtered' : ''}">
                     <img class="legend" src="${olLayer.icon}">
-                    <label for="node-ol-${olLayer.name}">${olLayer.wmsTitle}</label>
+                    <label for="node-ol-${olLayer.name}" title="${olLayer.wmsTitle}">${olLayer.wmsTitle}</label>
                     <div class="layer-actions">
                         ${this._olOf(olLayer)?.get('lizmapCatalog')
                             ? html`<i class="icon-info-sign" title="${lizDict['layer.metadata.title']}"
@@ -101,7 +109,7 @@ export default class Treeview extends HTMLElement {
             <div class="expandable ${extGroup.expanded ? 'expanded' : ''}" @click=${() => extGroup.expanded = !extGroup.expanded}></div>
             <div class="${extGroup.checked ? 'checked' : ''} ${extGroup.type} group">
                 <div class="node">
-                    <label for="node-ext-${extGroup.name}">${extGroup.wmsTitle}</label>
+                    <label for="node-ext-${extGroup.name}" title="${extGroup.wmsTitle}">${extGroup.wmsTitle}</label>
                     <div class="layer-actions">
                     </div>
                 </div>
@@ -173,7 +181,7 @@ export default class Treeview extends HTMLElement {
                     >
                 <div class="node ${layer.isFiltered ? 'filtered' : ''}">
                     <img class="legend" src="${layer.icon}">
-                    <label for="node-${layer.name}" >${layer.layerConfig.title}</label>
+                    <label for="node-${layer.name}" title="${layer.layerConfig.title}">${layer.layerConfig.title}</label>
                     <div class="layer-actions">
                         <a href="${this._createDocLink(layer.name)}" target="_blank" title="${lizDict['tree.button.link']}">
                             <i class="icon-share"></i>
@@ -206,7 +214,9 @@ export default class Treeview extends HTMLElement {
             @dragover=${(e) => this._dragOver(e, group, parent)}
             @drop=${(e) => this._drop(e, group, parent)}
             @dragend=${() => this._dragEnd()}>
-            <div class="expandable ${group.expanded ? 'expanded' : ''}" @click=${() => group.expanded = !group.expanded}></div>
+            <div class="expandable ${group.expanded ? 'expanded' : ''}"
+                title="${lizDict['tree.button.expand.subgroups']}"
+                @click=${(evt) => this._toggleGroup(evt, group)}></div>
             <div class="${group.checked ? 'checked' : ''} ${group.type} ${group.name === this._itemNameSelected ? 'selected' : ''}">
                 ${mainLizmap.initialConfig.options.hideGroupCheckbox
                     ? ''
@@ -218,11 +228,12 @@ export default class Treeview extends HTMLElement {
                 }
                 <div class="node ${group.isFiltered ? 'filtered' : ''}">
                     ${mainLizmap.initialConfig.options.hideGroupCheckbox
-                        ? html`<label for="node-${group.name}" >${group.layerConfig.title}</label>`
+                        ? html`<label for="node-${group.name}" title="${group.layerConfig.title}">${group.layerConfig.title}</label>`
                         : html`<label
-                          for="node-${group.name}"
+                          for="node-${group.name}" title="${group.layerConfig.title}"
                           @dblclick=${() => this._dblclickItem(group)} } >${group.layerConfig.title}</label>`
                     }
+                    ${group.expanded ? '' : this._layersCountTemplate(group)}
                     <div class="layer-actions">
                         <a href="${this._createDocLink(group.name)}" target="_blank" title="${lizDict['tree.button.link']}">
                             <i class="icon-share"></i>
@@ -291,6 +302,8 @@ export default class Treeview extends HTMLElement {
 
     disconnectedCallback() {
         this._arrangeButton?.removeEventListener('click', this._arrangeHandler);
+        this._unfoldButton?.removeEventListener('click', this._unfoldHandler);
+        this._foldButton?.removeEventListener('click', this._foldHandler);
         document.removeEventListener('lizmapcatalogchanged', this._catalogHandler);
         mainLizmap.state.layerTree.removeListener(
             this._onChange,
@@ -327,6 +340,72 @@ export default class Treeview extends HTMLElement {
      * Render the tree again, for instance after loading a saved map view
      */
     refresh() {
+        this._onChange();
+    }
+
+    /**
+     * Counter of the checked layers of a collapsed group, for instance "2/11"
+     * @param {object} group - the group state
+     * @returns {import('lit-html').TemplateResult|string} the counter, or nothing
+     */
+    _layersCountTemplate(group) {
+        const count = group.layersCount;
+        if (!count.total) {
+            return '';
+        }
+        return html`<span class="layers-count ${count.checked ? 'has-checked' : ''}"
+            title="${lizDict['tree.layers.count.title']}">${count.checked}/${count.total}</span>`;
+    }
+
+    /**
+     * Expand or collapse a group; with the Alt key, its sub-groups too
+     * @param {MouseEvent} evt - the click event
+     * @param {object} group - the group state
+     */
+    _toggleGroup(evt, group) {
+        if (evt.altKey) {
+            this._batch(() => group.setExpandedRecursively(!group.expanded));
+        } else {
+            group.expanded = !group.expanded;
+        }
+    }
+
+    /**
+     * Expand one more level of the tree: the first level groups, then all the groups,
+     * then the legends of the layers
+     */
+    _expandNextLevel() {
+        const tree = mainLizmap.state.layerTree;
+        this._batch(() => {
+            if (tree.expandNextLevel() === 1) {
+                tree.children.filter(item => item.type === 'ext-group').forEach(item => item.expanded = true);
+            }
+        });
+    }
+
+    /**
+     * Collapse all the groups and the legends of the layers
+     */
+    _collapseAll() {
+        const tree = mainLizmap.state.layerTree;
+        this._batch(() => {
+            tree.collapseAll();
+            tree.children.filter(item => item.type === 'ext-group').forEach(item => item.expanded = false);
+        });
+    }
+
+    /**
+     * Change many items of the state, and render the tree once at the end
+     * @param {() => void} changes - the function changing the state
+     */
+    _batch(changes) {
+        const frozen = this._freeze;
+        this._freeze = true;
+        try {
+            changes();
+        } finally {
+            this._freeze = frozen;
+        }
         this._onChange();
     }
 
