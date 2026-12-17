@@ -40,6 +40,7 @@ import OverlayAnalysis from './components/OverlayAnalysis.js';
 import MapViews from './components/MapViews.js';
 import CatalogTable from './components/CatalogTable.js';
 import { initDockResizer } from './modules/DockResizer.js';
+import { initMapFileDrop } from './modules/MapFileDrop.js';
 import { patchLegacyBootstrap } from './modules/LegacyBootstrap.js';
 import FeatureButton from './components/FeatureButton.js';
 import SnapSelector from './components/SnapSelector.js';
@@ -151,6 +152,7 @@ const definedCustomElements = () => {
          * );
          */
     initDockResizer();
+    initMapFileDrop();
 
     lizMap.mainEventDispatcher.dispatch('lizmap.uicreated');
 }
