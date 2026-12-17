@@ -24,7 +24,8 @@
    line-height (which made these buttons look oversized after the BS5 upgrade). */
 .btn:not(.hide):has(> [class^="icon-"]:only-child),
 .btn:not(.hide):has(> [class*=" icon-"]:only-child),
-.btn:not(.hide):has(> svg:only-child) {
+.btn:not(.hide):has(> svg:only-child),
+.btn:not(.hide):has(> img:only-child) {
   --bs-btn-line-height: 1;
   --bs-btn-padding-y: 0.25rem;
   --bs-btn-padding-x: 0.25rem;
@@ -1373,6 +1374,22 @@ SubDock
    `> li > a` / `> li.active > a` selectors no longer matched, so the active tab
    lost its styling. Target `.nav-link` and restore a filled active tab close to
    the Bootstrap 2 reference (used by the attribute-table "Data" tab). */
+
+#attributeLayers-tabs,
+.attribute-layer-child-content > ul.nav-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+#attributeLayers-tabs > li.nav-item,
+.attribute-layer-child-content > ul.nav-tabs > li.nav-item {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 #attributeLayers-tabs > li > .nav-link {
   border: 1px solid transparent;
   border-radius: 0.25rem 0.25rem 0 0;
@@ -1497,6 +1514,22 @@ SubDock
 .attribute-layer-action-bar > button,
 .attribute-layer-action-bar > lizmap-selection-invert {
     margin-right: 4px;
+}
+
+/* Native DataTables quick search, moved to the action bar */
+.attribute-layer-action-bar .dt-search {
+    display: inline-block;
+    margin-right: 4px;
+    vertical-align: top;
+}
+
+.attribute-layer-action-bar .dt-search label {
+    display: none;
+}
+
+.attribute-layer-action-bar .dt-search input {
+    width: 180px;
+    margin-left: 0;
 }
 
 .btn-filterbyextent-attributeTable svg {
@@ -3979,11 +4012,14 @@ lizmap-feature-toolbar button:hover > [class^="icon-"],
   display: none;
 }
 
-.feature-atlas button svg {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  vertical-align: -0.125em;
+/* Atlas buttons use the default print sprite or a custom icon (any image size):
+   render both in the same 14px box, with the same top margin, as the legacy icons */
+.feature-atlas button svg,
+.feature-atlas button img {
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  object-fit: contain;
 }
 
 .feature-atlas button:hover > img[src$=".svg"] {
@@ -5410,4 +5446,21 @@ dialog.overlay-tables .overlay-tables-footer { display: flex; justify-content: f
 #mapmenu .nav-list > li.overlay a:hover .icon {
   background-image: none;
   background-color: #333;
+/* snap selector */
+
+/* same settings as digitizing button and svg */
+.snap-selector .btn {
+    width: 34px;
+    height: 34px;
+    box-sizing: border-box;
+    padding: 4px;
+}
+
+.snap-selector .dropdown-toggle {
+    width: unset;
+}
+
+.snap-selector svg {
+    width: 24px;
+    height: 24px;
 }

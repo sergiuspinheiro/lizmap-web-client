@@ -345,11 +345,13 @@ var lizAttributeTable = function() {
                         // Use an integer as a placeholder for coming fetched key/values
                         allColumnsKeyValues[fieldName] = responseOrder;
                         responseOrder++;
-                        fetchRequests.push(lizMap.mainLizmap.wfs.getFeature({
-                            TYPENAME: source_typename,
-                            PROPERTYNAME: fieldConf.code_field + ',' + fieldConf.label_field,
-                            // we must not use null for exp_filter but '' if no filter is active
-                            EXP_FILTER: fieldConf.exp_filter ? fieldConf.exp_filter : ''
+                        // The labels are cached for a few minutes, the child tables are built again often
+                        fetchRequests.push(lizMap.mainLizmap.fieldLabels.getLabels({
+                            layerId: fieldConf.source_layer_id,
+                            typeName: source_typename,
+                            codeField: fieldConf.code_field,
+                            labelField: fieldConf.label_field,
+                            expFilter: fieldConf.exp_filter,
                         }));
                     }
                 }
@@ -362,14 +364,9 @@ var lizAttributeTable = function() {
                     for (let index = namedRequests['keyValues']; index < responses.length; index++) {
                         // Get column name using order placeholder defined before
                         const columnName = Object.keys(allColumnsKeyValues).find(key => allColumnsKeyValues[key] === index);
-                        const keyField = lizMap.keyValueConfig[layerName][columnName].code_field;
-                        const valueField = lizMap.keyValueConfig[layerName][columnName].label_field;
 
-                        const keyValue = {};
-
-                        responses[index].features.forEach(feature => keyValue[feature.properties[keyField]] = feature.properties[valueField]);
-
-                        allColumnsKeyValues[columnName] = keyValue;
+                        // A copy of the labels by code, which are shared by the cache
+                        allColumnsKeyValues[columnName] = {...responses[index]};
 
                     }
                     layerConfig['featureCrs'] = 'EPSG:4326';
@@ -718,10 +715,17 @@ var lizAttributeTable = function() {
                  * @param {LayerSelectionChanged} evt
                  */
                 const layerSelectionChanged = (evt) => {
+                    const selector = '#attribute-layer-'+ cleanName;
                     if (evt.selectedFeatures.length > 0 && evt.selectedFeatures.length <= attrLayerConfig.exportMaxFeatures) {
-                        $('#attribute-layer-'+ cleanName + ' button.exportLayer').prop('disabled', false);
+                        document.querySelector(`${selector} button.exportLayer`).disabled = false;
+                        document.querySelector(`${selector} .export-formats`).title = lizDict['layer.metadata.export.title'];
                     } else {
-                        $('#attribute-layer-'+ cleanName + ' button.exportLayer').prop('disabled', true);
+                        document.querySelector(`${selector} button.exportLayer`).disabled = true;
+                        if (evt.selectedFeatures.length == 0) {
+                            document.querySelector(`${selector} .export-formats`).title = lizDict['switcher.layer.export.warn.no.features'];
+                        } else {
+                            document.querySelector(`${selector} .export-formats`).title = lizDict['switcher.layer.export.warn.less.features'];
+                        }
                     }
                 }
                 /**
@@ -731,10 +735,13 @@ var lizAttributeTable = function() {
                 const layerFilterChanged = (evt) => {
                     if (layerState.isFiltered) {
                         const filteredFeaturesLength = config.layers[lname]['filteredFeatures'].length;
+                        const selector = '#attribute-layer-'+ cleanName;
                         if (filteredFeaturesLength > 0 && filteredFeaturesLength <= attrLayerConfig.exportMaxFeatures) {
-                            $('#attribute-layer-'+ cleanName + ' button.exportLayer').prop('disabled', false);
+                            document.querySelector(`${selector} button.exportLayer`).disabled = false;
+                            document.querySelector(`${selector} .export-formats`).title = lizDict['layer.metadata.export.title'];
                         } else {
-                            $('#attribute-layer-'+ cleanName + ' button.exportLayer').prop('disabled', true);
+                            document.querySelector(`${selector} button.exportLayer`).disabled = true;
+                            document.querySelector(`${selector} .export-formats`).title = lizDict['switcher.layer.export.warn.no.features'];
                         }
                     }
                 }
@@ -828,17 +835,25 @@ var lizAttributeTable = function() {
 
                 // Add listeners about enable/disable export button
                 if (attrLayerConfig.exportLimited) {
+                    const selector = '#attribute-layer-'+ cleanName;
                     // Disable by default the export layer button because export is limited to some features.
-                    $('#attribute-layer-'+ cleanName + ' button.exportLayer').prop('disabled', true);
+                    document.querySelector(`${selector} button.exportLayer`).disabled = true;
+                    document.querySelector(`${selector} .export-formats`).title = lizDict['switcher.layer.export.warn.no.features'];
                     // Check if there are already selected features to enable the export button
                     if (layerState.selectedFeatures.length > 0 && layerState.selectedFeatures.length <= attrLayerConfig.exportMaxFeatures) {
-                            $('#attribute-layer-'+ cleanName + ' button.exportLayer').prop('disabled', false);
+                        document.querySelector(`${selector} button.exportLayer`).disabled = false;
+                        if (layerState.selectedFeatures.length == 0) {
+                            document.querySelector(`${selector} .export-formats`).title = lizDict['switcher.layer.export.warn.no.features'];
+                        } else {
+                            document.querySelector(`${selector} .export-formats`).title = lizDict['switcher.layer.export.warn.less.features'];
+                        }
                     }
                     // Check if there are already filtered features to enable the export button
                     if (layerState.isFiltered) {
                         const filteredFeaturesLength = config.layers[lname]['filteredFeatures'].length;
                         if (filteredFeaturesLength > 0 && filteredFeaturesLength <= attrLayerConfig.exportMaxFeatures) {
-                            $('#attribute-layer-'+ cleanName + ' button.exportLayer').prop('disabled', false);
+                            document.querySelector(`${selector} button.exportLayer`).disabled = false;
+                            document.querySelector(`${selector} .export-formats`).title = lizDict['layer.metadata.export.title'];
                         }
                     }
                     layerState.addListener(layerSelectionChanged, 'layer.selection.changed');
@@ -925,13 +940,28 @@ var lizAttributeTable = function() {
                         ).addClass('print-in-progress');
 
                         // Trigger download
-                        import('../modules/Utils.js').then(function(UtilsModule) {
+                        Promise.all([
+                            import('../modules/Utils.js'),
+                            import('../modules/PrintLayers.js'),
+                        ]).then(function([UtilsModule, PrintLayersModule]) {
+                            // Print the selected base layer and the visible layers
+                            // instead of the project default visibility
+                            var template = (lizMap.mainLizmap?.config?.printTemplates || []).find(function(t) {
+                                return t && t.title === layoutTitle;
+                            });
+                            Object.assign(wmsParams, PrintLayersModule.getPrintLayersParameters(
+                                PrintLayersModule.getPrintMainMapId(template),
+                                lizMap.mainLizmap.state.baseLayers.selectedBaseLayer,
+                                lizMap.mainLizmap.state.rootMapGroup
+                            ));
                             UtilsModule.Utils.downloadFile(lizMap.mainLizmap.serviceURL, wmsParams, function() {
                                 $button.prop('disabled', false);
                                 document.querySelector('#message .print-in-progress button')?.click();
                             }, function(errorEvent) {
                                 $button.prop('disabled', false);
                                 console.error(errorEvent);
+                                // Close the "print in progress" message before displaying the error
+                                document.querySelector('#message .print-in-progress button')?.click();
                                 lizMap.mainLizmap._lizmap3.addMessage(
                                     lizDict['print.error'],
                                     'danger',
@@ -1154,6 +1184,8 @@ var lizAttributeTable = function() {
                         'criteria' in dtParams.searchBuilder &&
                         Array.isArray(dtParams.searchBuilder.criteria) &&
                         dtParams.searchBuilder.criteria.length > 0) ||
+                        // quick search on all the columns
+                        (dtParams.search?.value) ||
                         // bbox criteria
                         'bbox' in dtParams ||
                         // filter in criteria
@@ -1648,6 +1680,8 @@ var lizAttributeTable = function() {
                 lConfig['alias'] = cAliases;
                 // Datatable configuration
                 if ( !DataTable.isDataTable( aTable ) ) {
+                    // The table of the layer tab, not a child table or an edition table
+                    const isLayerTable = (aTable == '#attribute-layer-table-' + cleanName);
                     const datatablesUrl = globalThis['lizUrls'].dataTables;
                     const params = {...globalThis['lizUrls'].params};
                     params['layerId'] = lConfig.id;
@@ -1659,6 +1693,10 @@ var lizAttributeTable = function() {
                             url: datatablesUrl + '?' + new URLSearchParams(params).toString(),
                             type: 'POST',
                             data: (d) => {
+                                // Request geometries in the map projection to preserve coordinate precision
+                                const mapCrs = lizMap.mainLizmap.map.getView().getProjection().getCode();
+                                d.srsname = mapCrs;
+
                                 // Handle selected features moved to top
                                 if (document.querySelector('.btn-moveselectedtotop-attributeTable.active[data-layerid="' + lConfig.id + '"]')) {
                                     d.filteredfeatureids = lConfig['selectedFeatures'].join();
@@ -1684,17 +1722,18 @@ var lizAttributeTable = function() {
                                 // Handle features filtered by extent
                                 if (document.querySelector('.btn-filterbyextent-attributeTable.active[value="' + cleanName + '"]')) {
                                     const olView = lizMap.mainLizmap.map.getView();
-                                    // Force to get GeoJSON as 4326
-                                    d.srsname = 'EPSG:4326';
-                                    // As legacy code do not used import method
-                                    d.bbox = lizMap.ol.proj.transformExtent(
-                                        olView.calculateExtent(),
-                                        olView.getProjection().getCode(),
-                                        'EPSG:4326',
-                                    ).join(',');
+                                    d.bbox = olView.calculateExtent().join(',');
                                 }
                             },
                             dataSrc: (json) => {
+                                // Enable or disable the quick search input, depending on the size of the layer
+                                if (isLayerTable) {
+                                    // The columns not searched are given by their aliases
+                                    const skippedColumns = (json.quickSearch?.skippedColumns ?? [])
+                                        .map(column => cAliases?.[column] || column);
+                                    updateQuickSearchInput(aTable, json.quickSearch?.enabled, skippedColumns);
+                                }
+
                                 // Format data for DataTables
                                 let formatedData = [];
                                 if (!json.data) {
@@ -1703,6 +1742,7 @@ var lizAttributeTable = function() {
 
                                 // Get editable features
                                 const editableFeatures = json.editableFeatures;
+                                const featureCrs = lizMap.mainLizmap.map.getView().getProjection().getCode();
 
                                 for (const feature of json.data.features) {
                                     const featID = parseInt(feature.id.split('.').pop());
@@ -1715,16 +1755,17 @@ var lizAttributeTable = function() {
                                     }
                                     let bboxinfo = '';
                                     if (feature.bbox) {
-                                        bboxinfo = `crs="EPSG:4326" `+
+                                        bboxinfo = `crs="${featureCrs}" `+
                                             `bbox-minx="${feature.bbox[0]}" bbox-miny="${feature.bbox[1]}" `+
                                             `bbox-maxx="${feature.bbox[2]}" bbox-maxy="${feature.bbox[3]}" `;
                                     } else if (feature.geometry && feature.geometry.type == 'Point') {
                                         const coords = feature.geometry.coordinates;
-                                        bboxinfo = `crs="EPSG:4326" `+
+                                        bboxinfo = `crs="${featureCrs}" `+
                                             `bbox-minx="${coords[0]}" bbox-miny="${coords[1]}" `+
                                             `bbox-maxx="${coords[0]}" bbox-maxy="${coords[1]}" `;
                                     }
                                     const ftb = `<lizmap-feature-toolbar value="${lConfig.id + '.' + featID}" `+
+
                                         bboxinfo +
                                         `${editionRestricted} `+
                                         `${isChild ? `parent-layer-id="${parentLayerID}"` : ''} `+
@@ -1745,6 +1786,11 @@ var lizAttributeTable = function() {
                         }
                         ,columns: columns
                         ,initComplete: function(settings) {
+                            // Move the quick search input to the action bar
+                            if (isLayerTable) {
+                                moveQuickSearchInput(aTable);
+                            }
+
                             // Refresh size of datatable after data has been loaded
                             refreshDatatableSize('#'+$('#bottom-dock div.bottom-content.active div.attribute-layer-main').attr('id'));
 
@@ -1776,7 +1822,14 @@ var lizAttributeTable = function() {
                         ,pageLength: 50
                         ,scrollY: '95%' // Used to init but refreshDatatableSize() does the job of setting the height
                         ,layout: {
-                            topStart: null,
+                            // Native DataTables quick search, run on the server in all the columns,
+                            // only for the table of the layer tab, not for the child tables
+                            topStart: isLayerTable ? {
+                                search: {
+                                    text: '',
+                                    placeholder: lizDict['attributeLayers.toolbar.input.search.title'],
+                                }
+                            } : null,
                             topEnd: null,
                             bottomStart: ['info', 'pageLength'],
                             bottomEnd: {
@@ -1794,24 +1847,27 @@ var lizAttributeTable = function() {
 
                     if (actionBar) {
                         // get conditions for searchBuilder functionality
-                        const conditions = getSearchBuilderCustomConditions(oTable, allColumnsKeyValues);
-                        // Add searchBuilder button
-                        // Disable live search to avoid searching on each keystroke
-                        // Only display columns that are sortable for search
-                        const searchBuilderButton = new DataTable.Buttons(oTable, {
-                            buttons: [
-                                {
-                                    extend: 'searchBuilder',
-                                    config: {
-                                        liveSearch: false,
-                                        columns: '.dt-orderable-asc',
-                                        depthLimit: 1,
-                                        conditions: conditions,
+                        /// wait for the tabel to be fully loaed to avoid translation flickering
+                        oTable.ready(()=>{
+                            const conditions = getSearchBuilderCustomConditions(oTable, allColumnsKeyValues);
+                            // Add searchBuilder button
+                            // Disable live search to avoid searching on each keystroke
+                            // Only display columns that are sortable for search
+                            const searchBuilderButton = new DataTable.Buttons(oTable, {
+                                buttons: [
+                                    {
+                                        extend: 'searchBuilder',
+                                        config: {
+                                            liveSearch: false,
+                                            columns: '.dt-orderable-asc',
+                                            depthLimit: 1,
+                                            conditions: conditions,
+                                        }
                                     }
-                                }
-                            ]
-                        });
-                        actionBar.insertAdjacentElement('afterbegin', searchBuilderButton.container()[0]);
+                                ]
+                            });
+                            actionBar.insertAdjacentElement('afterbegin', searchBuilderButton.container()[0]);
+                        })
                     }
 
                     // Unbind previous events on page
@@ -1849,6 +1905,81 @@ var lizAttributeTable = function() {
                     aCallback(aName,aTable);
 
                 return false;
+            }
+
+            /**
+             * Get the native DataTables quick search input of an attribute table.
+             *
+             * The input is first in the DataTables container, then moved to the action bar.
+             *
+             * @param {string} aTable The table selector
+             * @returns {HTMLInputElement|null} The input, or null if the table has no quick search
+             */
+            function getQuickSearchInput(aTable) {
+                return document.querySelector(aTable)
+                    ?.closest('.attribute-layer-main')
+                    ?.querySelector('.dt-search input') ?? null;
+            }
+
+            /**
+             * Move the native DataTables quick search of an attribute table to its action bar.
+             *
+             * The search is put after the search builder button, and the empty layout row
+             * above the table is removed, so that the table keeps its height.
+             *
+             * @param {string} aTable The table selector
+             */
+            function moveQuickSearchInput(aTable) {
+                const table = document.querySelector(aTable);
+                const searchContainer = table?.closest('.dt-container')?.querySelector('.dt-search');
+                const actionBar = table?.closest('.attribute-layer-content')?.previousElementSibling;
+                if (!searchContainer || !actionBar) {
+                    return;
+                }
+
+                // Insert the search after the search builder button, if any
+                const layoutRow = searchContainer.closest('.dt-layout-row');
+                const searchBuilderButtons = actionBar.querySelector(':scope > .dt-buttons');
+                if (searchBuilderButtons) {
+                    searchBuilderButtons.insertAdjacentElement('afterend', searchContainer);
+                } else {
+                    actionBar.insertAdjacentElement('afterbegin', searchContainer);
+                }
+
+                // Remove the layout row which is now empty
+                if (layoutRow && !layoutRow.querySelector('.dt-layout-cell > *')) {
+                    layoutRow.remove();
+                }
+            }
+
+            /**
+             * Enable or disable the quick search input of an attribute table, as given by the server.
+             *
+             * The server disables the quick search for the big layers not queried directly in the database.
+             * It also gives the columns not searched because too many labels match the search: they are
+             * listed in the title of the input, which is highlighted.
+             *
+             * @param {string}   aTable           The table selector
+             * @param {boolean}  [enabled]        True if the quick search is enabled, undefined if unknown
+             * @param {string[]} [skippedColumns] The names of the columns not searched
+             */
+            function updateQuickSearchInput(aTable, enabled, skippedColumns = []) {
+                const input = getQuickSearchInput(aTable);
+                if (!input || typeof enabled !== 'boolean') {
+                    return;
+                }
+                input.disabled = !enabled;
+                input.title = enabled
+                    ? lizDict['attributeLayers.toolbar.input.search.help']
+                    : lizDict['attributeLayers.toolbar.input.search.disabled.help'];
+
+                // Warn about the columns not searched
+                const hasSkippedColumns = enabled && skippedColumns.length > 0;
+                input.classList.toggle('border-warning', hasSkippedColumns);
+                if (hasSkippedColumns) {
+                    input.title = lizDict['attributeLayers.toolbar.input.search.skipped.help']
+                        + ' ' + skippedColumns.join(', ');
+                }
             }
 
             /**
