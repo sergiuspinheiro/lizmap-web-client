@@ -29,10 +29,13 @@ class ModulesConfig
     public const MODULES = array('catalog', 'layerCompare', 'overlay', 'aiAssistant');
 
     /** Settings of the AI assistant editable in the administration */
-    public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour');
+    public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'requestsPerDay');
 
     /** Default number of requests to the AI assistant by user and hour */
     public const DEFAULT_REQUESTS_PER_HOUR = 60;
+
+    /** Default number of requests to the AI assistant by day, all the users together */
+    public const DEFAULT_REQUESTS_PER_DAY = 1000;
 
     /** @var array<string, array> cache of the files read, by path */
     protected static $cache = array();
@@ -109,6 +112,11 @@ class ModulesConfig
     {
         $config = $this->localAi;
         $saved = $this->read()['lizmapAi'] ?? array();
+        // The key of localconfig.ini.php goes only to its own provider and URL:
+        // another provider or URL set in the administration needs its own key
+        if (self::endpoint($saved + $config) !== self::endpoint($config)) {
+            unset($config['apiKey']);
+        }
         foreach (array_merge(self::AI_SETTINGS, array('apiKey')) as $key) {
             if (isset($saved[$key]) && $saved[$key] !== '') {
                 $config[$key] = $saved[$key];
@@ -117,6 +125,34 @@ class ModulesConfig
         $config['enabled'] = $this->isEnabled('aiAssistant') ? 'on' : 'off';
 
         return $config;
+    }
+
+    /**
+     * The provider and the URL receiving the API key.
+     *
+     * @param array $config AI settings
+     *
+     * @return string
+     */
+    protected static function endpoint(array $config): string
+    {
+        $provider = strtolower(trim((string) ($config['provider'] ?? '')));
+        if (!array_key_exists($provider, \Lizmap\Ai\Assistant::PROVIDERS)) {
+            $provider = \Lizmap\Ai\Assistant::DEFAULT_PROVIDER;
+        }
+        $url = rtrim(trim((string) ($config['url'] ?? ($config['ollamaUrl'] ?? ''))), '/');
+
+        return $provider.' '.($url ?: \Lizmap\Ai\Assistant::PROVIDERS[$provider]['url']);
+    }
+
+    /**
+     * Maximum number of requests to the AI assistant by day, all the users together.
+     */
+    public function requestsPerDay(): int
+    {
+        $value = (int) ($this->aiConfig()['requestsPerDay'] ?? 0);
+
+        return $value > 0 ? $value : self::DEFAULT_REQUESTS_PER_DAY;
     }
 
     /**
@@ -180,13 +216,18 @@ class ModulesConfig
             'searchModel' => (string) ($ai['searchModel'] ?? ''),
             'url' => (string) ($ai['url'] ?? ($ai['ollamaUrl'] ?? '')),
             'allowAnonymous' => $bool($ai['allowAnonymous'] ?? null, false),
-            'sendStatistics' => $bool($ai['sendStatistics'] ?? null, true),
+            // By default, the most frequent values of the attributes are sent to a local model only
+            'sendStatistics' => $bool($ai['sendStatistics'] ?? null, \Lizmap\Ai\Assistant::isLocal(
+                (string) ($ai['provider'] ?? \Lizmap\Ai\Assistant::DEFAULT_PROVIDER),
+                (string) ($ai['url'] ?? '') ?: (\Lizmap\Ai\Assistant::PROVIDERS[$ai['provider'] ?? ''] ?? \Lizmap\Ai\Assistant::PROVIDERS[\Lizmap\Ai\Assistant::DEFAULT_PROVIDER])['url'],
+            )),
             'maxFeatures' => (string) ($ai['maxFeatures'] ?? '1000'),
             // By default, the features are sent to a local model only
             'sendFeatures' => $bool($ai['sendFeatures'] ?? null, ($ai['provider'] ?? \Lizmap\Ai\Assistant::DEFAULT_PROVIDER) === 'ollama'),
             'maxRows' => (string) ($ai['maxRows'] ?? '100'),
             'contextLength' => (string) ($ai['contextLength'] ?? '8192'),
             'requestsPerHour' => (string) $this->requestsPerHour(),
+            'requestsPerDay' => (string) $this->requestsPerDay(),
             'quotaSize' => (string) ($import['quotaSize'] ?? '20'),
             'quotaLayers' => (string) ($import['quotaLayers'] ?? '20'),
         );
@@ -234,6 +275,7 @@ class ModulesConfig
             'maxRows' => array(1, 2000),
             'contextLength' => array(2048, 131072),
             'requestsPerHour' => array(1, 10000),
+            'requestsPerDay' => array(1, 1000000),
             'quotaSize' => array(1, 10000),
             'quotaLayers' => array(1, 10000),
         );
@@ -250,6 +292,10 @@ class ModulesConfig
         }
 
         $current = $this->read()['lizmapAi'] ?? array();
+        // A new provider or URL would receive the saved key: it must be given again
+        $sameEndpoint = self::endpoint(array('provider' => $provider, 'url' => $url))
+            === self::endpoint($this->aiConfig());
+        $keptKey = $sameEndpoint ? ($current['apiKey'] ?? '') : '';
         $ai = array(
             'provider' => $provider,
             'model' => $model,
@@ -262,8 +308,9 @@ class ModulesConfig
             'maxRows' => $values['maxRows'],
             'contextLength' => $values['contextLength'],
             'requestsPerHour' => $values['requestsPerHour'],
+            'requestsPerDay' => $values['requestsPerDay'],
             // The key is not displayed: an empty field keeps the saved one
-            'apiKey' => !empty($data['removeApiKey']) ? '' : ($apiKey !== '' ? $apiKey : ($current['apiKey'] ?? '')),
+            'apiKey' => !empty($data['removeApiKey']) ? '' : ($apiKey !== '' ? $apiKey : $keptKey),
         );
 
         if (!is_file($this->path)) {

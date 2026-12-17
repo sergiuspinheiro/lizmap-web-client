@@ -38,7 +38,7 @@
         <div class="mb-2">{ctrl_control 'removeApiKey'} {ctrl_label 'removeApiKey'}</div>
       </td>
     </tr>
-    {formcontrols array('allowAnonymous', 'sendStatistics', 'maxFeatures', 'sendFeatures', 'maxRows', 'contextLength', 'requestsPerHour')}
+    {formcontrols array('allowAnonymous', 'sendStatistics', 'maxFeatures', 'sendFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'requestsPerDay')}
       <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
     {/formcontrols}
   </table>

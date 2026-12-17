@@ -29,15 +29,15 @@
       {/if}</td>
       <td>{if $service['test']}
         <span class="badge text-bg-{if $service['test']['ok']}success{else}danger{/if}">{if $service['test']['ok']}OK{else}{@admin~catalog_services.test.failed@}{/if}</span>
-        <br><small>{$service['test']['message']|eschtml} {$service['test']['date']} UTC</small>
+        <br><small>{$service['test']['message']|eschtml} {$service['test']['date']|eschtml} UTC</small>
         {if $service['layerCount']}
-        <details><summary><small>{@admin~catalog_services.test.layers@} ({$service['layerCount']})</small></summary>
+        <details><summary><small>{@admin~catalog_services.test.layers@} ({$service['layerCount']|eschtml})</small></summary>
           <ul class="small mb-0">{foreach $service['test']['layers'] as $layer}<li>{$layer|eschtml}</li>{/foreach}</ul>
         </details>
         {/if}
         {if $service['serviceCount']}
-        <details open><summary><small>{@admin~catalog_services.test.services@} ({$service['serviceCount']})</small></summary>
-          <ul class="small mb-0">{foreach $service['test']['services'] as $index => $item}<li>{$item['title']|eschtml} <small>({$item['kind']})</small>
+        <details open><summary><small>{@admin~catalog_services.test.services@} ({$service['serviceCount']|eschtml})</small></summary>
+          <ul class="small mb-0">{foreach $service['test']['services'] as $index => $item}<li>{$item['title']|eschtml} <small>({$item['kind']|eschtml})</small>
             {if $canUpdate}<a href="{jurl 'admin~catalog_services:index', array('from' => $service['id'], 'pick' => $index)}#service-form">{@admin~catalog_services.test.services.add@}</a>{/if}</li>{/foreach}</ul>
         </details>
         {/if}
@@ -46,12 +46,12 @@
       <td class="text-nowrap">
         <a class="btn btn-sm" href="{jurl 'admin~catalog_services:index', array('id' => $service['id'])}#service-form">{@admin~catalog_services.edit@}</a>
         <form method="post" action="{jurl 'admin~catalog_services:test'}" class="d-inline">
-          <input type="hidden" name="token" value="{$token}"><input type="hidden" name="id" value="{$service['id']}">
+          <input type="hidden" name="token" value="{$token}"><input type="hidden" name="id" value="{$service['id']|eschtml}">
           <button type="submit" class="btn btn-sm">{@admin~catalog_services.test.run@}</button>
         </form>
         <form method="post" action="{jurl 'admin~catalog_services:delete'}" class="d-inline"
           onsubmit="return confirm('{@admin~catalog_services.delete.confirm@}');">
-          <input type="hidden" name="token" value="{$token}"><input type="hidden" name="id" value="{$service['id']}">
+          <input type="hidden" name="token" value="{$token}"><input type="hidden" name="id" value="{$service['id']|eschtml}">
           <button type="submit" class="btn btn-sm btn-danger">{@admin~catalog_services.delete@}</button>
         </form>
       </td>
@@ -71,7 +71,7 @@
   <table class="table services-table">
     <tr><th><label for="service-type">{@admin~catalog_services.type@}</label></th>
       <td><select id="service-type" name="type" class="form-select">
-        {foreach $typeOptions as $option}<option value="{$option['id']}"{if $option['selected']} selected{/if}>{$option['label']|eschtml}</option>{/foreach}
+        {foreach $typeOptions as $option}<option value="{$option['id']|eschtml}"{if $option['selected']} selected{/if}>{$option['label']|eschtml}</option>{/foreach}
       </select></td></tr>
     <tr><th><label for="service-url">{@admin~catalog_services.url@}</label></th>
       <td><input id="service-url" name="url" type="url" class="form-control" required maxlength="2000" value="{$edit['url']|eschtml}">
@@ -90,7 +90,7 @@
           <label class="form-check-label" for="access-restricted">{@admin~catalog_services.access.restricted@}</label></div>
       </td></tr>
     <tr><th><label for="service-groups">{@admin~catalog_services.groups@}</label></th>
-      <td><select id="service-groups" name="groups[]" class="form-select" multiple size="{$groupSize}">
+      <td><select id="service-groups" name="groups[]" class="form-select" multiple size="{$groupSize|eschtml}">
         {foreach $groupOptions as $option}<option value="{$option['id']|eschtml}"{if $option['selected']} selected{/if}>{$option['label']|eschtml}</option>{/foreach}
       </select>
       <div class="form-text">{@admin~catalog_services.groups.help@}</div></td></tr>

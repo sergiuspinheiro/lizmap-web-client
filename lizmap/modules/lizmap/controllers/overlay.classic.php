@@ -17,6 +17,7 @@ use Lizmap\Ai\Assistant;
 use Lizmap\Ai\AssistantException;
 use Lizmap\Ai\AssistantJobs;
 use Lizmap\Ai\FeatureSample;
+use Lizmap\Ai\RequestCounter;
 use Lizmap\App\ModulesConfig;
 use Lizmap\Documents\DocumentContext;
 use Lizmap\Documents\DocumentStore;
@@ -32,6 +33,9 @@ class overlayCtrl extends jController
 
     /** Maximum buffer, in meters */
     protected const MAX_BUFFER = 5000;
+
+    /** Maximum number of analyses of a user by hour */
+    protected const MAX_ANALYSES_PER_HOUR = 120;
 
     /**
      * The features of the layers intersecting the area.
@@ -80,7 +84,13 @@ class overlayCtrl extends jController
         if (mb_strlen($question) > 500) {
             return $this->error($rep, 400, 'The question must have at most 500 characters');
         }
-        if ($error = $this->countRequest($config)) {
+        if (!$this->request->isPostMethod()) {
+            return $this->error($rep, 405, 'POST is required');
+        }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
+        }
+        if ($error = RequestCounter::checkCurrentUser((string) $this->request->getIP())) {
             return $this->error($rep, $error[0], $error[1]);
         }
         // A local model without GPU can take minutes to answer
@@ -147,7 +157,9 @@ class overlayCtrl extends jController
         $owner = session_id();
         session_write_close();
         $language = jLocale::getCurrentLocale();
-        $run = static function () use ($assistant, $overlay, $layers, $question, $language, $documents) {
+        // The detail of the errors only for the administrators
+        $detailed = jAcl2::check('lizmap.admin.services.view');
+        $run = static function () use ($assistant, $overlay, $layers, $question, $language, $documents, $detailed) {
             $start = microtime(true);
 
             try {
@@ -159,6 +171,8 @@ class overlayCtrl extends jController
                     $documents['text'],
                 );
                 $data['documents'] = $documents['sources'];
+                // Articles cited without a document sent: invented, or asked by the data
+                $data['unsupported'] = $documents['sources'] ? Assistant::unsupportedArticles($data, $documents['sources']) : array();
                 jLog::log(sprintf(
                     'AI assistant overlay analysis: %d layers, %d characters of features and %d of documents, answer in %.1f s (%s)',
                     count($layers),
@@ -175,7 +189,7 @@ class overlayCtrl extends jController
                 jLog::log(sprintf('AI assistant overlay analysis failed after %.1f s: %s', microtime(true) - $start, $e->getMessage()), 'lizmapadmin');
 
                 return array(
-                    'error' => $e->getMessage(),
+                    'error' => Assistant::publicMessage($e->getMessage(), $detailed),
                     'code' => $e->getCode() >= 400 ? $e->getCode() : 502,
                     'reason' => Assistant::errorReason($e->getMessage(), $e->getCode()),
                 );
@@ -190,7 +204,8 @@ class overlayCtrl extends jController
                 try {
                     $jobs->finish($id, $run());
                 } catch (\Throwable $e) {
-                    $jobs->finish($id, array('error' => $e->getMessage(), 'code' => 500, 'reason' => 'error'));
+                    jLog::logEx($e, 'error');
+                    $jobs->finish($id, array('error' => Assistant::publicMessage($e->getMessage(), $detailed), 'code' => 500, 'reason' => 'error'));
                 }
             };
             if (AssistantJobs::canRunInBackground()) {
@@ -301,6 +316,9 @@ class overlayCtrl extends jController
         if (!$this->request->isPostMethod()) {
             return array('error' => array(405, 'POST is required'));
         }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return array('error' => array(403, 'Cross-site request refused'));
+        }
         $repository = (string) $this->param('repository');
         $projectKey = (string) $this->param('project');
         $project = null;
@@ -323,6 +341,19 @@ class overlayCtrl extends jController
             if (!is_array($geometry) || !is_string($geometry['type'] ?? null) || !is_array($geometry['coordinates'] ?? null)) {
                 return array('error' => array(400, 'Invalid geometry'));
             }
+        }
+        if (OverlayRequest::countPositions($geometries) > OverlayRequest::MAX_POSITIONS) {
+            return array('error' => array(400, 'The area has too many vertices'));
+        }
+        // A number of analyses by user (or address) and hour: they are long for the database
+        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
+        $limit = (new RequestCounter(jApp::tempPath('overlaycounters/')))->count(
+            RequestCounter::userKey($login, (string) $this->request->getIP()),
+            self::MAX_ANALYSES_PER_HOUR,
+            PHP_INT_MAX,
+        );
+        if ($limit !== null) {
+            return array('error' => array(429, 'Too many analyses, try again later'));
         }
         $buffer = (float) $this->param('buffer', 0);
         if ($buffer < 0 || $buffer > self::MAX_BUFFER) {
@@ -410,31 +441,6 @@ class overlayCtrl extends jController
     }
 
     /**
-     * Count the requests to the assistant: a number of requests by hour and user session.
-     *
-     * @param ModulesConfig $config
-     *
-     * @return null|array{int, string} the HTTP error, or null
-     */
-    protected function countRequest($config)
-    {
-        $now = time();
-        $requests = array_filter(
-            $_SESSION['lizmapAiRequests'] ?? array(),
-            static function ($time) use ($now) {
-                return $time > $now - 3600;
-            }
-        );
-        if (count($requests) >= $config->requestsPerHour()) {
-            return array(429, 'Too many requests to the AI assistant, try again later');
-        }
-        $requests[] = $now;
-        $_SESSION['lizmapAiRequests'] = array_values($requests);
-
-        return null;
-    }
-
-    /**
      * @param jResponseJson $rep
      * @param int           $code
      * @param string        $message
@@ -443,7 +449,7 @@ class overlayCtrl extends jController
      */
     protected function error($rep, $code, $message)
     {
-        $rep->setHttpStatus($code, $message);
+        $rep->setHttpStatus($code, \Lizmap\App\HttpStatus::phrase($code));
         $rep->data = array('error' => $message);
 
         return $rep;
