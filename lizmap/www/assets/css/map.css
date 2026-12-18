@@ -24,7 +24,8 @@
    line-height (which made these buttons look oversized after the BS5 upgrade). */
 .btn:not(.hide):has(> [class^="icon-"]:only-child),
 .btn:not(.hide):has(> [class*=" icon-"]:only-child),
-.btn:not(.hide):has(> svg:only-child) {
+.btn:not(.hide):has(> svg:only-child),
+.btn:not(.hide):has(> img:only-child) {
   --bs-btn-line-height: 1;
   --bs-btn-padding-y: 0.25rem;
   --bs-btn-padding-x: 0.25rem;
@@ -1373,6 +1374,22 @@ SubDock
    `> li > a` / `> li.active > a` selectors no longer matched, so the active tab
    lost its styling. Target `.nav-link` and restore a filled active tab close to
    the Bootstrap 2 reference (used by the attribute-table "Data" tab). */
+
+#attributeLayers-tabs,
+.attribute-layer-child-content > ul.nav-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+#attributeLayers-tabs > li.nav-item,
+.attribute-layer-child-content > ul.nav-tabs > li.nav-item {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 #attributeLayers-tabs > li > .nav-link {
   border: 1px solid transparent;
   border-radius: 0.25rem 0.25rem 0 0;
@@ -1497,6 +1514,22 @@ SubDock
 .attribute-layer-action-bar > button,
 .attribute-layer-action-bar > lizmap-selection-invert {
     margin-right: 4px;
+}
+
+/* Native DataTables quick search, moved to the action bar */
+.attribute-layer-action-bar .dt-search {
+    display: inline-block;
+    margin-right: 4px;
+    vertical-align: top;
+}
+
+.attribute-layer-action-bar .dt-search label {
+    display: none;
+}
+
+.attribute-layer-action-bar .dt-search input {
+    width: 180px;
+    margin-left: 0;
 }
 
 .btn-filterbyextent-attributeTable svg {
@@ -2387,6 +2420,11 @@ lizmap-print .flex {
 }
 
 #switcher-layers-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
   background-color: inherit;
   margin-top: 5px;
   margin-bottom: 1px;
@@ -3651,6 +3689,38 @@ input[type="color"].digitizing-color{
   display: inline-block;
 }
 
+lizmap-digitizing.digitizing-drop-over{
+  outline: 2px dashed var(--bs-primary, #0d6efd);
+  outline-offset: 2px;
+  background-color: var(--bs-tertiary-bg, #f8f9fa);
+}
+
+.map-file-drop{
+  position: absolute;
+  inset: 8px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px dashed var(--bs-primary, #0d6efd);
+  border-radius: 8px;
+  background-color: rgb(255 255 255 / 60%);
+  pointer-events: none;
+}
+
+.map-file-drop.hide{
+  display: none;
+}
+
+.map-file-drop-text{
+  padding: 8px 16px;
+  border-radius: 4px;
+  background-color: var(--bs-body-bg, #fff);
+  font-size: 1.2em;
+  font-weight: bold;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 20%);
+}
+
 .digitizing-import .file-name{
   font-size: .8em;
   max-width: 120px;
@@ -3979,11 +4049,14 @@ lizmap-feature-toolbar button:hover > [class^="icon-"],
   display: none;
 }
 
-.feature-atlas button svg {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  vertical-align: -0.125em;
+/* Atlas buttons use the default print sprite or a custom icon (any image size):
+   render both in the same 14px box, with the same top margin, as the legacy icons */
+.feature-atlas button svg,
+.feature-atlas button img {
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  object-fit: contain;
 }
 
 .feature-atlas button:hover > img[src$=".svg"] {
@@ -4089,6 +4162,7 @@ lizmap-treeview div.expandable.expanded ~ ul {
 lizmap-treeview .node {
   display: inline-flex;
   flex-grow: 1;
+  min-width: 0;
   padding-left: 2px;
   align-items: center;
   column-gap: 2px;
@@ -4136,6 +4210,27 @@ lizmap-treeview label {
 /* Layer and group titles were noticeably smaller than surrounding UI text. */
 lizmap-treeview .node label {
   font-size: 15px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Checked layers / layers of a collapsed group */
+lizmap-treeview .layers-count {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background-color: #EEE;
+  color: #666;
+  font-size: 11px;
+  font-weight: normal;
+  line-height: 16px;
+}
+
+lizmap-treeview .layers-count.has-checked {
+  background-color: #0094D6;
+  color: #FFF;
 }
 
 lizmap-treeview li.not-visible > div input[type="checkbox"],
@@ -4838,6 +4933,118 @@ lizmap-ai-assistant .catalog-layer-preview dd {
   margin: 0;
 }
 
+/* Layer tree search, on the left of the buttons above the tree */
+.tree-search {
+  padding: 4px 8px;
+}
+
+#switcher-layers-actions .tree-search {
+  flex: 1 1 140px;
+  min-width: 120px;
+  padding: 2px 6px 2px 8px;
+}
+
+lizmap-treeview .tree-no-result {
+  padding: 4px 8px;
+  margin: 0;
+  color: #666;
+  font-style: italic;
+}
+
+/* Group titles stay at the top of the panel while scrolling their layers.
+   The background follows the one of the panel. */
+lizmap-treeview,
+lizmap-treeview ul,
+lizmap-treeview li {
+  background-color: inherit;
+}
+
+lizmap-treeview li {
+  display: flow-root;
+}
+
+lizmap-treeview li > div.group {
+  min-height: var(--tree-row-height);
+  align-items: center;
+}
+
+lizmap-treeview li > div.group,
+lizmap-treeview li > div.expandable:has(+ div.group) {
+  position: sticky;
+  top: var(--tree-sticky-top, 0);
+  z-index: 3;
+  background-color: inherit;
+}
+
+lizmap-treeview li > div.expandable:has(+ div.group) {
+  left: auto;
+  float: left;
+  margin-left: -25px;
+  line-height: var(--tree-row-height);
+  z-index: 4;
+}
+
+lizmap-treeview ul ul > li {
+  --tree-sticky-top: var(--tree-row-height);
+}
+
+lizmap-treeview ul ul ul > li {
+  --tree-sticky-top: calc(2 * var(--tree-row-height));
+}
+
+lizmap-treeview ul ul ul ul > li {
+  --tree-sticky-top: calc(3 * var(--tree-row-height));
+}
+
+lizmap-treeview {
+  display: block;
+
+  --tree-row-height: 26px;
+}
+
+/* Keyboard focus of the arrows */
+lizmap-treeview div.expandable:focus-visible {
+  outline: 2px solid #0094D6;
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+/* Compact display */
+lizmap-treeview.compact {
+  --tree-row-height: 22px;
+}
+
+lizmap-treeview.compact ul {
+  padding-left: 1.4rem;
+}
+
+lizmap-treeview.compact .node label {
+  font-size: 13px;
+}
+
+lizmap-treeview.compact input[type="checkbox"] {
+  flex-basis: 14px;
+  height: 14px;
+  margin-top: 3px;
+  margin-right: 3px;
+}
+
+lizmap-treeview.compact .layer-actions > * {
+  padding: 0 3px;
+}
+
+lizmap-treeview.compact img.legend {
+  max-height: 16px;
+}
+
+lizmap-treeview.compact div.expandable {
+  font-size: 12px;
+}
+
+lizmap-treeview.compact div.expandable:has(+ div.group) {
+  margin-left: -20px;
+}
+
 /* Layer tree arrangement */
 lizmap-treeview .tree-arrange-bar {
   display: flex;
@@ -4901,6 +5108,12 @@ lizmap-mapviews input {
   background: #fff;
 }
 
+/* Dock resizers: invisible at rest, only the border of the panel is seen;
+   on hover and while dragging a dark bar */
+:root {
+  --lizmap-dock-resizer-line: none;
+}
+
 /* Left dock resizer */
 #dock-resizer {
   display: none;
@@ -4908,13 +5121,14 @@ lizmap-mapviews input {
   z-index: 1041;
   cursor: ew-resize;
   touch-action: none;
-  background-color: rgb(0 0 0 / 70%);
-  border-right: 1px solid #F0F0F0;
+  background-color: transparent;
+  border-right: var(--lizmap-dock-resizer-line);
 }
 
 #dock-resizer:hover,
 #dock-resizer.resizing {
-  background-color: #F0F0F0;
+  background-color: rgb(0 0 0 / 70%);
+  border-color: transparent;
 }
 
 #dock:has(#dock-content>div:not(.hide)) + #dock-resizer {
@@ -4934,8 +5148,8 @@ lizmap-mapviews input {
   z-index: 1041;
   cursor: ew-resize;
   touch-action: none;
-  background-color: rgb(0 0 0 / 70%);
-  border-right: 1px solid #F0F0F0;
+  background-color: transparent;
+  border-right: var(--lizmap-dock-resizer-line);
 }
 
 #sub-dock-resizer.visible {
@@ -4946,7 +5160,8 @@ lizmap-mapviews input {
 #sub-dock-resizer.resizing,
 #right-dock-resizer:hover,
 #right-dock-resizer.resizing {
-  background-color: #F0F0F0;
+  background-color: rgb(0 0 0 / 70%);
+  border-color: transparent;
 }
 
 /* Right dock resizer: on the border of the right dock facing the map */
@@ -4955,10 +5170,12 @@ lizmap-mapviews input {
   top: 0;
   bottom: 0;
   left: 0;
+  box-sizing: border-box;
   width: 5px;
   z-index: 10;
   cursor: ew-resize;
   touch-action: none;
+  border-left: var(--lizmap-dock-resizer-line);
 }
 
 #content.mobile #sub-dock-resizer,
@@ -5032,6 +5249,7 @@ lizmap-mapviews input {
 
 #right-dock-header .right-dock-title-icon {
   flex: 0 0 auto;
+
   /* The icons of the menu are white: black in the title */
   filter: brightness(0);
 }
@@ -5067,6 +5285,8 @@ lizmap-mapviews input {
 #content.docks-swapped:not(.mobile) #right-dock-resizer {
   left: auto;
   right: 0;
+  border-left: none;
+  border-right: var(--lizmap-dock-resizer-line);
 }
 
 #content.docks-swapped:not(.mobile) #bottom-dock {
@@ -5077,7 +5297,14 @@ lizmap-mapviews input {
   order: 6;
   margin-left: auto;
   border-right: none;
-  border-left: 1px solid #F0F0F0;
+  border-left: var(--lizmap-dock-resizer-line);
+}
+
+#content.docks-swapped:not(.mobile) #sub-dock-resizer:hover,
+#content.docks-swapped:not(.mobile) #sub-dock-resizer.resizing,
+#content.docks-swapped:not(.mobile) #right-dock-resizer:hover,
+#content.docks-swapped:not(.mobile) #right-dock-resizer.resizing {
+  border-color: transparent;
 }
 
 #content.docks-swapped:not(.mobile) #sub-dock {
@@ -5315,6 +5542,21 @@ lizmap-ai-assistant .catalog-ai-source {
   opacity: 0.8;
 }
 
+lizmap-catalog .catalog-ai-disclaimer,
+lizmap-overlay-analysis .catalog-ai-disclaimer {
+  margin: 4px 0 0;
+  font-size: 0.85em;
+  font-style: italic;
+  opacity: 0.75;
+}
+
+lizmap-catalog .catalog-ai-unsupported,
+lizmap-overlay-analysis .catalog-ai-unsupported {
+  margin: 4px 0 0;
+  font-size: 0.9em;
+  color: #8a5300;
+}
+
 lizmap-catalog .catalog-ai-error details,
 lizmap-ai-assistant .catalog-ai-error details {
   font-size: 0.85em;
@@ -5370,8 +5612,22 @@ lizmap-catalog-table .catalog-table-empty {
 lizmap-overlay-analysis .overlay h4 { font-size: 1rem; margin-top: 0.75rem; }
 lizmap-overlay-analysis .overlay-help, lizmap-overlay-analysis .overlay-note { font-size: 0.85rem; color: var(--bs-secondary-color, #6c757d); }
 lizmap-overlay-analysis .overlay-buffer { display: block; margin: 0.5rem 0; }
-lizmap-overlay-analysis .overlay-themes { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 0.375rem; padding: 0.5rem; margin: 0.5rem 0; }
-lizmap-overlay-analysis .overlay-themes summary { font-weight: bold; }
+/* Overlay analysis: the steps in a compact Bootstrap accordion, like the catalog */
+lizmap-overlay-analysis .overlay-sections {
+  margin: 6px 0;
+
+  --bs-accordion-btn-padding-x: 0.6rem;
+  --bs-accordion-btn-padding-y: 0.4rem;
+  --bs-accordion-body-padding-x: 0.5rem;
+  --bs-accordion-body-padding-y: 0.4rem;
+}
+lizmap-overlay-analysis .overlay-sections .accordion-button { font-size: 12px; font-weight: bold; flex-wrap: wrap; gap: 0 4px; }
+lizmap-overlay-analysis .overlay-sections .accordion-button i { margin-right: 4px; }
+lizmap-overlay-analysis .overlay-section-summary { font-weight: normal; color: var(--bs-secondary-color, #6c757d); margin-left: auto; margin-right: 0.5rem; }
+lizmap-overlay-analysis .overlay-sections .accordion-body { font-size: 12px; }
+lizmap-overlay-analysis .overlay-sections .overlay-ai { border: 0; padding: 0; margin: 0; }
+lizmap-overlay-analysis .overlay-stale { background: var(--bs-warning-bg-subtle, #fff3cd); border-radius: 0.375rem; padding: 0.4rem 0.5rem; }
+lizmap-overlay-analysis .overlay-empty { border-top: 1px solid var(--bs-border-color, #dee2e6); padding-top: 0.25rem; color: var(--bs-secondary-color, #6c757d); }
 lizmap-overlay-analysis .overlay-tree, lizmap-overlay-analysis .overlay-tree ul { list-style: none; padding-left: 1rem; margin: 0; }
 lizmap-overlay-analysis .overlay-tree label { font-weight: normal; margin: 0; }
 lizmap-overlay-analysis .overlay-tree-actions { display: flex; gap: 0.25rem; margin: 0.25rem 0; }
@@ -5379,11 +5635,13 @@ lizmap-overlay-analysis .overlay-tree-group > details > summary { font-weight: 6
 lizmap-overlay-analysis .overlay-tree-group > details > summary label { font-weight: 600; }
 lizmap-overlay-analysis .overlay-tree-group > details > ul { border-left: 1px dashed var(--bs-border-color, #ced4da); margin-left: 0.35rem; padding-left: 0.85rem; }
 lizmap-overlay-analysis .overlay-tree-count { font-weight: normal; font-size: 0.8em; color: var(--bs-secondary-color, #6c757d); margin-left: 0.25rem; }
+
 /* Groups: folder icon; layers: layer icon */
 lizmap-overlay-analysis .overlay-tree-title::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; background-repeat: no-repeat; background-size: 14px 14px; }
 lizmap-overlay-analysis .overlay-tree-group > details > summary .overlay-tree-title::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%23f2b00b' viewBox='0 0 16 16'%3E%3Cpath d='M9.828 3h3.982a2 2 0 0 1 1.992 2.181l-.637 7A2 2 0 0 1 13.174 14H2.825a2 2 0 0 1-1.991-1.819l-.637-7a2 2 0 0 1 .342-1.31L.5 3a2 2 0 0 1 2-2h3.672a2 2 0 0 1 1.414.586l.828.828A2 2 0 0 0 9.828 3zm-8.322.12C1.72 3.042 1.95 3 2.19 3h5.396l-.707-.707A1 1 0 0 0 6.172 2H2.5a1 1 0 0 0-1 .981l.006.139z'/%3E%3C/svg%3E"); }
 lizmap-overlay-analysis .overlay-tree-layer .overlay-tree-title::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%236c757d' viewBox='0 0 16 16'%3E%3Cpath d='M7.765 1.559a.5.5 0 0 1 .47 0l7.5 4a.5.5 0 0 1 0 .882l-7.5 4a.5.5 0 0 1-.47 0l-7.5-4a.5.5 0 0 1 0-.882l7.5-4z'/%3E%3Cpath d='m2.125 8.567-1.86.992a.5.5 0 0 0 0 .882l7.5 4a.5.5 0 0 0 .47 0l7.5-4a.5.5 0 0 0 0-.882l-1.86-.992-5.17 2.756a1.5 1.5 0 0 1-1.41 0l-5.17-2.756z'/%3E%3C/svg%3E"); }
-lizmap-overlay-analysis .overlay-buttons { display: flex; justify-content: space-between; margin: 0.5rem 0; }
+/* Clear and Run stay visible when the results are scrolled */
+lizmap-overlay-analysis .overlay-buttons { display: flex; justify-content: space-between; margin: 0.5rem 0; padding: 0.25rem 0; position: sticky; top: 0; z-index: 3; background: var(--bs-body-bg, #fff); }
 lizmap-overlay-analysis .overlay-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; margin-bottom: 0.25rem; }
 lizmap-overlay-analysis .overlay-layer { border-top: 1px solid var(--bs-border-color, #dee2e6); padding: 0.25rem 0; }
 lizmap-overlay-analysis .overlay-layer > summary { font-weight: bold; }
@@ -5392,12 +5650,13 @@ lizmap-overlay-analysis .overlay-zoom { position: absolute; top: 0.25rem; right:
 lizmap-overlay-analysis .overlay-ai { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 0.375rem; padding: 0.5rem; margin: 0.5rem 0; }
 dialog.overlay-tables { width: min(95vw, 1400px); height: min(90vh, 900px); border: 0; border-radius: 0.5rem; padding: 1rem; flex-direction: column; }
 dialog.overlay-tables[open] { display: flex; }
-dialog.overlay-tables::backdrop { background: rgba(0, 0, 0, 0.4); }
+dialog.overlay-tables::backdrop { background: rgb(0 0 0 / 40%); }
 dialog.overlay-tables .overlay-tables-header { display: flex; justify-content: space-between; align-items: center; }
 dialog.overlay-tables .overlay-tables-header h3 { font-size: 1.1rem; margin: 0; }
 dialog.overlay-tables .overlay-table-container { flex: 1; overflow: auto; }
 dialog.overlay-tables th { cursor: pointer; white-space: nowrap; position: sticky; top: 0; background: var(--bs-body-bg, #fff); }
 dialog.overlay-tables .overlay-tables-footer { display: flex; justify-content: flex-end; padding-top: 0.5rem; }
+
 #mapmenu .nav-list > li.overlay .icon {
   background-image: none;
   background-color: white;
@@ -5406,8 +5665,28 @@ dialog.overlay-tables .overlay-tables-footer { display: flex; justify-content: f
   mask-position: center center;
   mask-repeat: no-repeat;
 }
+
 #mapmenu .nav-list > li.overlay.active .icon,
 #mapmenu .nav-list > li.overlay a:hover .icon {
   background-image: none;
   background-color: #333;
+}
+
+/* snap selector */
+
+/* same settings as digitizing button and svg */
+.snap-selector .btn {
+    width: 34px;
+    height: 34px;
+    box-sizing: border-box;
+    padding: 4px;
+}
+
+.snap-selector .dropdown-toggle {
+    width: unset;
+}
+
+.snap-selector svg {
+    width: 24px;
+    height: 24px;
 }

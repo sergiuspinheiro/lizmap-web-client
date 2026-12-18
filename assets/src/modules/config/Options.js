@@ -47,6 +47,7 @@ const optionalProperties = {
     'panoramax' : { type:'boolean', default: false },
     'panoramaxLocation' : { type:'string', nullable: true, default: null },
     'panoramaxUrl' : { type:'string', nullable: true, default: null },
+    'layerCompare' : { type:'boolean', nullable: true, default: null },
 };
 
 /**
@@ -92,6 +93,7 @@ export class OptionsConfig  extends BaseObjectConfig {
      * @param {boolean}  [cfg.panoramax]                          - is the Panoramax tool enabled ?
      * @param {string}   [cfg.panoramaxLocation]                  - the Panoramax viewer location in the UI: dock, bottom-dock, right-dock, mini-dock
      * @param {string}   [cfg.panoramaxUrl]                       - the Panoramax instance STAC API base URL
+     * @param {boolean}  [cfg.layerCompare]                       - is the layer comparator (swipe) tool enabled in the project ? null if not set
      */
     constructor(cfg) {
         if (!cfg || typeof cfg !== "object") {
@@ -231,6 +233,15 @@ export class OptionsConfig  extends BaseObjectConfig {
      */
     get panoramaxUrl() {
         return this._panoramaxUrl;
+    }
+
+    /**
+     * The layer comparator (swipe) tool is enabled in the project,
+     * null if the option is not set: the tool follows the activation of the module
+     * @type {?boolean}
+     */
+    get layerCompare() {
+        return this._layerCompare;
     }
 
     /**

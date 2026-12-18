@@ -8,6 +8,12 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ## Unreleased
 
+### Added
+
+* Admin - notification configuration for SAML #7547⁠
+
+## 3.8.22 - 2026-11-23
+
 ### Security
 
 * Clean WMS Abstract and title provided by qgs #7329
@@ -31,6 +37,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 * Upgrade JavaScript dependencies
 * Upgrade Jelix to version 1.8.29
+* Upgrade jQuery to version 3.7.1
 
 ## 3.8.21 - 2026-10-23
 
