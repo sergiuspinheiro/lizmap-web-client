@@ -40,6 +40,10 @@ export default class OverlayAnalysis extends HTMLElement {
         this._ai = { loading: false, data: null, error: null };
         this._table = { layer: null, sort: null, desc: false, filter: '' };
         this._geometries = 0;
+        // Sections of the panel opened, the steps of the analysis
+        this._sections = new Set(['area', 'themes']);
+        // The parameters of the last analysis, to know if its results are out of date
+        this._runKey = null;
     }
 
     connectedCallback() {
@@ -220,7 +224,10 @@ export default class OverlayAnalysis extends HTMLElement {
                 throw new Error(lizDict['overlay.error.answer']);
             }
             this._result = result;
+            this._runKey = this._paramsKey();
             this._showResultArea();
+            // The area and the themes are done: show the results
+            this._sections = new Set(['results']);
         } catch (error) {
             console.error(error);
             this._error = error.message || lizDict['overlay.error.answer'];
@@ -274,6 +281,63 @@ export default class OverlayAnalysis extends HTMLElement {
         this._areaLayer.getSource().clear();
         mainLizmap.digitizing.eraseAll?.();
         this._geometries = 0;
+        this._runKey = null;
+        this._sections = new Set(['area', 'themes']);
+        this._render();
+    }
+
+    /**
+     * The parameters of the analysis: area, buffer and themes
+     * @returns {string} a key, the same for the same parameters
+     */
+    _paramsKey() {
+        return JSON.stringify([
+            this._drawnGeometries(),
+            this._buffer || 0,
+            this._leaves(this._tree).map(item => item.name).filter(name => this._selected.has(name)),
+        ]);
+    }
+
+    /**
+     * @returns {boolean} the results were computed with other parameters than the current ones
+     */
+    _isStale() {
+        return Boolean(this._result && this._runKey !== null && this._runKey !== this._paramsKey());
+    }
+
+    /**
+     * Collapsible section of the panel, a Bootstrap accordion item like in the catalog.
+     * A closed section is only hidden: its content, the drawing tools, stays in the page.
+     * @param {string} id - the section id
+     * @param {string} title - the section title
+     * @param {string} icon - the icon class
+     * @param {string|import('lit-html').TemplateResult} summary - shown in the header, e.g. the parameters chosen
+     * @param {import('lit-html').TemplateResult} content - the section content
+     * @returns {import('lit-html').TemplateResult} the template
+     */
+    _sectionTemplate(id, title, icon, summary, content) {
+        const open = this._sections.has(id);
+        return html`
+        <div class="accordion-item overlay-section overlay-section-${id}">
+            <h2 class="accordion-header">
+                <button type="button" class="accordion-button ${open ? '' : 'collapsed'}" aria-expanded="${open}"
+                    aria-controls="overlay-section-${id}" @click=${() => this._toggleSection(id)}>
+                    <i class="${icon}"></i>&nbsp;<span class="overlay-section-title">${title}</span>
+                    ${summary ? html`<span class="overlay-section-summary">${summary}</span>` : ''}
+                </button>
+            </h2>
+            <div id="overlay-section-${id}" class="accordion-collapse collapse ${open ? 'show' : ''}">
+                <div class="accordion-body">${content}</div>
+            </div>
+        </div>`;
+    }
+
+    _toggleSection(id) {
+        if (this._sections.has(id)) {
+            this._sections.delete(id);
+        } else {
+            this._sections.add(id);
+        }
         this._render();
     }
 
@@ -377,7 +441,7 @@ export default class OverlayAnalysis extends HTMLElement {
         const open = !this._collapsed.has(layer.name);
         const status = layer.status !== 'ok'
             ? html`<p class="overlay-note">${lizDict['overlay.status.' + layer.status] || lizDict['overlay.status.error']}</p>`
-            : layer.features.length === 0 ? html`<p class="overlay-note">${lizDict['overlay.none']}</p>` : '';
+            : '';
         return html`<details class="overlay-layer" ?open=${open}
             @toggle=${(e) => { e.target.open ? this._collapsed.delete(layer.name) : this._collapsed.add(layer.name); }}>
             <summary>${layer.title} <span class="badge text-bg-secondary">${layer.features.length}${layer.truncated ? '+' : ''}</span></summary>
@@ -398,7 +462,6 @@ export default class OverlayAnalysis extends HTMLElement {
         const ai = this._ai;
         const data = ai.data;
         return html`<div class="overlay-ai catalog-ai-analysis">
-            <h4>${lizDict['overlay.ai.title']}</h4>
             <form @submit=${(e) => { e.preventDefault(); this.analyse(); }}>
                 <textarea class="form-control form-control-sm" rows="2" maxlength="500"
                     placeholder="${lizDict['overlay.ai.question']}" .value=${this._question}
@@ -429,24 +492,42 @@ export default class OverlayAnalysis extends HTMLElement {
         if (!result) {
             return '';
         }
-        return html`<div class="overlay-results">
-            <h4>${lizDict['overlay.results']}</h4>
-            <p>${lizDict['overlay.area.total']}: <b>${result.area.area.toLocaleString()} m²</b>
-                ${result.buffer > 0 ? html`(${lizDict['overlay.buffer']}: ${result.buffer} m)` : ''}</p>
-            <div class="overlay-actions">
-                <label><input type="checkbox" .checked=${this._showArea}
-                    @change=${(e) => { this._showArea = e.target.checked; this._areaLayer.setVisible(this._showArea); }}>
-                    ${lizDict['overlay.showarea']}</label>
-                <button type="button" class="btn btn-sm" @click=${() => this.zoomTo(result.area.extent)}><i class="icon-zoom-in"></i></button>
-            </div>
-            <div class="overlay-actions">
-                <button type="button" class="btn btn-sm" @click=${() => this.openTables()}>${lizDict['overlay.tables']}</button>
-                <button type="button" class="btn btn-sm" @click=${() => { this._collapsed.clear(); this._render(); }}>${lizDict['overlay.expand']}</button>
-                <button type="button" class="btn btn-sm" @click=${() => { result.layers.forEach(l => this._collapsed.add(l.name)); this._render(); }}>${lizDict['overlay.collapse']}</button>
-                <button type="button" class="btn btn-sm" @click=${() => this.exportCsv()}>${lizDict['overlay.export']}</button>
-            </div>
-            ${this._aiTemplate()}
-            ${result.layers.map(layer => this._layerTemplate(layer))}
+        // The themes with features first; the themes without any in one line: no constraint is also an information
+        const found = result.layers.filter(layer => layer.status !== 'ok' || layer.features.length > 0);
+        found.sort((a, b) => (b.features.length > 0) - (a.features.length > 0));
+        const empty = result.layers.filter(layer => layer.status === 'ok' && layer.features.length === 0);
+        const withFeatures = result.layers.filter(layer => layer.features.length > 0).length;
+        const stale = this._isStale();
+        const summary = html`${stale ? html`<span class="badge text-bg-warning">${lizDict['overlay.stale.badge']}</span> ` : ''}${
+            lizDict['overlay.results.summary']
+                .replace('%a', result.area.area.toLocaleString())
+                .replace('%n', withFeatures)}`;
+        return html`
+        <div class="accordion overlay-sections">
+            ${this._sectionTemplate('results', lizDict['overlay.results'], 'icon-th-list', summary, html`
+            <div class="overlay-results">
+                ${stale ? html`<p class="overlay-stale">${lizDict['overlay.stale']}</p>` : ''}
+                <p>${lizDict['overlay.area.total']}: <b>${result.area.area.toLocaleString()} m²</b>
+                    ${result.buffer > 0 ? html`(${lizDict['overlay.buffer']}: ${result.buffer} m)` : ''}</p>
+                <div class="overlay-actions">
+                    <label><input type="checkbox" .checked=${this._showArea}
+                        @change=${(e) => { this._showArea = e.target.checked; this._areaLayer.setVisible(this._showArea); }}>
+                        ${lizDict['overlay.showarea']}</label>
+                    <button type="button" class="btn btn-sm" @click=${() => this.zoomTo(result.area.extent)}><i class="icon-zoom-in"></i></button>
+                </div>
+                <div class="overlay-actions">
+                    <button type="button" class="btn btn-sm" @click=${() => this.openTables()}>${lizDict['overlay.tables']}</button>
+                    <button type="button" class="btn btn-sm" @click=${() => { this._collapsed.clear(); this._render(); }}>${lizDict['overlay.expand']}</button>
+                    <button type="button" class="btn btn-sm" @click=${() => { result.layers.forEach(l => this._collapsed.add(l.name)); this._render(); }}>${lizDict['overlay.collapse']}</button>
+                    <button type="button" class="btn btn-sm" @click=${() => this.exportCsv()}>${lizDict['overlay.export']}</button>
+                </div>
+                ${found.map(layer => this._layerTemplate(layer))}
+                ${empty.length ? html`<p class="overlay-empty"><b>${lizDict['overlay.none.layers']}</b>
+                    ${empty.map(layer => layer.title).join(', ')}</p>` : ''}
+            </div>`)}
+            ${this.hasAttribute('ai-url')
+                ? this._sectionTemplate('ai', lizDict['overlay.ai.title'], 'icon-comment', '', this._aiTemplate())
+                : ''}
         </div>`;
     }
 
@@ -545,27 +626,31 @@ export default class OverlayAnalysis extends HTMLElement {
     _renderPanel() {
         const leaves = this._leaves(this._tree);
         const count = leaves.filter(leaf => this._selected.has(leaf.name)).length;
+        const areaSummary = lizDict['overlay.area.summary']
+            .replace('%s', this._geometries)
+            .replace('%b', (this._buffer || 0).toLocaleString());
         render(html`
         <div class="overlay">
             <p class="overlay-help">${lizDict['overlay.help']}</p>
-            <h4>${lizDict['overlay.draw']}</h4>
-            <lizmap-digitizing context="overlay" selected-tool="polygon"
-                available-tools="point,line,polygon,box,circle,freehand" import-export></lizmap-digitizing>
-            <lizmap-draw-snapping prefix="overlay"></lizmap-draw-snapping>
-            <p class="overlay-note">${lizDict['overlay.geometries'].replace('%s', this._geometries)}</p>
-            <label class="overlay-buffer">${lizDict['overlay.buffer']} (m)
-                <input type="number" min="0" max="5000" step="1" class="form-control form-control-sm" .value=${String(this._buffer)}
-                    @input=${(e) => { this._buffer = Math.max(0, Math.min(5000, Number(e.target.value) || 0)); }}>
-            </label>
-            <details class="overlay-themes" open>
-                <summary>${lizDict['overlay.themes']}</summary>
-                <div class="overlay-tree-actions">
-                    <button type="button" class="btn btn-sm" @click=${() => this._toggle(this._tree, true)}>${lizDict['overlay.themes.all']}</button>
-                    <button type="button" class="btn btn-sm" @click=${() => this._toggle(this._tree, false)}>${lizDict['overlay.themes.none']}</button>
-                </div>
-                <ul class="overlay-tree">${this._tree.children.map(child => this._treeTemplate(child))}</ul>
-                <p class="overlay-note">${lizDict['overlay.themes.count'].replace('%s', count).replace('%t', leaves.length)}</p>
-            </details>
+            <div class="accordion overlay-sections">
+                ${this._sectionTemplate('area', lizDict['overlay.draw'], 'icon-pencil', areaSummary, html`
+                    <lizmap-digitizing context="overlay" selected-tool="polygon"
+                        available-tools="point,line,polygon,box,circle,freehand" import-export></lizmap-digitizing>
+                    <lizmap-draw-snapping prefix="overlay" collapsed></lizmap-draw-snapping>
+                    <p class="overlay-note">${lizDict['overlay.geometries'].replace('%s', this._geometries)}</p>
+                    <label class="overlay-buffer">${lizDict['overlay.buffer']} (m)
+                        <input type="number" min="0" max="5000" step="1" class="form-control form-control-sm" .value=${String(this._buffer)}
+                            @input=${(e) => { this._buffer = Math.max(0, Math.min(5000, Number(e.target.value) || 0)); }}
+                            @change=${() => this._render()}>
+                    </label>`)}
+                ${this._sectionTemplate('themes', lizDict['overlay.themes'], 'icon-filter', count + '/' + leaves.length, html`
+                    <div class="overlay-tree-actions">
+                        <button type="button" class="btn btn-sm" @click=${() => this._toggle(this._tree, true)}>${lizDict['overlay.themes.all']}</button>
+                        <button type="button" class="btn btn-sm" @click=${() => this._toggle(this._tree, false)}>${lizDict['overlay.themes.none']}</button>
+                    </div>
+                    <ul class="overlay-tree">${this._tree.children.map(child => this._treeTemplate(child))}</ul>
+                    <p class="overlay-note">${lizDict['overlay.themes.count'].replace('%s', count).replace('%t', leaves.length)}</p>`)}
+            </div>
             <div class="overlay-buttons">
                 <button type="button" class="btn" @click=${() => this.clear()}>${lizDict['overlay.clear']}</button>
                 <button type="button" class="btn btn-primary" ?disabled=${this._loading} @click=${() => this.run()}>${lizDict['overlay.run']}</button>

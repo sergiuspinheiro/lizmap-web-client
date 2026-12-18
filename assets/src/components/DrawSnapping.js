@@ -26,6 +26,10 @@ export default class DrawSnapping extends HTMLElement {
         if (!snap) {
             return;
         }
+        // The section can start closed, e.g. in the overlay analysis where snapping is an advanced option
+        if (this.hasAttribute('collapsed')) {
+            this._open = false;
+        }
         const mainTemplate = () => snapSectionTemplate(
             snap,
             this.getAttribute('prefix') || 'draw',
