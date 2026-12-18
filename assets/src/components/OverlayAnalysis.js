@@ -52,6 +52,11 @@ export default class OverlayAnalysis extends HTMLElement {
         this._leaves(this._tree).forEach(item => this._selected.add(item.name));
 
         this._dockHandler = (e) => {
+            // The draw tool (left bar) or another tool closed: the analysis gets the drawing back
+            if (e.type === 'minidockclosed') {
+                setTimeout(() => this._ensureContext(), 0);
+                return;
+            }
             if (e.id !== 'overlay') {
                 return;
             }
@@ -72,6 +77,7 @@ export default class OverlayAnalysis extends HTMLElement {
             rightdockclosed: this._dockHandler,
             dockopened: this._dockHandler,
             dockclosed: this._dockHandler,
+            minidockclosed: this._dockHandler,
         });
 
         // The area analysed (with its buffer), on the map
@@ -94,7 +100,28 @@ export default class OverlayAnalysis extends HTMLElement {
         };
         this._eventTypes = ['digitizing.featureDrawn', 'digitizing.editionEnds', 'digitizing.erase', 'digitizing.erase.all'];
         mainEventDispatcher.addListener(this._drawnHandler, this._eventTypes);
+        // Another tool may have taken the drawing: take it back when the panel is used
+        this._pointerHandler = () => this._ensureContext();
+        this.addEventListener('pointerdown', this._pointerHandler, true);
         this._render();
+    }
+
+    /**
+     * The drawing (digitizing) is shared by several tools, each with its own
+     * context. When another tool took it while the panel was open, the
+     * geometries of the analysis are kept aside by the digitizing: give the
+     * context back to the analysis, which shows them again.
+     */
+    _ensureContext() {
+        const digitizing = mainLizmap.digitizing;
+        if (!digitizing || digitizing.context === 'overlay' || this.offsetParent === null) {
+            return;
+        }
+        console.warn('Overlay analysis: the drawing was used by "' + digitizing.context + '", taken back');
+        digitizing.context = 'overlay';
+        digitizing.singlePartGeometry = false;
+        digitizing.toggleVisibility(true);
+        this._geometries = this._drawnGeometries().length;
     }
 
     disconnectedCallback() {
@@ -103,8 +130,10 @@ export default class OverlayAnalysis extends HTMLElement {
             rightdockclosed: this._dockHandler,
             dockopened: this._dockHandler,
             dockclosed: this._dockHandler,
+            minidockclosed: this._dockHandler,
         });
         mainEventDispatcher.removeListener(this._drawnHandler, this._eventTypes);
+        this.removeEventListener('pointerdown', this._pointerHandler, true);
     }
 
     /**
@@ -203,6 +232,7 @@ export default class OverlayAnalysis extends HTMLElement {
         if (this._loading) {
             return;
         }
+        this._ensureContext();
         this._error = null;
         if (this._drawnGeometries().length === 0) {
             this._error = lizDict['overlay.error.nogeometry'];
@@ -275,6 +305,8 @@ export default class OverlayAnalysis extends HTMLElement {
     }
 
     clear() {
+        // Erase the geometries of the analysis, not the ones of another tool
+        this._ensureContext();
         this._result = null;
         this._error = null;
         this._ai = { loading: false, data: null, error: null };
