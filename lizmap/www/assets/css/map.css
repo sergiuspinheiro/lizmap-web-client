@@ -4969,6 +4969,12 @@ lizmap-mapviews input {
   background: #fff;
 }
 
+/* Dock resizers: at rest a light strip with a marked line on the side of the map,
+   on hover and while dragging a dark bar over the line */
+:root {
+  --lizmap-dock-resizer-line: 2px solid #8C8C8C;
+}
+
 /* Left dock resizer */
 #dock-resizer {
   display: none;
@@ -4977,13 +4983,13 @@ lizmap-mapviews input {
   cursor: ew-resize;
   touch-action: none;
   background-color: #F0F0F0;
-  border-right: 1px solid #F0F0F0;
+  border-right: var(--lizmap-dock-resizer-line);
 }
 
-/* Light divider at rest, dark bar when the pointer is over it or while dragging */
 #dock-resizer:hover,
 #dock-resizer.resizing {
   background-color: rgb(0 0 0 / 70%);
+  border-color: transparent;
 }
 
 #dock:has(#dock-content>div:not(.hide)) + #dock-resizer {
@@ -5004,7 +5010,7 @@ lizmap-mapviews input {
   cursor: ew-resize;
   touch-action: none;
   background-color: #F0F0F0;
-  border-right: 1px solid #F0F0F0;
+  border-right: var(--lizmap-dock-resizer-line);
 }
 
 #sub-dock-resizer.visible {
@@ -5016,6 +5022,7 @@ lizmap-mapviews input {
 #right-dock-resizer:hover,
 #right-dock-resizer.resizing {
   background-color: rgb(0 0 0 / 70%);
+  border-color: transparent;
 }
 
 /* Right dock resizer: on the border of the right dock facing the map */
@@ -5024,10 +5031,12 @@ lizmap-mapviews input {
   top: 0;
   bottom: 0;
   left: 0;
+  box-sizing: border-box;
   width: 5px;
   z-index: 10;
   cursor: ew-resize;
   touch-action: none;
+  border-left: var(--lizmap-dock-resizer-line);
 }
 
 #content.mobile #sub-dock-resizer,
@@ -5136,6 +5145,8 @@ lizmap-mapviews input {
 #content.docks-swapped:not(.mobile) #right-dock-resizer {
   left: auto;
   right: 0;
+  border-left: none;
+  border-right: var(--lizmap-dock-resizer-line);
 }
 
 #content.docks-swapped:not(.mobile) #bottom-dock {
@@ -5146,7 +5157,14 @@ lizmap-mapviews input {
   order: 6;
   margin-left: auto;
   border-right: none;
-  border-left: 1px solid #F0F0F0;
+  border-left: var(--lizmap-dock-resizer-line);
+}
+
+#content.docks-swapped:not(.mobile) #sub-dock-resizer:hover,
+#content.docks-swapped:not(.mobile) #sub-dock-resizer.resizing,
+#content.docks-swapped:not(.mobile) #right-dock-resizer:hover,
+#content.docks-swapped:not(.mobile) #right-dock-resizer.resizing {
+  border-color: transparent;
 }
 
 #content.docks-swapped:not(.mobile) #sub-dock {
