@@ -2420,6 +2420,11 @@ lizmap-print .flex {
 }
 
 #switcher-layers-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
   background-color: inherit;
   margin-top: 5px;
   margin-bottom: 1px;
@@ -4157,6 +4162,7 @@ lizmap-treeview div.expandable.expanded ~ ul {
 lizmap-treeview .node {
   display: inline-flex;
   flex-grow: 1;
+  min-width: 0;
   padding-left: 2px;
   align-items: center;
   column-gap: 2px;
@@ -4204,6 +4210,27 @@ lizmap-treeview label {
 /* Layer and group titles were noticeably smaller than surrounding UI text. */
 lizmap-treeview .node label {
   font-size: 15px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Checked layers / layers of a collapsed group */
+lizmap-treeview .layers-count {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background-color: #EEE;
+  color: #666;
+  font-size: 11px;
+  font-weight: normal;
+  line-height: 16px;
+}
+
+lizmap-treeview .layers-count.has-checked {
+  background-color: #0094D6;
+  color: #FFF;
 }
 
 lizmap-treeview li.not-visible > div input[type="checkbox"],
@@ -4906,6 +4933,118 @@ lizmap-ai-assistant .catalog-layer-preview dd {
   margin: 0;
 }
 
+/* Layer tree search, on the left of the buttons above the tree */
+.tree-search {
+  padding: 4px 8px;
+}
+
+#switcher-layers-actions .tree-search {
+  flex: 1 1 140px;
+  min-width: 120px;
+  padding: 2px 6px 2px 8px;
+}
+
+lizmap-treeview .tree-no-result {
+  padding: 4px 8px;
+  margin: 0;
+  color: #666;
+  font-style: italic;
+}
+
+/* Group titles stay at the top of the panel while scrolling their layers.
+   The background follows the one of the panel. */
+lizmap-treeview,
+lizmap-treeview ul,
+lizmap-treeview li {
+  background-color: inherit;
+}
+
+lizmap-treeview li {
+  display: flow-root;
+}
+
+lizmap-treeview li > div.group {
+  min-height: var(--tree-row-height);
+  align-items: center;
+}
+
+lizmap-treeview li > div.group,
+lizmap-treeview li > div.expandable:has(+ div.group) {
+  position: sticky;
+  top: var(--tree-sticky-top, 0);
+  z-index: 3;
+  background-color: inherit;
+}
+
+lizmap-treeview li > div.expandable:has(+ div.group) {
+  left: auto;
+  float: left;
+  margin-left: -25px;
+  line-height: var(--tree-row-height);
+  z-index: 4;
+}
+
+lizmap-treeview ul ul > li {
+  --tree-sticky-top: var(--tree-row-height);
+}
+
+lizmap-treeview ul ul ul > li {
+  --tree-sticky-top: calc(2 * var(--tree-row-height));
+}
+
+lizmap-treeview ul ul ul ul > li {
+  --tree-sticky-top: calc(3 * var(--tree-row-height));
+}
+
+lizmap-treeview {
+  display: block;
+
+  --tree-row-height: 26px;
+}
+
+/* Keyboard focus of the arrows */
+lizmap-treeview div.expandable:focus-visible {
+  outline: 2px solid #0094D6;
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+/* Compact display */
+lizmap-treeview.compact {
+  --tree-row-height: 22px;
+}
+
+lizmap-treeview.compact ul {
+  padding-left: 1.4rem;
+}
+
+lizmap-treeview.compact .node label {
+  font-size: 13px;
+}
+
+lizmap-treeview.compact input[type="checkbox"] {
+  flex-basis: 14px;
+  height: 14px;
+  margin-top: 3px;
+  margin-right: 3px;
+}
+
+lizmap-treeview.compact .layer-actions > * {
+  padding: 0 3px;
+}
+
+lizmap-treeview.compact img.legend {
+  max-height: 16px;
+}
+
+lizmap-treeview.compact div.expandable {
+  font-size: 12px;
+}
+
+lizmap-treeview.compact div.expandable:has(+ div.group) {
+  margin-left: -20px;
+}
+
 /* Layer tree arrangement */
 lizmap-treeview .tree-arrange-bar {
   display: flex;
@@ -5110,6 +5249,7 @@ lizmap-mapviews input {
 
 #right-dock-header .right-dock-title-icon {
   flex: 0 0 auto;
+
   /* The icons of the menu are white: black in the title */
   filter: brightness(0);
 }
@@ -5495,6 +5635,7 @@ lizmap-overlay-analysis .overlay-tree-group > details > summary { font-weight: 6
 lizmap-overlay-analysis .overlay-tree-group > details > summary label { font-weight: 600; }
 lizmap-overlay-analysis .overlay-tree-group > details > ul { border-left: 1px dashed var(--bs-border-color, #ced4da); margin-left: 0.35rem; padding-left: 0.85rem; }
 lizmap-overlay-analysis .overlay-tree-count { font-weight: normal; font-size: 0.8em; color: var(--bs-secondary-color, #6c757d); margin-left: 0.25rem; }
+
 /* Groups: folder icon; layers: layer icon */
 lizmap-overlay-analysis .overlay-tree-title::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; background-repeat: no-repeat; background-size: 14px 14px; }
 lizmap-overlay-analysis .overlay-tree-group > details > summary .overlay-tree-title::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%23f2b00b' viewBox='0 0 16 16'%3E%3Cpath d='M9.828 3h3.982a2 2 0 0 1 1.992 2.181l-.637 7A2 2 0 0 1 13.174 14H2.825a2 2 0 0 1-1.991-1.819l-.637-7a2 2 0 0 1 .342-1.31L.5 3a2 2 0 0 1 2-2h3.672a2 2 0 0 1 1.414.586l.828.828A2 2 0 0 0 9.828 3zm-8.322.12C1.72 3.042 1.95 3 2.19 3h5.396l-.707-.707A1 1 0 0 0 6.172 2H2.5a1 1 0 0 0-1 .981l.006.139z'/%3E%3C/svg%3E"); }
@@ -5509,12 +5650,13 @@ lizmap-overlay-analysis .overlay-zoom { position: absolute; top: 0.25rem; right:
 lizmap-overlay-analysis .overlay-ai { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 0.375rem; padding: 0.5rem; margin: 0.5rem 0; }
 dialog.overlay-tables { width: min(95vw, 1400px); height: min(90vh, 900px); border: 0; border-radius: 0.5rem; padding: 1rem; flex-direction: column; }
 dialog.overlay-tables[open] { display: flex; }
-dialog.overlay-tables::backdrop { background: rgba(0, 0, 0, 0.4); }
+dialog.overlay-tables::backdrop { background: rgb(0 0 0 / 40%); }
 dialog.overlay-tables .overlay-tables-header { display: flex; justify-content: space-between; align-items: center; }
 dialog.overlay-tables .overlay-tables-header h3 { font-size: 1.1rem; margin: 0; }
 dialog.overlay-tables .overlay-table-container { flex: 1; overflow: auto; }
 dialog.overlay-tables th { cursor: pointer; white-space: nowrap; position: sticky; top: 0; background: var(--bs-body-bg, #fff); }
 dialog.overlay-tables .overlay-tables-footer { display: flex; justify-content: flex-end; padding-top: 0.5rem; }
+
 #mapmenu .nav-list > li.overlay .icon {
   background-image: none;
   background-color: white;
@@ -5523,10 +5665,13 @@ dialog.overlay-tables .overlay-tables-footer { display: flex; justify-content: f
   mask-position: center center;
   mask-repeat: no-repeat;
 }
+
 #mapmenu .nav-list > li.overlay.active .icon,
 #mapmenu .nav-list > li.overlay a:hover .icon {
   background-image: none;
   background-color: #333;
+}
+
 /* snap selector */
 
 /* same settings as digitizing button and svg */
