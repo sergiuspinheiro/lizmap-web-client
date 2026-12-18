@@ -212,6 +212,57 @@ export default class LayerCompare extends HTMLElement {
     }
 
     /**
+     * The comparison, to share it in the permalink: the compared layers, the
+     * position of the divider and the external WMS layers added by the user.
+     * @type {{active: boolean, left: string, right: string, position: number, external: Array<{url: string, layer: string, title: string}>}}
+     */
+    get state() {
+        const external = [];
+        for (const ext of this._externalLayers.values()) {
+            const params = ext.olLayer.getSource().getParams();
+            external.push({ url: ext.olLayer.getSource().getUrls()[0], layer: params.LAYERS, title: ext.title });
+        }
+        return {
+            active: this._active,
+            left: this._leftName,
+            right: this._rightName,
+            position: Math.round(this._position * 10) / 10,
+            external,
+        };
+    }
+
+    /**
+     * Restore a comparison, e.g. from a permalink
+     * @param {object} state - a state given by the state getter
+     */
+    setState(state) {
+        if (!state || typeof state !== 'object') {
+            return;
+        }
+        for (const ext of (Array.isArray(state.external) ? state.external : [])) {
+            if (ext && typeof ext.url === 'string' && typeof ext.layer === 'string') {
+                this.addExternalWms(ext.url, ext.layer, typeof ext.title === 'string' ? ext.title : '');
+            }
+        }
+        const position = Number(state.position);
+        if (Number.isFinite(position)) {
+            this._position = Math.min(100, Math.max(0, position));
+        }
+        const names = [LayerCompare.CURRENT_MAP, ...this.candidates.map(c => c.name)];
+        if (names.includes(state.left)) {
+            this._leftName = state.left;
+        }
+        if (names.includes(state.right)) {
+            this._rightName = state.right;
+        }
+        if (state.active) {
+            this.activate();
+        } else {
+            this._render();
+        }
+    }
+
+    /**
      * OpenLayers layer of a project layer drawn in the single WMS image of the map,
      * created the first time it is used.
      * @param {string} name - The layer name
@@ -413,20 +464,40 @@ export default class LayerCompare extends HTMLElement {
         const divider = document.createElement('div');
         divider.className = 'lizmap-layercompare-divider';
         divider.setAttribute('role', 'separator');
+        divider.setAttribute('aria-orientation', 'vertical');
+        divider.setAttribute('aria-valuemin', '0');
+        divider.setAttribute('aria-valuemax', '100');
+        divider.setAttribute('aria-label', lizDict['layercompare.divider']);
+        // Moved with the arrow keys too
+        divider.tabIndex = 0;
         divider.title = lizDict['layercompare.divider'];
-        divider.style.left = `${this._position}%`;
-        divider.innerHTML = '<span class="lizmap-layercompare-handle">⇔</span>';
+        divider.innerHTML = '<span class="lizmap-layercompare-handle" aria-hidden="true">⇔</span>';
 
+        const place = (position) => {
+            this._position = Math.min(100, Math.max(0, position));
+            divider.style.left = `${this._position}%`;
+            divider.setAttribute('aria-valuenow', String(Math.round(this._position)));
+            mainLizmap.map.render();
+        };
+        place(this._position);
         const move = (e) => {
             const rect = viewport.getBoundingClientRect();
-            this._position = Math.min(100, Math.max(0, (e.clientX - rect.left) / rect.width * 100));
-            divider.style.left = `${this._position}%`;
-            mainLizmap.map.render();
+            place((e.clientX - rect.left) / rect.width * 100);
         };
         const stop = () => {
             document.removeEventListener('pointermove', move);
             document.removeEventListener('pointerup', stop);
+            this._changed();
         };
+        divider.addEventListener('keydown', (e) => {
+            const steps = { ArrowLeft: -5, ArrowRight: 5, Home: -100, End: 100 };
+            if (e.key in steps) {
+                e.preventDefault();
+                e.stopPropagation();
+                place(this._position + steps[e.key]);
+                this._changed();
+            }
+        });
         divider.addEventListener('pointerdown', (e) => {
             // Do not pan the map
             e.preventDefault();
@@ -507,10 +578,18 @@ export default class LayerCompare extends HTMLElement {
         }
     }
 
+    /**
+     * Tell the permalink that the comparison changed
+     */
+    _changed() {
+        document.dispatchEvent(new CustomEvent('lizmaplayercomparechanged'));
+    }
+
     _render() {
         if (!mainLizmap.map) {
             return;
         }
+        this._changed();
         const candidates = this.candidates;
         const names = [LayerCompare.CURRENT_MAP, ...candidates.map(c => c.name)];
         // By default: a layer which is not in the map on the left, the current map on the right

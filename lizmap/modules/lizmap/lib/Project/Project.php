@@ -2452,9 +2452,10 @@ class Project
             2
         );
 
-        // Optional modules, enabled in the administration
+        // Optional modules, enabled in the administration, for this project and user
         $modules = new \Lizmap\App\ModulesConfig();
-        if ($modules->isEnabled('catalog')) {
+        $connected = $this->appContext->UserIsConnected();
+        if ($modules->isEnabledFor('catalog', $this->getRepositoryKey(), $this->getKey(), $connected)) {
             $catalogTpl = new \jTpl();
             $dockable[] = new \lizmapMapDockItem(
                 'catalog',
@@ -2466,7 +2467,7 @@ class Project
 
         // AI assistant: its own dock, when configured for the user
         $assistant = new \Lizmap\Ai\Assistant($modules->aiConfig());
-        if ($assistant->isAllowed($this->appContext->UserIsConnected())) {
+        if ($assistant->isAllowed($connected) && $modules->isEnabledFor('aiAssistant', $this->getRepositoryKey(), $this->getKey(), $connected)) {
             $assistantTpl = new \jTpl();
             $dockable[] = new \lizmapMapDockItem(
                 'assistant',
@@ -2597,7 +2598,8 @@ class Project
             );
         }
 
-        if ((new \Lizmap\App\ModulesConfig())->isEnabled('layerCompare') && $this->hasLayerCompareEnabled()) {
+        $modules = new \Lizmap\App\ModulesConfig();
+        if ($modules->isEnabledFor('layerCompare', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected()) && $this->hasLayerCompareEnabled()) {
             $tpl = new \jTpl();
             $dockable[] = new \lizmapMapDockItem(
                 'layercompare',
@@ -2741,7 +2743,9 @@ class Project
 
         // Attribute table of the layers added from the data catalog: a tab of
         // the attribute layers dock when the project has one, else its own dock
-        if (!$this->hasAttributeLayers(true) && (new \Lizmap\App\ModulesConfig())->isEnabled('catalog')) {
+        $modules = new \Lizmap\App\ModulesConfig();
+        $connected = $this->appContext->UserIsConnected();
+        if (!$this->hasAttributeLayers(true) && $modules->isEnabledFor('catalog', $this->getRepositoryKey(), $this->getKey(), $connected)) {
             $dockable[] = new \lizmapMapDockItem(
                 'catalogtable',
                 $this->appContext->getLocale('view~map.catalogtable.navbar.title'),
@@ -2773,10 +2777,11 @@ class Project
 
         // Overlay analysis: the features of the layers intersecting an area drawn by the user
         $modules = new \Lizmap\App\ModulesConfig();
-        if ($modules->isEnabled('overlay') && $this->getWfsLayerIds()) {
+        $connected = $this->appContext->UserIsConnected();
+        if ($modules->isEnabledFor('overlay', $this->getRepositoryKey(), $this->getKey(), $connected) && $this->getWfsLayerIds()) {
             $assistant = new \Lizmap\Ai\Assistant($modules->aiConfig());
             $tpl = new \jTpl();
-            $tpl->assign('withAssistant', $assistant->isAllowed($this->appContext->UserIsConnected()) && $assistant->canSendFeatures());
+            $tpl->assign('withAssistant', $assistant->isAllowed($connected) && $assistant->canSendFeatures() && $modules->isEnabledFor('aiAssistant', $this->getRepositoryKey(), $this->getKey(), $connected));
             $dockable[] = new \lizmapMapDockItem(
                 'overlay',
                 $this->appContext->getLocale('view~map.overlay.navbar.title'),

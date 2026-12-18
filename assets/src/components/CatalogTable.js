@@ -8,11 +8,34 @@
 import { mainLizmap } from '../modules/Globals.js';
 import { Utils } from '../modules/Utils.js';
 import { html, render } from 'lit-html';
-import DataTable from 'datatables.net-bs5';
 
 import GeoJSON from 'ol/format/GeoJSON.js';
 import { transformExtent } from 'ol/proj.js';
 import { extend } from 'ol/extent.js';
+
+/**
+ * DataTables is only needed when a table of a catalog layer is opened:
+ * it is read then, in its own file, not when the map starts.
+ * @type {Promise<typeof import("datatables.net-bs5").default>|null}
+ */
+let dataTableLoading = null;
+
+/**
+ * Read DataTables, once
+ * @returns {Promise<typeof import("datatables.net-bs5").default>} the DataTable class
+ */
+function loadDataTable() {
+    if (!dataTableLoading) {
+        dataTableLoading = import(/* webpackChunkName: 'catalog-datatables' */ 'datatables.net-bs5')
+            .then(module => module.default)
+            .catch(error => {
+                // Try again at the next opening
+                dataTableLoading = null;
+                throw error;
+            });
+    }
+    return dataTableLoading;
+}
 
 /**
  * Open the attribute table of a catalog layer: in a tab of the attribute
@@ -167,6 +190,7 @@ export default class CatalogTable extends HTMLElement {
         this._error = '';
         this._destroyTable();
         this._render();
+        const dataTableLoaded = loadDataTable();
         try {
             const response = await fetch(this._getFeatureUrl());
             if (!response.ok) {
@@ -181,10 +205,19 @@ export default class CatalogTable extends HTMLElement {
             this._features = [];
             this._error = lizDict['catalog.table.error'] + ' (' + error.message + ')';
         }
+        let DataTable = null;
+        if (!this._error) {
+            try {
+                DataTable = await dataTableLoaded;
+            } catch (error) {
+                console.error(error);
+                this._error = lizDict['catalog.table.error'] + ' (' + error.message + ')';
+            }
+        }
         this._loading = false;
         this._render();
         if (!this._error) {
-            this._buildTable();
+            this._buildTable(DataTable);
         }
     }
 
@@ -222,8 +255,9 @@ export default class CatalogTable extends HTMLElement {
 
     /**
      * Build the DataTables table of the loaded features
+     * @param {typeof import("datatables.net-bs5").default} DataTable - the DataTable class
      */
-    _buildTable() {
+    _buildTable(DataTable) {
         const content = this.querySelector('.attribute-layer-content');
         if (!content) {
             return;

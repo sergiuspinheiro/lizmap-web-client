@@ -90,6 +90,12 @@ class overlayCtrl extends jController
         if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
             return $this->error($rep, 403, 'Cross-site request refused');
         }
+        // Refused before counting the request: the user can try again in a moment
+        $jobs = new AssistantJobs(jApp::tempPath('aijobs/'));
+        $owner = session_id();
+        if ($error = $this->queueError($jobs->refusal($owner, $config->simultaneousRequests()))) {
+            return $this->error($rep, $error[0], $error[1]);
+        }
         if ($error = RequestCounter::checkCurrentUser((string) $this->request->getIP())) {
             return $this->error($rep, $error[0], $error[1]);
         }
@@ -153,8 +159,12 @@ class overlayCtrl extends jController
             $documents['text'] = implode("\n\n", $texts);
         }
 
+        // A place in the queue of the assistant, taken under a lock
+        list($id, $refusal) = $jobs->createIfAllowed($owner, $config->simultaneousRequests());
+        if ($error = $this->queueError($refusal)) {
+            return $this->error($rep, $error[0], $error[1]);
+        }
         // The answer can take minutes: release the PHP session lock
-        $owner = session_id();
         session_write_close();
         $language = jLocale::getCurrentLocale();
         // The detail of the errors only for the administrators
@@ -198,8 +208,6 @@ class overlayCtrl extends jController
 
         // In the background: a proxy or the web server would cut a long request
         if ($this->param('async') && $owner !== '') {
-            $jobs = new AssistantJobs(jApp::tempPath('aijobs/'));
-            $id = $jobs->create($owner);
             $work = static function () use ($jobs, $id, $run) {
                 try {
                     $jobs->finish($id, $run());
@@ -228,6 +236,8 @@ class overlayCtrl extends jController
         }
 
         $data = $run();
+        // The place in the queue is free again
+        $jobs->finish($id, isset($data['error']) ? array('error' => $data['error'], 'code' => $data['code'], 'reason' => $data['reason']) : array());
         if (isset($data['error'])) {
             $this->error($rep, $data['code'], $data['error']);
             $rep->data['reason'] = $data['reason'];
@@ -257,7 +267,7 @@ class overlayCtrl extends jController
         }
         if ($job['state'] === 'running') {
             // Not answered after the time limit: the background process has stopped
-            if ($job['started'] < time() - 360) {
+            if ($job['started'] < time() - AssistantJobs::RUNNING_TIMEOUT) {
                 $this->error($rep, 504, 'The AI service took too long to answer (timeout)');
                 $rep->data['reason'] = 'timeout';
 
@@ -310,7 +320,7 @@ class overlayCtrl extends jController
      */
     protected function overlay()
     {
-        if (!(new ModulesConfig())->isEnabled('overlay')) {
+        if (!(new ModulesConfig())->isEnabledFor('overlay', (string) $this->param('repository'), (string) $this->param('project'), jAuth::isConnected())) {
             return array('error' => array(404, 'The overlay analysis is not enabled'));
         }
         if (!$this->request->isPostMethod()) {
@@ -438,6 +448,25 @@ class overlayCtrl extends jController
             ),
             'layers' => $results,
         );
+    }
+
+    /**
+     * The HTTP error of a request refused by the queue of the assistant.
+     *
+     * @param null|string $refusal AssistantJobs::BUSY, AssistantJobs::OWNER_RUNNING or null
+     *
+     * @return null|array{int, string} the HTTP error, or null
+     */
+    protected function queueError($refusal)
+    {
+        if ($refusal === AssistantJobs::OWNER_RUNNING) {
+            return array(429, 'An analysis is already running, wait for its answer');
+        }
+        if ($refusal === AssistantJobs::BUSY) {
+            return array(503, 'The AI assistant is busy, try again in a moment');
+        }
+
+        return null;
     }
 
     /**

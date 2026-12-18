@@ -40,7 +40,7 @@ class catalogCtrl extends jController
     {
         /** @var jResponseJson $rep */
         $rep = $this->getResponse('json');
-        if (!(new ModulesConfig())->isEnabled('catalog')) {
+        if (!(new ModulesConfig())->isEnabledFor('catalog', null, null, jAuth::isConnected())) {
             return $this->error($rep, 404, 'The data catalog is not enabled');
         }
 
@@ -98,7 +98,7 @@ class catalogCtrl extends jController
     {
         /** @var jResponseJson $rep */
         $rep = $this->getResponse('json');
-        if (!(new ModulesConfig())->isEnabled('catalog')) {
+        if (!(new ModulesConfig())->isEnabledFor('catalog', null, null, jAuth::isConnected())) {
             return $this->error($rep, 404, 'The data catalog is not enabled');
         }
 
@@ -193,7 +193,7 @@ class catalogCtrl extends jController
     {
         /** @var jResponseJson $error */
         $error = $this->getResponse('json');
-        if (!(new ModulesConfig())->isEnabled('catalog')) {
+        if (!(new ModulesConfig())->isEnabledFor('catalog', null, null, jAuth::isConnected())) {
             return $this->error($error, 404, 'The data catalog is not enabled');
         }
         $url = trim((string) $this->param('url', ''));
