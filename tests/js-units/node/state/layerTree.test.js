@@ -1368,6 +1368,67 @@ describe('LayerTreeGroupState', function () {
     })
 })
 
+describe('LayerTreeGroupState expand and collapse', function () {
+    it('layersCount', function () {
+        const root = getRootLayerTreeGroupState('montpellier')
+        expect(root.layersCount).to.be.deep.equal({checked: 5, total: 10})
+
+        const datalayers = root.children[1];
+        expect(datalayers.name).to.be.eq('datalayers')
+        expect(datalayers.layersCount).to.be.deep.equal({checked: 3, total: 5})
+
+        datalayers.children[0].children[0].checked = true;
+        expect(datalayers.layersCount).to.be.deep.equal({checked: 4, total: 5})
+    })
+
+    it('setExpandedRecursively', function () {
+        const root = getRootLayerTreeGroupState('montpellier')
+        const datalayers = root.children[1];
+        let expandedEvents = [];
+        root.addListener(evt => expandedEvents.push(evt.name), 'group.expanded.changed');
+
+        datalayers.setExpandedRecursively(false);
+        expect(datalayers.expanded).to.be.false
+        expect(datalayers.findTreeGroups().map(g => g.expanded)).to.be.deep.equal([false, false, false])
+        expect(expandedEvents).to.have.ordered.members(['datalayers', 'Bus', 'Tramway', 'Buildings'])
+        // The other groups and the layers are not changed
+        expect(root.children[0].expanded).to.be.true
+        expect(datalayers.findTreeLayers().some(l => l.expanded)).to.be.false
+
+        datalayers.setExpandedRecursively(true);
+        expect(datalayers.expanded).to.be.true
+        expect(datalayers.findTreeGroups().map(g => g.expanded)).to.be.deep.equal([true, true, true])
+    })
+
+    it('collapseAll and expandNextLevel', function () {
+        const root = getRootLayerTreeGroupState('montpellier')
+        const datalayers = root.children[1];
+
+        root.collapseAll();
+        expect(root.findTreeLayersAndGroups().some(item => item.expanded)).to.be.false
+
+        // 1. the groups of the first level only
+        expect(root.expandNextLevel()).to.be.eq(1)
+        expect(root.children[0].expanded).to.be.true
+        expect(datalayers.expanded).to.be.true
+        expect(datalayers.findTreeGroups().some(g => g.expanded)).to.be.false
+
+        // 2. all the sub-groups
+        expect(root.expandNextLevel()).to.be.eq(2)
+        expect(root.findTreeGroups().every(g => g.expanded)).to.be.true
+        expect(root.findTreeLayers().some(l => l.expanded)).to.be.false
+
+        // 3. the legends of the layers with symbols (none are loaded here)
+        expect(root.expandNextLevel()).to.be.eq(3)
+        expect(root.findTreeLayers().some(l => l.expanded)).to.be.false
+
+        // A collapsed sub-group is expanded again at step 2
+        datalayers.children[0].expanded = false;
+        expect(root.expandNextLevel()).to.be.eq(2)
+        expect(datalayers.children[0].expanded).to.be.true
+    })
+})
+
 describe('TreeRootState', function () {
     it('createExternalGroup', function () {
         const root = getRootLayerTreeGroupState('montpellier');
