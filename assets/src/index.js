@@ -40,7 +40,10 @@ import CatalogTable from './components/CatalogTable.js';
 import { initDockResizer } from './modules/DockResizer.js';
 import { defineOnDockOpened } from './modules/LazyElements.js';
 import GeoportalLink from './modules/GeoportalLink.js';
+import { initMapFileDrop } from './modules/MapFileDrop.js';
 import { patchLegacyBootstrap } from './modules/LegacyBootstrap.js';
+import FeatureButton from './components/FeatureButton.js';
+import SnapSelector from './components/SnapSelector.js';
 
 import { mainLizmap, mainEventDispatcher } from './modules/Globals.js';
 import executeJSFromServer from './modules/ExecuteJSFromServer.js';
@@ -127,6 +130,8 @@ const definedCustomElements = () => {
     window.customElements.define('lizmap-ai-assistant', AiAssistant);
     window.customElements.define('lizmap-mapviews', MapViews);
     window.customElements.define('lizmap-catalog-table', CatalogTable);
+    window.customElements.define('lizmap-feature-button', FeatureButton);
+    window.customElements.define('lizmap-snap-selector', SnapSelector);
 
     // Tools of the geoportal read only when their dock is opened
     defineOnDockOpened([
@@ -159,6 +164,7 @@ const definedCustomElements = () => {
          * );
          */
     initDockResizer();
+    initMapFileDrop();
 
     lizMap.mainEventDispatcher.dispatch('lizmap.uicreated');
 

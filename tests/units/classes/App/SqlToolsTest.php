@@ -93,6 +93,12 @@ class SqlToolsTest extends TestCase
             array("attribute('quartmno') = 'MC'", $fields, true),
             // A field name, not a function
             array("env = 'MC'", $fields, true),
+            // Field names with digits, unquoted as in the children features table
+            array("index1 = '086511_0_2981'", array('fid', 'index1'), true),
+            array('field_2 = 2 AND index1 > 0', array('index1', 'field_2'), true),
+            array('index1-1 = 0', array('index1'), true),
+            array("index2 = 'MC'", array('index1'), false),
+            array("index1('HOME') = 'MC'", array('index1'), false),
             array("env('HOME') = '/home/qgis'", $fields, false),
             array("env ('HOME') = '/home/qgis'", $fields, false),
             array("env /* comment */ ('HOME') = '/home/qgis'", $fields, false),
@@ -149,6 +155,8 @@ class SqlToolsTest extends TestCase
     public static function getSQLStringColumnNamesData()
     {
         return array(
+            // A function call, with a comment before its parenthesis, is not a column
+            array('lower /* c */ ("name") = \'a\'', array('name')),
             // No column
             array('', array()),
             array('1 = 1', array()),
@@ -200,12 +208,19 @@ class SqlToolsTest extends TestCase
             array('overlaps($geometry, geom_from_gml(\'g\'))', 'geom', 'ST_Overlaps("geom", ST_GeomFromGML(\'g\'))'),
             array('touches($geometry, geom_from_gml(\'g\'))', 'geom', 'ST_Touches("geom", ST_GeomFromGML(\'g\'))'),
             array('disjoint($geometry, geom_from_gml(\'g\'))', 'geom', 'ST_Disjoint("geom", ST_GeomFromGML(\'g\'))'),
-            // Operators are matched case-insensitively and tolerate whitespace before "(".
-            array('INTERSECTS ($geometry, geom_from_gml(\'g\'))', 'geom', 'ST_Intersects("geom", ST_GeomFromGML(\'g\'))'),
+            // Operators are matched case-insensitively and tolerate whitespace and comments before "(".
+            array('INTERSECTS ($geometry, geom_from_gml(\'g\'))', 'geom', 'ST_Intersects ("geom", ST_GeomFromGML(\'g\'))'),
+            array('intersects /* c */ ($geometry, geom_from_gml(\'g\'))', 'geom', 'ST_Intersects /* c */ ("geom", ST_GeomFromGML(\'g\'))'),
             // A predicate combined with another expression must keep both parts.
             array('"field" > 3 AND within($geometry, geom_from_gml(\'g\'))', 'the_geom', '"field" > 3 AND ST_Within("the_geom", ST_GeomFromGML(\'g\'))'),
             // A bare word that is not a function call must be left untouched.
             array('"name" = \'it intersects here\'', 'geom', '"name" = \'it intersects here\''),
+            // The strings, the double quoted identifiers and the comments are left untouched
+            array('"name" = \'intersects($geometry)\'', 'geom', '"name" = \'intersects($geometry)\''),
+            array('"geom_from_gml_date" IS NOT NULL', 'geom', '"geom_from_gml_date" IS NOT NULL'),
+            array('"a$geometry" = 1 -- $geometry', 'geom', '"a$geometry" = 1 -- $geometry'),
+            // A geometry column with a double quote
+            array('intersects($geometry, geom_from_gml(\'g\'))', 'my"geom', 'ST_Intersects("my""geom", ST_GeomFromGML(\'g\'))'),
         );
     }
 
@@ -218,5 +233,114 @@ class SqlToolsTest extends TestCase
     public function testTranslateExpressionToPostgis($filter, $geometryColumn, $expected): void
     {
         $this->assertEquals($expected, SqlTools::translateExpressionToPostgis($filter, $geometryColumn));
+    }
+
+    /**
+     * Provide filters with the $id variable, the primary key column and the expected filter.
+     *
+     * @return array the filters, the primary key columns and the expected results
+     */
+    public static function getReplaceIdVariableData()
+    {
+        return array(
+            array('$id = 5', '"key"', '"key" = 5'),
+            // Without space after the variable, and at the end of the filter
+            array('$id=5', '"key"', '"key"=5'),
+            array('5 = $id', '"key"', '5 = "key"'),
+            array('$id IN (1, 2) OR $ID = 3', '"key"', '"key" IN (1, 2) OR "key" = 3'),
+            // The strings, the double quoted identifiers and the comments are left untouched
+            array('"name" = \'$id \' /* $id */', '"key"', '"name" = \'$id \' /* $id */'),
+            array('"my$id" = 1', '"key"', '"my$id" = 1'),
+            // Without single primary key, a filter using $id can not be used
+            array('$id = 5', null, null),
+            array('"name" = \'$id\'', null, '"name" = \'$id\''),
+        );
+    }
+
+    /**
+     * Check the replacement of the $id variable.
+     *
+     * @param string      $filter   The filter
+     * @param null|string $idColumn The primary key column, enclosed for the database
+     * @param null|string $expected The expected filter
+     */
+    #[DataProvider('getReplaceIdVariableData')]
+    public function testReplaceIdVariable($filter, $idColumn, $expected): void
+    {
+        $this->assertSame($expected, SqlTools::replaceIdVariable($filter, $idColumn));
+    }
+
+    /**
+     * Provide the values to quote as strings of a filter expression.
+     *
+     * @return array the value and the expected literal
+     */
+    public static function getQuoteFilterStringData(): array
+    {
+        return array(
+            array('test', "'test'"),
+            array('', "''"),
+            array('5', "'5'"),
+            array("O'Brien", "'O''Brien'"),
+            array("''", "''''''"),
+            // The backslashes are kept as is, as done by the JavaScript code
+            array('a\b', "'a\\b'"),
+            array("a\\'b", "'a\\''b'"),
+        );
+    }
+
+    /**
+     * Check the quoting of a value as a string of a filter expression.
+     *
+     * The quoted value must also be a valid SQL string, accepted by the validator.
+     *
+     * @param string $value    the value to quote
+     * @param string $expected the expected literal
+     */
+    #[DataProvider('getQuoteFilterStringData')]
+    public function testQuoteFilterString(string $value, string $expected): void
+    {
+        $literal = SqlTools::quoteFilterString($value);
+        $this->assertSame($expected, $literal);
+        $this->assertTrue(SqlTools::parseAndValidateSQLString('"field" = '.$literal));
+    }
+
+    /**
+     * Provide the values to check as numbers of a filter expression.
+     *
+     * @return array the value and true if it is a number
+     */
+    public static function getIsFilterNumberData(): array
+    {
+        return array(
+            array('5', true),
+            array('0', true),
+            array('-5', true),
+            array('1.5', true),
+            array('-0.25', true),
+            array('', false),
+            array(' 5', false),
+            array('5 ', false),
+            array('1e5', false),
+            array('+5', false),
+            array('.5', false),
+            array('5.', false),
+            array('0x1A', false),
+            array('1,5', false),
+            array('1 OR 1=1', false),
+            array('1) OR (1=1', false),
+        );
+    }
+
+    /**
+     * Check the numbers which can be used as is in a filter expression.
+     *
+     * @param string $value    the value to check
+     * @param bool   $expected true if the value is a number
+     */
+    #[DataProvider('getIsFilterNumberData')]
+    public function testIsFilterNumber(string $value, bool $expected): void
+    {
+        $this->assertSame($expected, SqlTools::isFilterNumber($value));
     }
 }

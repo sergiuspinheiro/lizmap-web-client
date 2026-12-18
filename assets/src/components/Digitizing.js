@@ -7,7 +7,7 @@
  */
 
 import { mainLizmap, mainEventDispatcher } from '../modules/Globals.js';
-import { DigitizingAvailableTools } from '../modules/Digitizing.js'
+import { DigitizingAvailableTools, DIGITIZING_IMPORT_EXTENSIONS } from '../modules/Digitizing.js';
 import { html, render } from 'lit-html';
 
 /**
@@ -396,15 +396,11 @@ export default class Digitizing extends HTMLElement {
                         <input
                             class="hide"
                             type="file"
-                            accept=".kml, .geojson, .json, .gpx, .zip, .fgb, .dxf, .gpkg, .gml, .csv, .kmz, .sqlite, .geojsonl, .geojsons"
+                            multiple
+                            accept="${DIGITIZING_IMPORT_EXTENSIONS.map(ext => '.' + ext).join(', ')}"
                             @change=${(event) => {
-                                if (event.target.files.length > 0){
-                                    const file = event.target.files[0];
-                                    const parent = event.target.parentElement.parentElement;
-                                    parent.querySelector('.file-name').textContent = file.name;
-                                    mainLizmap.digitizing.import(file);
-                                    event.target.value = '';
-                                }
+                                this.importFiles(event.target.files);
+                                event.target.value = '';
                             }}>
                     </label>
                     <span class="file-name"></span>
@@ -458,6 +454,8 @@ export default class Digitizing extends HTMLElement {
             this,
         );
 
+        this._initFileDrop();
+
         const tooltipTriggerList = this.querySelectorAll('[data-bs-toggle="tooltip"]');
         [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl, {
             trigger: 'hover'
@@ -498,6 +496,68 @@ export default class Digitizing extends HTMLElement {
     }
 
     disconnectedCallback() {
+        if (this._dropHandlers) {
+            for (const [type, handler] of Object.entries(this._dropHandlers)) {
+                this.removeEventListener(type, handler);
+            }
+            this._dropHandlers = null;
+        }
+    }
+
+    /**
+     * Files can be dropped on the element to import them, like with the
+     * import button
+     */
+    _initFileDrop() {
+        if (!this.importExportAvailable || this._dropHandlers) {
+            return;
+        }
+        const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+        let depth = 0;
+        this._dropHandlers = {
+            dragenter: (e) => {
+                if (hasFiles(e)) {
+                    depth++;
+                    this.classList.add('digitizing-drop-over');
+                }
+            },
+            dragover: (e) => {
+                if (hasFiles(e)) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'copy';
+                }
+            },
+            dragleave: (e) => {
+                if (hasFiles(e) && --depth <= 0) {
+                    depth = 0;
+                    this.classList.remove('digitizing-drop-over');
+                }
+            },
+            drop: (e) => {
+                if (!hasFiles(e)) {
+                    return;
+                }
+                e.preventDefault();
+                depth = 0;
+                this.classList.remove('digitizing-drop-over');
+                this.importFiles(e.dataTransfer.files);
+            },
+        };
+        for (const [type, handler] of Object.entries(this._dropHandlers)) {
+            this.addEventListener(type, handler);
+        }
+    }
+
+    /**
+     * Import files in the drawing and display their names
+     * @param {FileList|File[]} files - the files
+     */
+    importFiles(files) {
+        const imported = mainLizmap.digitizing.importFiles(files);
+        const fileName = this.querySelector('.digitizing-import .file-name');
+        if (imported.length && fileName) {
+            fileName.textContent = imported.map(file => file.name).join(', ');
+        }
     }
 
     /**

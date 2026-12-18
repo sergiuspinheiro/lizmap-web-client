@@ -20,6 +20,9 @@ class convertCtrl extends jController
     /** @var int Maximum size of the uploaded file, in bytes */
     protected const MAX_UPLOAD_SIZE = 20000000;
 
+    /** @var int Maximum number of conversions of a user by hour */
+    protected const MAX_CONVERSIONS_PER_HOUR = 60;
+
     /**
      * Convert the uploaded file `file` to GeoJSON in EPSG:4326.
      *
@@ -34,7 +37,6 @@ class convertCtrl extends jController
     {
         /** @var jResponseJson $rep */
         $rep = $this->getResponse('json');
-
         $repository = $this->param('repository');
         $projectKey = $this->param('project');
         $project = null;
@@ -57,6 +59,9 @@ class convertCtrl extends jController
         if (!$this->request->isPostMethod() || !isset($_FILES['file'])) {
             // An empty $_FILES may come from a request bigger than post_max_size
             return $this->error($rep, 400, 'No file, or the file is bigger than the server limit ('.ini_get('post_max_size').')');
+        }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
         }
         $file = $_FILES['file'];
         if (in_array($file['error'], array(UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE))) {
@@ -83,6 +88,21 @@ class convertCtrl extends jController
             return $this->error($rep, 501, 'GDAL/OGR is not installed on the server');
         }
 
+        // The converters read files of the users: a number of conversions by user
+        // and hour, one at a time
+        $login = jAuth::getUserSession()->login;
+        $limit = (new \Lizmap\Ai\RequestCounter(jApp::tempPath('convertcounters/')))
+            ->count('login:'.$login, self::MAX_CONVERSIONS_PER_HOUR, PHP_INT_MAX);
+        if ($limit !== null) {
+            return $this->error($rep, 429, 'Too many conversions, try again later');
+        }
+        $lockDir = jApp::tempPath('convert/');
+        jFile::createDir($lockDir);
+        $lock = fopen($lockDir.'user-'.hash('sha256', $login).'.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+            return $this->error($rep, 429, 'A conversion is already running, try again later');
+        }
+
         // GDAL needs the right extension to choose the driver
         $tmpDir = jApp::tempPath('convert/');
         jFile::createDir($tmpDir);
@@ -107,7 +127,39 @@ class convertCtrl extends jController
             return $this->error($rep, 422, 'Unable to convert the file');
         } finally {
             @unlink($tmpFile);
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
+
+        return $rep;
+    }
+
+    /**
+     * The proj4 definition of a coordinate reference system, for the files
+     * imported in the browser: read on the server, not from a third party.
+     *
+     * Parameter: code, like EPSG:3763.
+     *
+     * @return jResponseJson
+     */
+    public function crs()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $code = strtoupper(trim((string) $this->param('code', '')));
+        if (!preg_match('/^EPSG:\d{4,6}$/', $code)) {
+            return $this->error($rep, 400, 'Invalid code');
+        }
+        $converter = new OgrConverter();
+        if (!$converter->isAvailable()) {
+            return $this->error($rep, 501, 'GDAL/OGR is not installed on the server');
+        }
+        $definition = $converter->proj4($code);
+        if ($definition === null) {
+            return $this->error($rep, 404, 'Unknown coordinate reference system');
+        }
+        $rep->data = array('code' => $code, 'proj4' => $definition);
+        $rep->addHttpHeader('Cache-Control', 'public, max-age=86400');
 
         return $rep;
     }
@@ -121,7 +173,7 @@ class convertCtrl extends jController
      */
     protected function error($rep, $code, $message)
     {
-        $rep->setHttpStatus($code, $message);
+        $rep->setHttpStatus($code, \Lizmap\App\HttpStatus::phrase($code));
         $rep->data = array('error' => $message);
 
         return $rep;

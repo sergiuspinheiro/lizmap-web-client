@@ -848,12 +848,26 @@ export default class Catalog extends HTMLElement {
     }
 
     /**
+     * Open the catalog panel on its import section, e.g. for files dropped
+     * on the map
+     */
+    showImport() {
+        const button = document.getElementById('button-catalog');
+        if (button && !button.parentElement?.classList.contains('active')) {
+            button.click();
+        }
+        if (!this._sections.has('import')) {
+            this._toggleSection('import');
+        }
+    }
+
+    /**
      * Ask the user the coordinate reference system of a file without one
      * @param {string} fileName - the file name
      * @returns {Promise<string|null>} the code like EPSG:3763, or null when cancelled
      */
     _askCrs(fileName) {
-        this._sections.add('import');
+        this.showImport();
         const known = IMPORT_CRS.some(crs => crs.code === mainLizmap.projection);
         return new Promise(resolve => {
             this._import.crsQuestion = {
@@ -2659,6 +2673,9 @@ export default class Catalog extends HTMLElement {
                             : lizDict['catalog.ai.nostatistics']}</p>
                     ${data.documents?.length ? html`<p class="catalog-ai-source">${lizDict['catalog.ai.documents']}
                         ${data.documents.map(doc => doc.collection + ' — ' + (/^\d/.test(doc.label) ? 'Art. ' : '') + doc.label).join('; ')}</p>` : ''}
+                    ${data.unsupported?.length ? html`<p class="catalog-ai-unsupported">${lizDict['catalog.ai.unsupported']}
+                        ${data.unsupported.map(label => 'Art. ' + label).join('; ')}</p>` : ''}
+                    <p class="catalog-ai-disclaimer">${lizDict['catalog.ai.disclaimer']}</p>
                 </div>` : ''}
         </div>`;
     }

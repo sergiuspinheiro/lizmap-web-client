@@ -35,7 +35,7 @@ fallbackLocale=en_US
 ; QGIS server required minimum version
 qgisServer="3.40"
 ; Lizmap server QGIS plugin required minimum version
-lizmapServerPlugin="2.13.0"
+lizmapServerPlugin="2.16.0"
 ; Lizmap QGIS desktop plugin required/recommended minimum version for newly or updated project only
 ; This version MUST match at least on https://plugins.qgis.org/plugins/lizmap/#plugin-versions
 ; with the minimum QGIS server version supported above.
@@ -107,8 +107,6 @@ jauthdb_admin.enabled=on
 master_admin.enabled=on
 multiauth.installparam[manualconfig]=on
 multiauth.installparam[eps]="[index,admin]"
-ldapdao.installparam[noconfigfile]=on
-ldapdao.path="app:vendor/jelix/ldapdao-module/ldapdao"
 saml.installparam[localconfig]=on
 saml.installparam[authep]=admin
 
@@ -301,8 +299,19 @@ verifyNickname=off
 useJAuthDbAdminRights=on
 ;disableJPref = on
 
+;-------- some parameters for the "multiauth" module
+[multiauth]
+providers[]=ldap:multiauth_ldap
+providers[]=dbaccounts
+
+[multiauth_ldap]
+; profile to use for ldap
+ldapprofile = "lizmapldap"
 
 ;------- some parameters for the "saml" module
+[saml]
+isApplicationSupportingNotification=on
+
 [saml:sp]
 ; list of dao properties that can be used for mapping
 daoPropertiesForMapping="login,email,firstname,lastname,phonenumber"

@@ -15,7 +15,7 @@
 
 use Lizmap\Import\SharedServices;
 use Lizmap\Import\UserImports;
-use Lizmap\Request\Proxy;
+use Lizmap\Request\ExternalServiceProxy;
 
 class catalog_servicesCtrl extends jController
 {
@@ -24,6 +24,8 @@ class catalog_servicesCtrl extends jController
         'save' => array('jacl2.right' => 'lizmap.admin.services.update'),
         'delete' => array('jacl2.right' => 'lizmap.admin.services.update'),
         'test' => array('jacl2.right' => 'lizmap.admin.services.update'),
+        // The names and emails of the users: only for who can choose them
+        'users' => array('jacl2.right' => 'lizmap.admin.services.update'),
     );
 
     /**
@@ -214,7 +216,9 @@ class catalog_servicesCtrl extends jController
     protected function runTest(SharedServices $store, array $service)
     {
         try {
-            list($body, $contentType, $code) = Proxy::getRemoteData(SharedServices::testUrl($service['type'], $service['url']));
+            // Read with the checks of the proxy of the catalog: public addresses only
+            $proxy = new ExternalServiceProxy((string) lizmap::getServices()->wmsServerURL);
+            list($code, $contentType, $body) = $proxy->read(SharedServices::testUrl($service['type'], $service['url']));
             $result = SharedServices::checkResponse($service['type'], (int) $code, (string) $contentType, (string) $body, $service['url']);
             // The services of the folders of an ArcGIS directory
             foreach (array_slice($result['folders'] ?? array(), 0, 20) as $folder) {
@@ -222,7 +226,11 @@ class catalog_servicesCtrl extends jController
                 if ($folderUrl === null) {
                     continue;
                 }
-                list($body, , $code) = Proxy::getRemoteData($folderUrl);
+                try {
+                    list($code, , $body) = $proxy->read($folderUrl);
+                } catch (\InvalidArgumentException $e) {
+                    continue;
+                }
                 $data = json_decode((string) $body, true);
                 if ((int) $code === 200 && is_array($data)) {
                     $result['services'] = array_merge($result['services'], SharedServices::arcgisServices($data, $service['url']));

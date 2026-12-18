@@ -146,7 +146,8 @@ class documentsCtrl extends jController
         } else {
             // The text in force at a date
             $date = (string) $this->param('date', '');
-            $parts = array_values($store->parts($collection['id'], DocumentStore::validDate($date) ? $date : null));
+            $date = DocumentStore::validDate($date) ? $date : null;
+            $parts = array_values($store->parts($collection['id'], $date));
         }
 
         foreach ($parts as &$part) {
@@ -158,7 +159,8 @@ class documentsCtrl extends jController
             'collection' => $collection,
             'document' => $document,
             'parts' => $parts,
-            'date' => (string) $this->param('date', date('Y-m-d')),
+            // Only a valid date: the parameter is displayed in the form
+            'date' => $date ?? date('Y-m-d'),
         ));
     }
 

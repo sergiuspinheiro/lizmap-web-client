@@ -11,6 +11,9 @@
 
 import WFS from './WFS.js';
 import GeoJSON from 'ol/format/GeoJSON.js';
+import { Feature } from 'ol';
+import { fromCircle } from 'ol/geom/Polygon.js';
+import { intersects as extentIntersects } from 'ol/extent.js';
 
 /**
  * Snap modes; tracing follows the lines between two snapped vertices
@@ -584,6 +587,45 @@ export function externalSnapFeatures(layerState, extent, maxFeatures = 5000) {
         source.forEachFeatureInExtent(extent, collect);
     } else {
         source.forEachFeature(collect);
+    }
+    if (features.length === 0) {
+        return [];
+    }
+    return new GeoJSON().writeFeaturesObject(features).features;
+}
+
+/**
+ * Id of the drawings in the list of the layers of the edition snapping
+ * @type {string}
+ */
+export const EDITION_DRAWINGS_ID = '__drawings__';
+
+/**
+ * The features drawn with the draw tools, as GeoJSON in the map projection.
+ * The circles become polygons, so that their outline can be snapped to.
+ * @param {object}   digitizing    - the digitizing module
+ * @param {number[]} [extent]      - only the features in this extent
+ * @param {number}   [maxFeatures] - maximum number of features
+ * @returns {object[]} the GeoJSON features
+ */
+export function drawingSnapFeatures(digitizing, extent = null, maxFeatures = 5000) {
+    const drawn = digitizing?.featureDrawn || [];
+    const features = [];
+    for (const feature of drawn) {
+        if (features.length >= maxFeatures) {
+            break;
+        }
+        let geometry = feature?.getGeometry?.();
+        if (!geometry) {
+            continue;
+        }
+        if (geometry.getType() === 'Circle') {
+            geometry = fromCircle(geometry, 128);
+        }
+        if (extent && !extentIntersects(extent, geometry.getExtent())) {
+            continue;
+        }
+        features.push(new Feature(geometry));
     }
     if (features.length === 0) {
         return [];
