@@ -4969,10 +4969,10 @@ lizmap-mapviews input {
   background: #fff;
 }
 
-/* Dock resizers: at rest a light strip with a marked line on the side of the map,
-   on hover and while dragging a dark bar over the line */
+/* Dock resizers: invisible at rest, only the border of the panel is seen;
+   on hover and while dragging a dark bar */
 :root {
-  --lizmap-dock-resizer-line: 2px solid #8C8C8C;
+  --lizmap-dock-resizer-line: none;
 }
 
 /* Left dock resizer */
@@ -4982,7 +4982,7 @@ lizmap-mapviews input {
   z-index: 1041;
   cursor: ew-resize;
   touch-action: none;
-  background-color: #F0F0F0;
+  background-color: transparent;
   border-right: var(--lizmap-dock-resizer-line);
 }
 
@@ -5009,7 +5009,7 @@ lizmap-mapviews input {
   z-index: 1041;
   cursor: ew-resize;
   touch-action: none;
-  background-color: #F0F0F0;
+  background-color: transparent;
   border-right: var(--lizmap-dock-resizer-line);
 }
 
