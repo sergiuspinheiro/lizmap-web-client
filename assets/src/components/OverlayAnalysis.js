@@ -13,7 +13,7 @@ import VectorSource from 'ol/source/Vector.js';
 import { Circle as CircleGeometry } from 'ol/geom.js';
 import { fromCircle } from 'ol/geom/Polygon.js';
 import { transformExtent } from 'ol/proj.js';
-import { Fill, Stroke, Style } from 'ol/style.js';
+import { Circle as CircleStyle, Fill, Stroke, Style } from 'ol/style.js';
 
 /** Number of attributes shown on a result card */
 const CARD_FIELDS = 6;
@@ -44,6 +44,8 @@ export default class OverlayAnalysis extends HTMLElement {
         this._sections = new Set(['area', 'themes']);
         // The parameters of the last analysis, to know if its results are out of date
         this._runKey = null;
+        // The features of the results shown on the map, by key: layer name and index
+        this._shown = new Map();
     }
 
     connectedCallback() {
@@ -66,10 +68,12 @@ export default class OverlayAnalysis extends HTMLElement {
                 digitizing.singlePartGeometry = false;
                 digitizing.toggleVisibility(true);
                 this._areaLayer.setVisible(this._showArea);
+                this._featuresLayer.setVisible(true);
             } else {
                 digitizing.toolSelected = 'deactivate';
                 digitizing.toggleVisibility(false);
                 this._areaLayer.setVisible(false);
+                this._featuresLayer.setVisible(false);
             }
         };
         lizMap.events.on({
@@ -89,6 +93,15 @@ export default class OverlayAnalysis extends HTMLElement {
             }),
         });
         mainLizmap.map.addToolLayer(this._areaLayer);
+
+        // The intersections chosen in the results, on the map, over the area
+        const stroke = new Stroke({ color: 'rgba(25, 45, 160, 1)', width: 2.5 });
+        const fill = new Fill({ color: 'rgba(25, 45, 160, 0.2)' });
+        this._featuresLayer = new VectorLayer({
+            source: new VectorSource(),
+            style: new Style({ fill, stroke, image: new CircleStyle({ radius: 6, fill, stroke }) }),
+        });
+        mainLizmap.map.addToolLayer(this._featuresLayer);
 
         this._drawnHandler = (event) => {
             this._geometries = this._drawnGeometries().length;
@@ -253,6 +266,7 @@ export default class OverlayAnalysis extends HTMLElement {
                 console.error('Overlay analysis: unexpected answer', result);
                 throw new Error(lizDict['overlay.error.answer']);
             }
+            this._clearShown();
             this._result = result;
             this._runKey = this._paramsKey();
             this._showResultArea();
@@ -311,6 +325,7 @@ export default class OverlayAnalysis extends HTMLElement {
         this._error = null;
         this._ai = { loading: false, data: null, error: null };
         this._areaLayer.getSource().clear();
+        this._clearShown();
         mainLizmap.digitizing.eraseAll?.();
         this._geometries = 0;
         this._runKey = null;
@@ -469,8 +484,43 @@ export default class OverlayAnalysis extends HTMLElement {
         return '';
     }
 
+    _clearShown() {
+        this._shown.clear();
+        this._featuresLayer.getSource().clear();
+    }
+
+    /**
+     * Show or hide intersections of the results on the map
+     * @param {object} layer - the layer of the results
+     * @param {Array<number>} indexes - the indexes of its features
+     * @param {boolean} visible - show or hide
+     */
+    _showFeatures(layer, indexes, visible) {
+        const source = this._featuresLayer.getSource();
+        const format = new GeoJSON();
+        for (const index of indexes) {
+            const key = layer.name + '#' + index;
+            const shown = this._shown.get(key);
+            if (!visible && shown) {
+                source.removeFeature(shown);
+                this._shown.delete(key);
+            } else if (visible && !shown && layer.features[index]?.geometry) {
+                const feature = format.readFeature(
+                    { type: 'Feature', geometry: layer.features[index].geometry, properties: {} },
+                    { dataProjection: 'EPSG:4326', featureProjection: mainLizmap.projection },
+                );
+                source.addFeature(feature);
+                this._shown.set(key, feature);
+            }
+        }
+        this._render();
+    }
+
     _layerTemplate(layer) {
         const open = !this._collapsed.has(layer.name);
+        // The features which can be shown on the map, and how many are
+        const withGeometry = layer.features.map((feature, index) => feature.geometry ? index : -1).filter(index => index >= 0);
+        const shownCount = withGeometry.filter(index => this._shown.has(layer.name + '#' + index)).length;
         const status = layer.status !== 'ok'
             ? html`<p class="overlay-note">${lizDict['overlay.status.' + layer.status] || lizDict['overlay.status.error']}</p>`
             : '';
@@ -478,7 +528,15 @@ export default class OverlayAnalysis extends HTMLElement {
             @toggle=${(e) => { e.target.open ? this._collapsed.delete(layer.name) : this._collapsed.add(layer.name); }}>
             <summary>${layer.title} <span class="badge text-bg-secondary">${layer.features.length}${layer.truncated ? '+' : ''}</span></summary>
             ${status}
-            ${layer.features.map(feature => html`<div class="overlay-feature">
+            ${withGeometry.length ? html`<label class="overlay-show-all">
+                <input type="checkbox" .checked=${shownCount === withGeometry.length}
+                    .indeterminate=${shownCount > 0 && shownCount < withGeometry.length}
+                    @change=${(e) => this._showFeatures(layer, withGeometry, e.target.checked)}>
+                ${lizDict['overlay.show.all']}</label>` : ''}
+            ${layer.features.map((feature, index) => html`<div class="overlay-feature ${this._shown.has(layer.name + '#' + index) ? 'overlay-feature-shown' : ''}">
+                ${feature.geometry ? html`<input type="checkbox" class="overlay-show" title="${lizDict['overlay.show']}"
+                    aria-label="${lizDict['overlay.show']}" .checked=${this._shown.has(layer.name + '#' + index)}
+                    @change=${(e) => this._showFeatures(layer, [index], e.target.checked)}>` : ''}
                 ${layer.fields.slice(0, CARD_FIELDS).map(field => html`<div><b>${field.alias}:</b> ${feature.properties[field.name] ?? ''}</div>`)}
                 ${this._measures(feature)}
                 ${feature.extent ? html`<button type="button" class="btn btn-sm overlay-zoom" title="${lizDict['overlay.zoom']}"
