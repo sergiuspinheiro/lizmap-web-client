@@ -18,6 +18,16 @@ import { Circle as CircleStyle, Fill, Stroke, Style } from 'ol/style.js';
 /** Number of attributes shown on a result card */
 const CARD_FIELDS = 6;
 
+/** Formats of the export, made in the browser or on the server (GDAL) */
+const EXPORT_FORMATS = [
+    { id: 'xlsx', label: 'Excel', server: true },
+    { id: 'csv', label: 'CSV' },
+    { id: 'geojson', label: 'GeoJSON' },
+    { id: 'gpkg', label: 'GeoPackage', server: true },
+    { id: 'shp', label: 'Shapefile (ZIP)', server: true },
+    { id: 'kml', label: 'KML', server: true },
+];
+
 /**
  * Overlay analysis: draw or import an area, choose the layers, list the
  * features intersected with their area and the share of the area they cover,
@@ -46,6 +56,8 @@ export default class OverlayAnalysis extends HTMLElement {
         this._runKey = null;
         // The features of the results shown on the map, by key: layer name and index
         this._shown = new Map();
+        this._exporting = false;
+        this._exportError = null;
     }
 
     connectedCallback() {
@@ -418,6 +430,100 @@ export default class OverlayAnalysis extends HTMLElement {
     }
 
     /**
+     * Download a file
+     * @param {Blob} blob - the content
+     * @param {string} name - the file name
+     */
+    _download(blob, name) {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    /**
+     * The results as GeoJSON layers: the area analysed, then a layer by theme
+     * with the features found, their attributes (by alias) and measures
+     * @returns {Array<{name: string, features: Array<object>}>} the layers
+     */
+    _exportLayers() {
+        const result = this._result;
+        const layers = [{
+            name: 'area_analisada',
+            features: result.area.geometry ? [{
+                type: 'Feature',
+                geometry: result.area.geometry,
+                properties: { area_m2: result.area.area, buffer_m: result.buffer || 0 },
+            }] : [],
+        }];
+        for (const layer of result.layers) {
+            if (!layer.features.length) {
+                continue;
+            }
+            layers.push({
+                name: layer.title,
+                features: layer.features.map(feature => {
+                    const properties = {};
+                    for (const field of layer.fields) {
+                        properties[field.alias] = feature.properties[field.name] ?? null;
+                    }
+                    properties.area_m2 = feature.area ?? null;
+                    properties.percent = feature.percent ?? null;
+                    properties.length_m = feature.length ?? null;
+                    return { type: 'Feature', geometry: feature.geometry ?? null, properties };
+                }),
+            });
+        }
+        return layers;
+    }
+
+    /**
+     * Export the results
+     * @param {string} format - an id of EXPORT_FORMATS
+     * @returns {Promise<void>}
+     */
+    async export(format) {
+        if (!this._result || this._exporting) {
+            return;
+        }
+        if (format === 'csv') {
+            this.exportCsv();
+            return;
+        }
+        const layers = this._exportLayers();
+        if (format === 'geojson') {
+            const features = layers.flatMap(layer => layer.features.map(feature => ({
+                ...feature, properties: { tema: layer.name, ...feature.properties },
+            })));
+            this._download(new Blob([JSON.stringify({ type: 'FeatureCollection', features })],
+                { type: 'application/geo+json' }), 'analise_sobreposicoes.geojson');
+            return;
+        }
+        this._exporting = true;
+        this._exportError = null;
+        this._render();
+        try {
+            const response = await fetch(this.getAttribute('export-url'), {
+                method: 'POST',
+                body: new URLSearchParams({ ...globalThis.lizUrls.params, format, layers: JSON.stringify(layers) }),
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || response.statusText);
+            }
+            const name = (response.headers.get('Content-Disposition') || '').match(/filename="?([^";]+)"?/)?.[1]
+                || 'analise_sobreposicoes.' + (format === 'shp' ? 'zip' : format);
+            this._download(await response.blob(), name);
+        } catch (error) {
+            console.error('Overlay analysis: export', error);
+            this._exportError = lizDict['overlay.export.error'] + ' (' + error.message + ')';
+        }
+        this._exporting = false;
+        this._render();
+    }
+
+    /**
      * The results as a CSV file
      */
     exportCsv() {
@@ -439,11 +545,7 @@ export default class OverlayAnalysis extends HTMLElement {
             return '"' + text.replace(/"/g, '""') + '"';
         };
         const csv = rows.map(row => row.map(cell).join(';')).join('\r\n');
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-        link.download = 'overlay.csv';
-        link.click();
-        URL.revokeObjectURL(link.href);
+        this._download(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }), 'analise_sobreposicoes.csv');
     }
 
     _toggle(node, checked) {
@@ -609,8 +711,16 @@ export default class OverlayAnalysis extends HTMLElement {
                     <button type="button" class="btn btn-sm" @click=${() => this.openTables()}>${lizDict['overlay.tables']}</button>
                     <button type="button" class="btn btn-sm" @click=${() => { this._collapsed.clear(); this._render(); }}>${lizDict['overlay.expand']}</button>
                     <button type="button" class="btn btn-sm" @click=${() => { result.layers.forEach(l => this._collapsed.add(l.name)); this._render(); }}>${lizDict['overlay.collapse']}</button>
-                    <button type="button" class="btn btn-sm" @click=${() => this.exportCsv()}>${lizDict['overlay.export']}</button>
+                    <div class="dropdown overlay-export">
+                        <button type="button" class="btn btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                            ?disabled=${this._exporting}>${this._exporting ? lizDict['overlay.export.running'] : lizDict['overlay.export']}</button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            ${EXPORT_FORMATS.filter(format => !format.server || this.hasAttribute('export-url')).map(format => html`
+                                <li><button type="button" class="dropdown-item" @click=${() => this.export(format.id)}>${format.label}</button></li>`)}
+                        </ul>
+                    </div>
                 </div>
+                ${this._exportError ? html`<div class="catalog-error"><p>${this._exportError}</p></div>` : ''}
                 ${found.map(layer => this._layerTemplate(layer))}
                 ${empty.length ? html`<p class="overlay-empty"><b>${lizDict['overlay.none.layers']}</b>
                     ${empty.map(layer => layer.title).join(', ')}</p>` : ''}

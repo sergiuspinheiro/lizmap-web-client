@@ -465,6 +465,174 @@ class OgrConverter
         );
     }
 
+    /** @var array<string, array{driver: string, extension: string, mime: string}> Formats of fromGeoJson() */
+    public const EXPORT_FORMATS = array(
+        'gpkg' => array('driver' => 'GPKG', 'extension' => 'gpkg', 'mime' => 'application/geopackage+sqlite3'),
+        'shp' => array('driver' => 'ESRI Shapefile', 'extension' => 'zip', 'mime' => 'application/zip'),
+        'kml' => array('driver' => 'KML', 'extension' => 'kml', 'mime' => 'application/vnd.google-earth.kml+xml'),
+        'xlsx' => array('driver' => 'XLSX', 'extension' => 'xlsx', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+    );
+
+    /**
+     * Convert GeoJSON layers to a file: a GeoPackage, a zipped shapefile by
+     * layer, a KML file or an Excel workbook with a sheet by layer.
+     *
+     * @param array<string, array> $layers    the layers, name => GeoJSON FeatureCollection in EPSG:4326;
+     *                                        the names are made of letters, digits and _
+     * @param string               $format    a key of EXPORT_FORMATS
+     * @param string               $targetCrs the CRS of the file, like EPSG:3763 (KML: always EPSG:4326)
+     * @param string               $workDir   a directory which does not exist, removed at the end
+     *
+     * @return string the content of the file
+     *
+     * @throws \RuntimeException
+     */
+    public function fromGeoJson(array $layers, $format, $targetCrs, $workDir)
+    {
+        if (!isset(self::EXPORT_FORMATS[$format])) {
+            throw new \RuntimeException('Unsupported format');
+        }
+        if (count($layers) == 0) {
+            throw new \RuntimeException('Nothing to export');
+        }
+        foreach (array_keys($layers) as $name) {
+            if (!preg_match('/^[A-Za-z0-9_]{1,63}$/', (string) $name)) {
+                throw new \RuntimeException('Invalid layer name');
+            }
+        }
+        if ($format == 'kml' || !preg_match('/^EPSG:\d{4,6}$/', (string) $targetCrs)) {
+            $targetCrs = 'EPSG:4326';
+        }
+        if ($format == 'kml') {
+            // The KML driver cannot add layers to a file: one layer, with the layer name of each feature
+            $features = array();
+            foreach ($layers as $name => $collection) {
+                foreach ($collection['features'] ?? array() as $feature) {
+                    $feature['properties'] = array_merge(array('layer' => $name), (array) ($feature['properties'] ?? array()));
+                    $features[] = $feature;
+                }
+            }
+            $layers = array('overlay' => array('type' => 'FeatureCollection', 'features' => $features));
+        }
+        $spec = self::EXPORT_FORMATS[$format];
+        if (!@mkdir($workDir, 0700, true)) {
+            throw new \RuntimeException('Unable to prepare the export');
+        }
+
+        try {
+            $output = $format == 'shp' ? $workDir.'/shp' : $workDir.'/export.'.$spec['extension'];
+            if ($format == 'shp' && !@mkdir($output)) {
+                throw new \RuntimeException('Unable to prepare the export');
+            }
+            $index = 0;
+            foreach ($layers as $name => $collection) {
+                $source = $workDir.'/layer'.$index.'.geojson';
+                $features = array_values((array) ($collection['features'] ?? array()));
+                $multiType = null;
+                if (in_array($format, array('gpkg', 'shp'))) {
+                    // One geometry type by layer: the parts of the main dimension, as a multi geometry
+                    list($features, $multiType) = self::sameGeometryType($features);
+                }
+                file_put_contents($source, json_encode(array('type' => 'FeatureCollection', 'features' => $features)));
+                $args = array_merge(self::configArgs(), array('-f', $spec['driver']));
+                if ($index > 0 && in_array($format, array('gpkg', 'xlsx'))) {
+                    $args[] = '-update';
+                }
+                array_push($args, $output, $source, '-nln', (string) $name, '-s_srs', 'EPSG:4326', '-t_srs', $targetCrs);
+                if ($multiType !== null) {
+                    array_push($args, '-nlt', strtoupper($multiType));
+                }
+                if ($format == 'shp') {
+                    array_push($args, '-lco', 'ENCODING=UTF-8');
+                }
+                $this->run($this->command($this->ogr2ogr, $args));
+                ++$index;
+            }
+            if ($format != 'shp') {
+                $content = file_get_contents($output);
+            } else {
+                if (!class_exists('ZipArchive')) {
+                    throw new \RuntimeException('The PHP zip extension is needed for the shapefiles');
+                }
+                $zipPath = $workDir.'/export.zip';
+                $zip = new \ZipArchive();
+                if ($zip->open($zipPath, \ZipArchive::CREATE) !== true) {
+                    throw new \RuntimeException('Unable to create the archive');
+                }
+                foreach (array_diff(scandir($output), array('.', '..')) as $file) {
+                    $zip->addFile($output.'/'.$file, $file);
+                }
+                $zip->close();
+                $content = file_get_contents($zipPath);
+            }
+            if ($content === false || $content === '') {
+                throw new \RuntimeException('The export failed');
+            }
+
+            return $content;
+        } finally {
+            self::removeDir($workDir);
+        }
+    }
+
+    /**
+     * Give the features of a layer the same geometry type: the multi geometry
+     * of the biggest dimension found (an intersection of polygons can give
+     * lines or a geometry collection); the other parts are left out.
+     *
+     * @param array $features GeoJSON features
+     *
+     * @return array{0: array, 1: null|string} the features, and their type, like MultiPolygon
+     */
+    public static function sameGeometryType(array $features)
+    {
+        $dimensions = array('Point' => 0, 'LineString' => 1, 'Polygon' => 2);
+        // The single parts of a geometry, by type
+        $parts = static function ($geometry) use (&$parts) {
+            $type = $geometry['type'] ?? '';
+            if ($type == 'GeometryCollection') {
+                $all = array();
+                foreach ((array) ($geometry['geometries'] ?? array()) as $member) {
+                    $all = array_merge($all, $parts($member));
+                }
+
+                return $all;
+            }
+            if (str_starts_with($type, 'Multi')) {
+                return array_map(static function ($coordinates) use ($type) {
+                    return array(substr($type, 5), $coordinates);
+                }, (array) ($geometry['coordinates'] ?? array()));
+            }
+
+            return isset($geometry['coordinates']) ? array(array($type, $geometry['coordinates'])) : array();
+        };
+        $max = -1;
+        $byFeature = array();
+        foreach ($features as $index => $feature) {
+            $byFeature[$index] = is_array($feature['geometry'] ?? null) ? $parts($feature['geometry']) : array();
+            foreach ($byFeature[$index] as $part) {
+                $max = max($max, $dimensions[$part[0]] ?? -1);
+            }
+        }
+        if ($max < 0) {
+            return array($features, null);
+        }
+        $single = array_search($max, $dimensions, true);
+        $result = array();
+        foreach ($features as $index => $feature) {
+            $coordinates = array();
+            foreach ($byFeature[$index] as $part) {
+                if ($part[0] === $single) {
+                    $coordinates[] = $part[1];
+                }
+            }
+            $feature['geometry'] = $coordinates ? array('type' => 'Multi'.$single, 'coordinates' => $coordinates) : null;
+            $result[] = $feature;
+        }
+
+        return array($result, 'Multi'.$single);
+    }
+
     /**
      * The --config arguments of GDAL_CONFIG.
      *
