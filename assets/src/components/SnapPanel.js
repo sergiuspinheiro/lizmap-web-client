@@ -62,10 +62,66 @@ export function snapPanelTooltips(element) {
 }
 
 /**
+ * The fill tool of the drawings: the polygon enclosed by the snapping features around
+ * the clicked point, with its closing tolerance
+ * @param {object} fill   - active, toggle(), tolerance, unit
+ * @param {string} prefix - prefix of the element ids
+ * @returns {import('lit-html').TemplateResult} the template
+ */
+function snapFillTemplate(fill, prefix) {
+    const title = t('digitizing.toolbar.fill', 'Fill an area closed by lines: click inside it');
+    return html`
+        <div class="snap-fill">
+            <button
+                type="button"
+                class="btn snap-fill-toggle ${fill.active ? 'active btn-primary' : ''}"
+                data-bs-toggle="tooltip"
+                data-bs-title="${title}"
+                aria-label="${title}"
+                aria-pressed="${fill.active ? 'true' : 'false'}"
+                @click=${() => fill.toggle()}
+                >
+                <svg><use href="${lizUrls.svgSprite}#polygon-fill"/></svg>
+            </button>
+            <div
+                class="snap-fill-tolerance input-group input-group-sm"
+                data-bs-toggle="tooltip"
+                data-bs-title="${t('digitizing.fill.tolerance.help', 'Maximum distance to close the gaps between the ends of the lines')}"
+                >
+                <span class="input-group-text">${t('digitizing.fill.tolerance', 'Closing tolerance')}</span>
+                <input
+                    id="${prefix + '-snap-fill-tolerance'}"
+                    type="number"
+                    class="form-control"
+                    min="0"
+                    step="any"
+                    .value=${String(fill.tolerance)}
+                    @change=${(event) => {
+                        try {
+                            fill.tolerance = event.target.value;
+                        } catch {
+                            event.target.value = fill.tolerance;
+                        }
+                    }}
+                    />
+                <select
+                    class="form-select"
+                    aria-label="${t('digitizing.fill.tolerance', 'Closing tolerance')}"
+                    .value=${fill.unit}
+                    @change=${(event) => { fill.unit = event.target.value; }}
+                    >
+                    <option value="px" ?selected=${fill.unit === 'px'}>px</option>
+                    <option value="m" ?selected=${fill.unit === 'm'}>m</option>
+                </select>
+            </div>
+        </div>`;
+}
+
+/**
  * The snapping panel: a toolbar (start, reload, undo, redo, modes, tolerance) and the layers
  * @param {object} snap   - a snapping controller: active, toggle(), refreshable, refresh(),
  *                          layers, toggleLayer(id), modes, setMode(mode, enabled), tolerance,
- *                          undoVertex(), redoVertex()
+ *                          undoVertex(), redoVertex(), and optionally fill (the fill tool)
  * @param {string} prefix - prefix of the element ids
  * @returns {import('lit-html').TemplateResult} the template
  */
@@ -148,6 +204,7 @@ export function snapPanelTemplate(snap, prefix) {
                 <span class="input-group-text">px</span>
             </div>
         </div>
+        ${snap.fill ? snapFillTemplate(snap.fill, prefix) : ''}
         <details class="snap-layers" open>
             <summary>
                 ${t('snapping.layers.title', 'Layers')}

@@ -305,17 +305,6 @@ export default class Digitizing extends HTMLElement {
             </button>
             <button
                 type="button"
-                class="digitizing-fill btn ${mainLizmap.digitizing.isFilling ? 'active btn-primary' : ''}"
-                @click=${() => mainLizmap.digitizing.toggleFill()}
-                data-bs-toggle="tooltip"
-                data-bs-title="${lizDict['digitizing.toolbar.fill'] || 'Fill an area closed by lines'}"
-                >
-                <svg>
-                    <use href="${lizUrls.svgSprite}#polygon-fill"/>
-                </svg>
-            </button>
-            <button
-                type="button"
                 class="digitizing-erase btn ${mainLizmap.digitizing.isErasing ? 'active btn-primary' : ''}"
                 ?disabled=${!mainLizmap.digitizing.featureDrawn}
                 @click=${() => mainLizmap.digitizing.toggleErasing()}
@@ -420,32 +409,6 @@ export default class Digitizing extends HTMLElement {
             <div class="digitizing-state hide">
                 <div class="digitizing-save-state hide">${lizDict['digitizing.toolbar.save.state']}</div>
             </div>
-            <div class="digitizing-fill-tolerance input-group input-group-sm mb-3 ${mainLizmap.digitizing.isFilling ? '' : 'hide'}">
-                <span class="input-group-text">${lizDict['digitizing.fill.tolerance'] || 'Closing tolerance'}</span>
-                <input
-                    type="number"
-                    class="form-control"
-                    min="0"
-                    step="any"
-                    .value=${String(mainLizmap.digitizing.fillTolerance)}
-                    title="${lizDict['digitizing.fill.tolerance.help'] || ''}"
-                    @change=${event => {
-                        try {
-                            mainLizmap.digitizing.fillTolerance = event.target.value;
-                        } catch {
-                            event.target.value = mainLizmap.digitizing.fillTolerance;
-                        }
-                    }}
-                    >
-                <select
-                    class="form-select"
-                    .value=${mainLizmap.digitizing.fillToleranceUnit}
-                    @change=${event => mainLizmap.digitizing.fillToleranceUnit = event.target.value}
-                    >
-                    <option value="px" ?selected=${mainLizmap.digitizing.fillToleranceUnit === 'px'}>px</option>
-                    <option value="m" ?selected=${mainLizmap.digitizing.fillToleranceUnit === 'm'}>m</option>
-                </select>
-            </div>
             <div class="digitizing-constraints ${mainLizmap.digitizing.hasConstraintsPanelVisible ? '' : 'hide'}">
                 <details>
                     <summary>
@@ -521,8 +484,6 @@ export default class Digitizing extends HTMLElement {
                 'digitizing.erasingBegins',
                 'digitizing.erasingEnds',
                 'digitizing.featureDrawn',
-                'digitizing.fill',
-                'digitizing.fillTolerance',
                 'digitizing.measure',
                 'digitizing.rotate',
                 'digitizing.scaling',

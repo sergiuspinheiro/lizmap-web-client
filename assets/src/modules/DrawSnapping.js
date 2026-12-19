@@ -147,7 +147,9 @@ export default class DrawSnapping {
             if (event.isFilling && !this._active) {
                 this.active = true;
             }
+            this._dispatch();
         }, 'digitizing.fill');
+        mainEventDispatcher.addListener(() => this._dispatch(), 'digitizing.fillTolerance');
 
         // Keep the snap interaction the last one, so it is applied before the draw ones
         this._onInteractionAdded = (event) => {
@@ -498,6 +500,8 @@ export default class DrawSnapping {
             this._indicatorLayer.setVisible(true);
             this.refresh();
         } else {
+            // the fill tool needs the snapping
+            this._digitizing.isFilling = false;
             this._map.removeInteraction(this._interaction);
             this._pointsLayer.setVisible(false);
             this._indicatorLayer.setVisible(false);
@@ -509,6 +513,32 @@ export default class DrawSnapping {
             this._refreshable = false;
         }
         this._dispatch();
+    }
+
+    /**
+     * The fill tool of the drawings, shown in the snapping panel
+     * @type {{active: boolean, toggle: Function, tolerance: number, unit: string}}
+     */
+    get fill() {
+        const digitizing = this._digitizing;
+        return {
+            get active() {
+                return digitizing.isFilling;
+            },
+            toggle: () => digitizing.toggleFill(),
+            get tolerance() {
+                return digitizing.fillTolerance;
+            },
+            set tolerance(value) {
+                digitizing.fillTolerance = value;
+            },
+            get unit() {
+                return digitizing.fillToleranceUnit;
+            },
+            set unit(value) {
+                digitizing.fillToleranceUnit = value;
+            },
+        };
     }
 
     get refreshable() {
