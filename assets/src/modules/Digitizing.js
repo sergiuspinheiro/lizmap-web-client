@@ -1589,6 +1589,7 @@ export class Digitizing {
             this._map.on('singleclick', this._fillCallBack);
         } else {
             this._map.un('singleclick', this._fillCallBack);
+            this._showFillHints([]);
         }
 
         /**
@@ -1628,6 +1629,39 @@ export class Digitizing {
     }
 
     /**
+     * Show the free ends of the lines where an area is not closed, for some seconds
+     * @private
+     * @param {number[][]} ends - the points, in the map projection; empty to hide them
+     */
+    _showFillHints(ends) {
+        clearTimeout(this._fillHintsTimeout);
+        if (!this._fillHintsLayer) {
+            if (ends.length === 0) {
+                return;
+            }
+            this._fillHintsLayer = new VectorLayer({
+                source: new VectorSource({ wrapX: false }),
+                style: new Style({
+                    image: new Circle({
+                        radius: 7,
+                        fill: new Fill({ color: 'rgba(255, 140, 0, 0.35)' }),
+                        stroke: new Stroke({ color: '#ff8c00', width: 2 }),
+                    }),
+                }),
+                zIndex: 1000,
+            });
+            this._fillHintsLayer.setProperties({ name: 'LizmapDigitizingFillHintsLayer' });
+            this._map.addToolLayer(this._fillHintsLayer);
+        }
+        const source = this._fillHintsLayer.getSource();
+        source.clear(true);
+        source.addFeatures(ends.map(end => new Feature(new Point(end))));
+        if (ends.length) {
+            this._fillHintsTimeout = setTimeout(() => source.clear(true), 10000);
+        }
+    }
+
+    /**
      * Draw the polygon enclosed by lines around a point: the lines are the drawings or, when
      * the snapping is active, the features of its layers. The gaps at the ends of the lines
      * smaller than the snapping tolerance are closed.
@@ -1636,28 +1670,41 @@ export class Digitizing {
      * @fires digitizingFeatureDrawn
      */
     async fillAt(coordinate) {
+        this._showFillHints([]);
         const lines = this.fillLines?.() || this._fillLinesFromDrawings();
-        const { polygonAtPoint } = await import(
+        const { polygonAtPoint, freeEndsNear } = await import(
             /* webpackChunkName: 'PolygonFromLines' */ './PolygonFromLines.js'
         );
         const resolution = this._map.getView().getResolution() || 0;
+        const tolerance = (lines.tolerance || 0) * resolution;
         let polygon = null;
         try {
             polygon = polygonAtPoint(lines.features, coordinate, {
-                tolerance: (lines.tolerance || 0) * resolution,
+                tolerance: tolerance,
                 extent: lines.extent,
             });
         } catch (error) {
             console.error(error);
         }
-        if (!polygon) {
-            this._lizmap3.addMessage(lizDict['digitizing.fill.none']
-                || 'No area closed by lines at this point.', 'info', true);
-            return null;
-        }
-        if (polygon.touchesExtent) {
-            this._lizmap3.addMessage(lizDict['digitizing.fill.border']
-                || 'The area reaches the border of the loaded features: zoom out and refresh the snapping.', 'warning', true);
+        if (!polygon || polygon.touchesExtent) {
+            // Show the free ends of the lines around the point: where the area is not closed
+            let ends = [];
+            try {
+                ends = freeEndsNear(lines.features, coordinate, {
+                    tolerance: tolerance,
+                    window: this._map.getView().calculateExtent(this._map.getSize()),
+                });
+            } catch (error) {
+                console.error(error);
+            }
+            this._showFillHints(ends);
+            if (!polygon) {
+                this._lizmap3.addMessage(lizDict['digitizing.fill.none']
+                    || 'No area closed by lines at this point.', 'info', true);
+            } else {
+                this._lizmap3.addMessage(lizDict['digitizing.fill.border']
+                    || 'The area around this point is not closed in the loaded features.', 'warning', true);
+            }
             return null;
         }
 

@@ -535,3 +535,54 @@ export function polygonAtPoint(features, point, options = {}) {
     }
     return { ...polygon, touchesExtent };
 }
+
+/**
+ * The free ends of the lines near a point, after the snap of the ends and the noding:
+ * they show where an area is not closed
+ * @param {object[]} features  - GeoJSON features (or geometries) with lines or polygons, in one projection
+ * @param {number[]} point     - the point, in the same projection
+ * @param {object}   [options] - options
+ * @param {number}   [options.tolerance] - distance to close the gaps at the ends of the lines
+ * @param {number[]} [options.window]    - only the lines in this extent are used (for example the map view);
+ *                                         the ends on its border are not free ends
+ * @param {number}   [options.max]       - maximum number of ends, the closest to the point (default 20)
+ * @returns {number[][]} the free ends, the closest first
+ */
+export function freeEndsNear(features, point, options = {}) {
+    const tolerance = options.tolerance || 0;
+    const window = Array.isArray(options.window) && options.window.length === 4 ? options.window : null;
+    let lines = snapLineEnds(linesFromFeatures(features), tolerance);
+    if (window) {
+        lines = clipLines(lines, window);
+    }
+    if (lines.length === 0) {
+        return [];
+    }
+    const factory = new GeometryFactory();
+    const noded = UnaryUnionOp.union(factory.createMultiLineString(
+        lines.map(line => factory.createLineString(line.map(c => new Coordinate(c[0], c[1]))))
+    ));
+    const ends = new Map();
+    for (let i = 0; i < noded.getNumGeometries(); i++) {
+        const coordinates = noded.getGeometryN(i).getCoordinates();
+        if (coordinates.length < 2) {
+            continue;
+        }
+        for (const c of [coordinates[0], coordinates[coordinates.length - 1]]) {
+            const key = c.x + ',' + c.y;
+            const end = ends.get(key);
+            if (end) {
+                end.count++;
+            } else {
+                ends.set(key, { point: [c.x, c.y], count: 1 });
+            }
+        }
+    }
+    const onBorder = (p) => window && (p[0] === window[0] || p[0] === window[2]
+        || p[1] === window[1] || p[1] === window[3]);
+    return [...ends.values()]
+        .filter(end => end.count === 1 && !onBorder(end.point))
+        .map(end => end.point)
+        .sort((a, b) => Math.hypot(a[0] - point[0], a[1] - point[1]) - Math.hypot(b[0] - point[0], b[1] - point[1]))
+        .slice(0, options.max || 20);
+}

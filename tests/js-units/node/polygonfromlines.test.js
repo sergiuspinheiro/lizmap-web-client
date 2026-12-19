@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import {
-    linesFromFeatures, snapLineEnds, clipLines, polygonsFromLines, smallestPolygonContaining, polygonAtPoint,
+    linesFromFeatures, snapLineEnds, clipLines, freeEndsNear, polygonsFromLines, smallestPolygonContaining, polygonAtPoint,
 } from 'assets/src/modules/PolygonFromLines.js';
 
 const line = (coordinates) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } });
@@ -190,5 +190,24 @@ describe('PolygonFromLines', function () {
         expect(polygon.extent).to.deep.equal([10, 10, 30, 30]);
         const small = polygonAtPoint(features, [0.5, 0.5]);
         expect(round(small.area)).to.equal(1);
+    });
+
+    it('Free ends near a point', function () {
+        const features = [
+            // a square open at the top left corner, the gap is bigger than the tolerance
+            line([[0, 9], [0, 0], [10, 0], [10, 10], [1, 10]]),
+            // a line far away
+            line([[50, 50], [60, 50]]),
+            // a line crossing the border of the window
+            line([[10, 5], [30, 5]]),
+        ];
+        expect(polygonAtPoint(features, [2, 2], { tolerance: 0.1 })).to.be.null;
+        const ends = freeEndsNear(features, [2, 2], { tolerance: 0.1, window: [-20, -20, 20, 20] });
+        // the ends of the gap first, the end of the line crossing the border is not free
+        expect(ends.slice(0, 2)).to.have.deep.members([[0, 9], [1, 10]]);
+        expect(ends).to.not.deep.include([20, 5]);
+        expect(ends).to.not.deep.include([10, 5]);
+        expect(ends).to.not.deep.include([50, 50]);
+        expect(freeEndsNear(features, [2, 2], { max: 1 })).to.have.length(1);
     });
 });

@@ -143,6 +143,13 @@ export default class DrawSnapping {
             };
         };
 
+        // The fill tool uses the features of the snapping: activate it with the tool
+        mainEventDispatcher.addListener((event) => {
+            if (event.isFilling && !this._active) {
+                this.active = true;
+            }
+        }, 'digitizing.fill');
+
         // Keep the snap interaction the last one, so it is applied before the draw ones
         this._onInteractionAdded = (event) => {
             if (!this._active || event.element === this._interaction) {
