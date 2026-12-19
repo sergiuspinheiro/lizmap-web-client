@@ -202,4 +202,52 @@ class OgrConverterTest extends TestCase
         $this->expectException(RuntimeException::class);
         $converter->toGeoJson($this->tmpDir.'/empty.zip', 'zip');
     }
+
+    public function testSameGeometryType(): void
+    {
+        $square = array(array(array(0, 0), array(1, 0), array(1, 1), array(0, 0)));
+        list($features, $type) = OgrConverter::sameGeometryType(array(
+            array('type' => 'Feature', 'properties' => array(), 'geometry' => array('type' => 'Polygon', 'coordinates' => $square)),
+            array('type' => 'Feature', 'properties' => array(), 'geometry' => array('type' => 'GeometryCollection', 'geometries' => array(
+                array('type' => 'LineString', 'coordinates' => array(array(0, 0), array(1, 1))),
+                array('type' => 'Polygon', 'coordinates' => $square),
+            ))),
+            array('type' => 'Feature', 'properties' => array(), 'geometry' => array('type' => 'Point', 'coordinates' => array(0, 0))),
+        ));
+        $this->assertEquals('MultiPolygon', $type);
+        $this->assertEquals(array('type' => 'MultiPolygon', 'coordinates' => array($square)), $features[0]['geometry']);
+        $this->assertEquals(array('type' => 'MultiPolygon', 'coordinates' => array($square)), $features[1]['geometry']);
+        $this->assertNull($features[2]['geometry']);
+    }
+
+    public function testFromGeoJson(): void
+    {
+        $converter = new OgrConverter();
+        $polygon = array('type' => 'Polygon', 'coordinates' => array(array(
+            array(-9.1, 39.3), array(-9.09, 39.3), array(-9.09, 39.31), array(-9.1, 39.3),
+        )));
+        $line = array('type' => 'LineString', 'coordinates' => array(array(-9.1, 39.3), array(-9.09, 39.31)));
+        $layers = array(
+            'area' => array('features' => array(
+                array('type' => 'Feature', 'properties' => array('area_m2' => 12.5), 'geometry' => $polygon),
+            )),
+            'roads' => array('features' => array(
+                array('type' => 'Feature', 'properties' => array('name' => 'Óbidos'), 'geometry' => $line),
+            )),
+        );
+        foreach (array('gpkg', 'xlsx', 'kml', 'shp') as $format) {
+            $content = $converter->fromGeoJson($layers, $format, 'EPSG:3763', $this->tmpDir.'/export-'.$format);
+            $this->assertNotEmpty($content, $format);
+            $this->assertDirectoryDoesNotExist($this->tmpDir.'/export-'.$format);
+        }
+        $file = $this->tmpDir.'/result.gpkg';
+        file_put_contents($file, $converter->fromGeoJson($layers, 'gpkg', 'EPSG:3763', $this->tmpDir.'/export'));
+        $this->assertEquals(array('area', 'roads'), $converter->layers($file));
+    }
+
+    public function testFromGeoJsonRefusesBadNames(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        (new OgrConverter())->fromGeoJson(array('../x' => array('features' => array())), 'gpkg', 'EPSG:3763', $this->tmpDir.'/export');
+    }
 }

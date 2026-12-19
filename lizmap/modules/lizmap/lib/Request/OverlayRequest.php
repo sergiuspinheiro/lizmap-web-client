@@ -155,7 +155,9 @@ class OverlayRequest extends WFSRequest
         }, $fields);
         $select[] = 'ST_Transform(ST_Intersection(CASE WHEN ST_IsValid('.$geocol.') THEN '.$geocol
             .' ELSE ST_MakeValid('.$geocol.') END, '.$areaSql.'), 4326) AS lizmap_overlay_geom';
-        $sql = 'SELECT *, ST_Area(lizmap_overlay_geom::geography) AS lizmap_overlay_area,'
+        // The intersection itself, to show it on the map
+        $sql = 'SELECT *, ST_AsGeoJSON(lizmap_overlay_geom, 7) AS lizmap_overlay_geojson,'
+            .' ST_Area(lizmap_overlay_geom::geography) AS lizmap_overlay_area,'
             .' ST_Length(lizmap_overlay_geom::geography) AS lizmap_overlay_length,'
             .' ST_XMin(lizmap_overlay_geom) AS lizmap_xmin, ST_YMin(lizmap_overlay_geom) AS lizmap_ymin,'
             .' ST_XMax(lizmap_overlay_geom) AS lizmap_xmax, ST_YMax(lizmap_overlay_geom) AS lizmap_ymax'
@@ -183,7 +185,7 @@ class OverlayRequest extends WFSRequest
             foreach ($fields as $field) {
                 $properties[$field['name']] = $record->{$field['name']} ?? null;
             }
-            $features[] = self::measures(
+            $feature = self::measures(
                 $properties,
                 (float) $record->lizmap_overlay_area,
                 (float) $record->lizmap_overlay_length,
@@ -193,6 +195,8 @@ class OverlayRequest extends WFSRequest
                     (float) $record->lizmap_xmax, (float) $record->lizmap_ymax,
                 ),
             );
+            $feature['geometry'] = $record->lizmap_overlay_geojson === null ? null : json_decode($record->lizmap_overlay_geojson, true);
+            $features[] = $feature;
         }
 
         return array(

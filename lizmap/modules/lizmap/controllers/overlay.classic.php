@@ -21,6 +21,7 @@ use Lizmap\Ai\RequestCounter;
 use Lizmap\App\ModulesConfig;
 use Lizmap\Documents\DocumentContext;
 use Lizmap\Documents\DocumentStore;
+use Lizmap\Import\OgrConverter;
 use Lizmap\Request\OverlayRequest;
 
 class overlayCtrl extends jController
@@ -36,6 +37,12 @@ class overlayCtrl extends jController
 
     /** Maximum number of analyses of a user by hour */
     protected const MAX_ANALYSES_PER_HOUR = 120;
+
+    /** Maximum number of exports by user (or address) and hour */
+    protected const MAX_EXPORTS_PER_HOUR = 60;
+
+    /** Maximum size of the results sent to be exported, in bytes */
+    protected const MAX_EXPORT_SIZE = 30000000;
 
     /**
      * The features of the layers intersecting the area.
@@ -314,11 +321,95 @@ class overlayCtrl extends jController
     }
 
     /**
-     * The overlay of the requested area and layers.
+     * The results of an analysis as a file: GeoPackage, zipped shapefiles,
+     * KML or Excel workbook, with a layer (or sheet) by theme.
      *
-     * @return array the area and the layers, or error: [HTTP code, message]
+     * Parameters (POST): repository, project, format (gpkg, shp, kml or xlsx)
+     * and layers (JSON list of {name, features}: the features as GeoJSON in EPSG:4326,
+     * computed by analyse()). The file is in the CRS of the map, KML in EPSG:4326.
+     *
+     * @return jResponseBinary|jResponseJson
      */
-    protected function overlay()
+    public function export()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $project = $this->requestProject();
+        if (is_array($project)) {
+            return $this->error($rep, $project['error'][0], $project['error'][1]);
+        }
+        $format = (string) $this->param('format', '');
+        if (!isset(OgrConverter::EXPORT_FORMATS[$format])) {
+            return $this->error($rep, 400, 'Unsupported format');
+        }
+        $data = (string) $this->param('layers', '');
+        if (strlen($data) > self::MAX_EXPORT_SIZE) {
+            return $this->error($rep, 413, 'The results are too big to be exported');
+        }
+        $list = json_decode($data, true);
+        if (!is_array($list) || count($list) === 0 || count($list) > self::MAX_LAYERS + 1) {
+            return $this->error($rep, 400, 'Nothing to export');
+        }
+        // The layer names: letters, digits and _, unique
+        $layers = array();
+        foreach ($list as $layer) {
+            if (!is_array($layer) || !is_array($layer['features'] ?? null)) {
+                return $this->error($rep, 400, 'Invalid layer');
+            }
+            $name = (string) ($layer['name'] ?? '');
+            $ascii = function_exists('iconv') ? @iconv('UTF-8', 'ASCII//TRANSLIT', $name) : $name;
+            $base = substr(trim(preg_replace('/[^A-Za-z0-9_]+/', '_', (string) $ascii), '_'), 0, 28) ?: 'layer';
+            $unique = $base;
+            for ($i = 2; isset($layers[$unique]); ++$i) {
+                $unique = $base.'_'.$i;
+            }
+            $layers[$unique] = array('features' => array_values(array_filter($layer['features'], 'is_array')));
+        }
+
+        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
+        $limit = (new RequestCounter(jApp::tempPath('overlaycounters/')))->count(
+            'export:'.RequestCounter::userKey($login, (string) $this->request->getIP()),
+            self::MAX_EXPORTS_PER_HOUR,
+            PHP_INT_MAX,
+        );
+        if ($limit !== null) {
+            return $this->error($rep, 429, 'Too many exports, try again later');
+        }
+        $converter = new OgrConverter();
+        if (!$converter->isAvailable()) {
+            return $this->error($rep, 501, 'GDAL/OGR is not installed on the server');
+        }
+
+        try {
+            $content = $converter->fromGeoJson(
+                $layers,
+                $format,
+                (string) $project->getProj(),
+                jApp::tempPath('overlayexport/').uniqid('export_', true),
+            );
+        } catch (\RuntimeException $e) {
+            jLog::log('Overlay analysis export: '.$e->getMessage(), 'lizmapadmin');
+
+            return $this->error($rep, 422, 'The export failed');
+        }
+
+        /** @var jResponseBinary $binary */
+        $binary = $this->getResponse('binary');
+        $binary->mimeType = OgrConverter::EXPORT_FORMATS[$format]['mime'];
+        $binary->outputFileName = 'analise_sobreposicoes.'.OgrConverter::EXPORT_FORMATS[$format]['extension'];
+        $binary->doDownload = true;
+        $binary->content = $content;
+
+        return $binary;
+    }
+
+    /**
+     * The project of a request of the analysis, after the checks: module
+     * enabled, POST method, same origin and access to the project.
+     *
+     * @return array|\Lizmap\Project\Project the project, or error: [HTTP code, message]
+     */
+    protected function requestProject()
     {
         if (!(new ModulesConfig())->isEnabledFor('overlay', (string) $this->param('repository'), (string) $this->param('project'), jAuth::isConnected())) {
             return array('error' => array(404, 'The overlay analysis is not enabled'));
@@ -341,6 +432,21 @@ class overlayCtrl extends jController
         }
         if (!$project || !$project->checkAcl()) {
             return array('error' => array(404, 'Unknown project'));
+        }
+
+        return $project;
+    }
+
+    /**
+     * The overlay of the requested area and layers.
+     *
+     * @return array the area and the layers, or error: [HTTP code, message]
+     */
+    protected function overlay()
+    {
+        $project = $this->requestProject();
+        if (is_array($project)) {
+            return $project;
         }
 
         $geometries = json_decode((string) $this->param('geometries', '[]'), true);

@@ -13,10 +13,27 @@ import VectorSource from 'ol/source/Vector.js';
 import { Circle as CircleGeometry } from 'ol/geom.js';
 import { fromCircle } from 'ol/geom/Polygon.js';
 import { transformExtent } from 'ol/proj.js';
-import { Fill, Stroke, Style } from 'ol/style.js';
+import WKT from 'ol/format/WKT.js';
+import { Utils } from '../modules/Utils.js';
+import { getPrintLayersParameters } from '../modules/PrintLayers.js';
+import { Circle as CircleStyle, Fill, Stroke, Style } from 'ol/style.js';
 
 /** Number of attributes shown on a result card */
 const CARD_FIELDS = 6;
+
+/** Formats of the export, made in the browser or on the server (GDAL) */
+const EXPORT_FORMATS = [
+    { id: 'xlsx', label: 'Excel', server: true },
+    { id: 'csv', label: 'CSV' },
+    { id: 'geojson', label: 'GeoJSON' },
+    { id: 'gpkg', label: 'GeoPackage', server: true },
+    { id: 'shp', label: 'Shapefile (ZIP)', server: true },
+    { id: 'kml', label: 'KML', server: true },
+    { id: 'pdf', label: 'PDF', template: true },
+];
+
+/** Title of the print layout of the QGIS project used for the PDF report */
+const PDF_TEMPLATE = 'analise_sobreposicoes';
 
 /**
  * Overlay analysis: draw or import an area, choose the layers, list the
@@ -44,6 +61,10 @@ export default class OverlayAnalysis extends HTMLElement {
         this._sections = new Set(['area', 'themes']);
         // The parameters of the last analysis, to know if its results are out of date
         this._runKey = null;
+        // The features of the results shown on the map, by key: layer name and index
+        this._shown = new Map();
+        this._exporting = false;
+        this._exportError = null;
     }
 
     connectedCallback() {
@@ -66,10 +87,12 @@ export default class OverlayAnalysis extends HTMLElement {
                 digitizing.singlePartGeometry = false;
                 digitizing.toggleVisibility(true);
                 this._areaLayer.setVisible(this._showArea);
+                this._featuresLayer.setVisible(true);
             } else {
                 digitizing.toolSelected = 'deactivate';
                 digitizing.toggleVisibility(false);
                 this._areaLayer.setVisible(false);
+                this._featuresLayer.setVisible(false);
             }
         };
         lizMap.events.on({
@@ -89,6 +112,15 @@ export default class OverlayAnalysis extends HTMLElement {
             }),
         });
         mainLizmap.map.addToolLayer(this._areaLayer);
+
+        // The intersections chosen in the results, on the map, over the area
+        const stroke = new Stroke({ color: 'rgba(25, 45, 160, 1)', width: 2.5 });
+        const fill = new Fill({ color: 'rgba(25, 45, 160, 0.2)' });
+        this._featuresLayer = new VectorLayer({
+            source: new VectorSource(),
+            style: new Style({ fill, stroke, image: new CircleStyle({ radius: 6, fill, stroke }) }),
+        });
+        mainLizmap.map.addToolLayer(this._featuresLayer);
 
         this._drawnHandler = (event) => {
             this._geometries = this._drawnGeometries().length;
@@ -253,6 +285,7 @@ export default class OverlayAnalysis extends HTMLElement {
                 console.error('Overlay analysis: unexpected answer', result);
                 throw new Error(lizDict['overlay.error.answer']);
             }
+            this._clearShown();
             this._result = result;
             this._runKey = this._paramsKey();
             this._showResultArea();
@@ -311,6 +344,7 @@ export default class OverlayAnalysis extends HTMLElement {
         this._error = null;
         this._ai = { loading: false, data: null, error: null };
         this._areaLayer.getSource().clear();
+        this._clearShown();
         mainLizmap.digitizing.eraseAll?.();
         this._geometries = 0;
         this._runKey = null;
@@ -403,6 +437,240 @@ export default class OverlayAnalysis extends HTMLElement {
     }
 
     /**
+     * Download a file
+     * @param {Blob} blob - the content
+     * @param {string} name - the file name
+     */
+    _download(blob, name) {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    /**
+     * The results as GeoJSON layers: the area analysed, then a layer by theme
+     * with the features found, their attributes (by alias) and measures
+     * @returns {Array<{name: string, features: Array<object>}>} the layers
+     */
+    _exportLayers() {
+        const result = this._result;
+        const layers = [{
+            name: 'area_analisada',
+            features: result.area.geometry ? [{
+                type: 'Feature',
+                geometry: result.area.geometry,
+                properties: { area_m2: result.area.area, buffer_m: result.buffer || 0 },
+            }] : [],
+        }];
+        for (const layer of result.layers) {
+            if (!layer.features.length) {
+                continue;
+            }
+            layers.push({
+                name: layer.title,
+                features: layer.features.map(feature => {
+                    const properties = {};
+                    for (const field of layer.fields) {
+                        properties[field.alias] = feature.properties[field.name] ?? null;
+                    }
+                    properties.area_m2 = feature.area ?? null;
+                    properties.percent = feature.percent ?? null;
+                    properties.length_m = feature.length ?? null;
+                    return { type: 'Feature', geometry: feature.geometry ?? null, properties };
+                }),
+            });
+        }
+        return layers;
+    }
+
+    /**
+     * Export the results
+     * @param {string} format - an id of EXPORT_FORMATS
+     * @returns {Promise<void>}
+     */
+    async export(format) {
+        if (!this._result || this._exporting) {
+            return;
+        }
+        if (format === 'csv') {
+            this.exportCsv();
+            return;
+        }
+        if (format === 'pdf') {
+            this.exportPdf();
+            return;
+        }
+        const layers = this._exportLayers();
+        if (format === 'geojson') {
+            const features = layers.flatMap(layer => layer.features.map(feature => ({
+                ...feature, properties: { tema: layer.name, ...feature.properties },
+            })));
+            this._download(new Blob([JSON.stringify({ type: 'FeatureCollection', features })],
+                { type: 'application/geo+json' }), 'analise_sobreposicoes.geojson');
+            return;
+        }
+        this._exporting = true;
+        this._exportError = null;
+        this._render();
+        try {
+            const response = await fetch(this.getAttribute('export-url'), {
+                method: 'POST',
+                body: new URLSearchParams({ ...globalThis.lizUrls.params, format, layers: JSON.stringify(layers) }),
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || response.statusText);
+            }
+            const name = (response.headers.get('Content-Disposition') || '').match(/filename="?([^";]+)"?/)?.[1]
+                || 'analise_sobreposicoes.' + (format === 'shp' ? 'zip' : format);
+            this._download(await response.blob(), name);
+        } catch (error) {
+            console.error('Overlay analysis: export', error);
+            this._exportError = lizDict['overlay.export.error'] + ' (' + error.message + ')';
+        }
+        this._exporting = false;
+        this._render();
+    }
+
+    /**
+     * @returns {object|undefined} the print layout of the report, from the project configuration
+     */
+    _pdfTemplate() {
+        return (mainLizmap.config?.printTemplates || []).find(template => template.title === PDF_TEMPLATE);
+    }
+
+    /**
+     * The report of the analysis as a PDF file, printed by QGIS Server with the
+     * layout PDF_TEMPLATE of the project: the map with the styles of the
+     * layers and the area, and the labels titulo, area, data, utilizador,
+     * temas and nota filled by the analysis.
+     */
+    exportPdf() {
+        const template = this._pdfTemplate();
+        const result = this._result;
+        if (!template || !result || this._exporting) {
+            return;
+        }
+        const mapProjection = mainLizmap.config.options.projection.ref;
+        const projectProjection = mainLizmap.config.options.qgisProjectProjection?.ref || mapProjection;
+        const mapId = 'map0';
+        const templateMap = (template.maps || []).find(map => map.id === mapId) || template.maps?.[0];
+
+        // The extent of the area with a margin, with the ratio of the map of the layout
+        let [xmin, ymin, xmax, ymax] = transformExtent(result.area.extent.map(Number), 'EPSG:4326', projectProjection);
+        let width = Math.max(xmax - xmin, 1);
+        let height = Math.max(ymax - ymin, 1);
+        xmin -= width * 0.15; xmax += width * 0.15; ymin -= height * 0.15; ymax += height * 0.15;
+        width = xmax - xmin;
+        height = ymax - ymin;
+        const ratio = templateMap?.width && templateMap?.height ? templateMap.width / templateMap.height : 0;
+        if (ratio && width / height > ratio) {
+            const delta = (width / ratio - height) / 2;
+            ymin -= delta; ymax += delta;
+        } else if (ratio) {
+            const delta = (height * ratio - width) / 2;
+            xmin -= delta; xmax += delta;
+        }
+        let extent = [xmin, ymin, xmax, ymax];
+        if (mainLizmap.map.getView().getProjection().getAxisOrientation() === 'neu') {
+            extent = [extent[1], extent[0], extent[3], extent[2]];
+        }
+
+        const params = {
+            SERVICE: 'WMS',
+            REQUEST: 'GetPrint',
+            VERSION: '1.3.0',
+            FORMAT: 'pdf',
+            FORMAT_OPTIONS: 'TEXT_RENDER_FORMAT:AlwaysText',
+            TRANSPARENT: true,
+            CRS: projectProjection,
+            DPI: 200,
+            TEMPLATE: template.title,
+            [mapId + ':EXTENT']: extent.join(','),
+        };
+        // The layers of the map as the user sees them, with the themes having features
+        Object.assign(params, getPrintLayersParameters(mapId, mainLizmap.state.baseLayers.selectedBaseLayer, mainLizmap.state.rootMapGroup));
+        const printed = params[mapId + ':LAYERS'] ? params[mapId + ':LAYERS'].split(',') : [];
+        const styles = params[mapId + ':LAYERS'] ? params[mapId + ':STYLES'].split(',') : [];
+        const opacities = params[mapId + ':LAYERS'] ? params[mapId + ':OPACITIES'].split(',') : [];
+        for (const layer of result.layers) {
+            if (layer.features.length && !printed.includes(layer.name)) {
+                printed.push(layer.name);
+                styles.push('');
+                opacities.push('255');
+            }
+        }
+        params[mapId + ':LAYERS'] = printed.join(',');
+        params[mapId + ':STYLES'] = styles.join(',');
+        params[mapId + ':OPACITIES'] = opacities.join(',');
+
+        // The area analysed, and the intersections shown on the map, over the layers
+        const wkt = new WKT();
+        const geometries = [];
+        const symbols = [];
+        // The same SLD as the drawings printed by the print tool
+        const symbol = (stroke, fill, dash) => `<?xml version="1.0" encoding="UTF-8"?><StyledLayerDescriptor xmlns="http://www.opengis.net/sld"
+            xmlns:ogc="http://www.opengis.net/ogc" xmlns:se="http://www.opengis.net/se" version="1.1.0"><UserStyle><FeatureTypeStyle><Rule><PolygonSymbolizer>
+            <Stroke><SvgParameter name="stroke">${stroke}</SvgParameter><SvgParameter name="stroke-width">3</SvgParameter>
+            ${dash ? '<SvgParameter name="stroke-dasharray">8 4</SvgParameter>' : ''}</Stroke>
+            <Fill><SvgParameter name="fill">${fill}</SvgParameter><SvgParameter name="fill-opacity">${fill === 'none' ? 0 : 0.2}</SvgParameter></Fill>
+            </PolygonSymbolizer></Rule></FeatureTypeStyle></UserStyle></StyledLayerDescriptor>`.replace(/\s*\n\s*/g, ' ');
+        const toWkt = geometry => wkt.writeGeometry(new GeoJSON().readGeometry(geometry, {
+            dataProjection: 'EPSG:4326', featureProjection: projectProjection,
+        }));
+        if (result.area.geometry) {
+            geometries.push(toWkt(result.area.geometry));
+            symbols.push(symbol('#ff8c00', 'none', true));
+        }
+        for (const feature of this._shown.values()) {
+            geometries.push(wkt.writeGeometry(feature.getGeometry().clone().transform(mainLizmap.projection, projectProjection)));
+            symbols.push(symbol('#192da0', '#192da0', false));
+        }
+        if (geometries.length) {
+            params[mapId + ':HIGHLIGHT_GEOM'] = geometries.join(';');
+            params[mapId + ':HIGHLIGHT_SYMBOL'] = symbols.join(';');
+        }
+
+        // The labels of the layout
+        const text = id => document.getElementById(id)?.textContent?.trim() || '';
+        const user = [text('info-user-firstname'), text('info-user-lastname')].filter(Boolean).join(' ') || text('info-user-login');
+        const found = result.layers.filter(layer => layer.features.length);
+        const empty = result.layers.filter(layer => layer.status === 'ok' && !layer.features.length);
+        const total = (layer) => layer.features.reduce((sum, feature) => sum + (feature.area || 0), 0);
+        const lines = found.map(layer => lizDict['overlay.pdf.theme']
+            .replace('%t', layer.title)
+            .replace('%n', layer.features.length + (layer.truncated ? '+' : ''))
+            .replace('%a', total(layer) ? ' · ' + Math.round(total(layer)).toLocaleString() + ' m²' : ''));
+        if (empty.length) {
+            lines.push(lizDict['overlay.none.layers'] + ' ' + empty.map(layer => layer.title).join(', '));
+        }
+        Object.assign(params, {
+            titulo: lizDict['overlay.title'],
+            area: lizDict['overlay.area.total'] + ': ' + result.area.area.toLocaleString() + ' m²'
+                + ' · ' + lizDict['overlay.buffer'] + ': ' + (result.buffer || 0).toLocaleString() + ' m',
+            data: new Date().toLocaleString(),
+            utilizador: user,
+            temas: lines.join('\n') || lizDict['overlay.none'],
+            nota: lizDict['overlay.pdf.note'],
+        });
+
+        this._exporting = true;
+        this._exportError = null;
+        this._render();
+        Utils.downloadFile(mainLizmap.serviceURL, params, () => {
+            this._exporting = false;
+            this._render();
+        }, (error) => {
+            console.error('Overlay analysis: PDF', error);
+            this._exporting = false;
+            this._exportError = lizDict['overlay.export.error'];
+            this._render();
+        });
+    }
+
+    /**
      * The results as a CSV file
      */
     exportCsv() {
@@ -424,11 +692,7 @@ export default class OverlayAnalysis extends HTMLElement {
             return '"' + text.replace(/"/g, '""') + '"';
         };
         const csv = rows.map(row => row.map(cell).join(';')).join('\r\n');
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-        link.download = 'overlay.csv';
-        link.click();
-        URL.revokeObjectURL(link.href);
+        this._download(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }), 'analise_sobreposicoes.csv');
     }
 
     _toggle(node, checked) {
@@ -469,8 +733,43 @@ export default class OverlayAnalysis extends HTMLElement {
         return '';
     }
 
+    _clearShown() {
+        this._shown.clear();
+        this._featuresLayer.getSource().clear();
+    }
+
+    /**
+     * Show or hide intersections of the results on the map
+     * @param {object} layer - the layer of the results
+     * @param {Array<number>} indexes - the indexes of its features
+     * @param {boolean} visible - show or hide
+     */
+    _showFeatures(layer, indexes, visible) {
+        const source = this._featuresLayer.getSource();
+        const format = new GeoJSON();
+        for (const index of indexes) {
+            const key = layer.name + '#' + index;
+            const shown = this._shown.get(key);
+            if (!visible && shown) {
+                source.removeFeature(shown);
+                this._shown.delete(key);
+            } else if (visible && !shown && layer.features[index]?.geometry) {
+                const feature = format.readFeature(
+                    { type: 'Feature', geometry: layer.features[index].geometry, properties: {} },
+                    { dataProjection: 'EPSG:4326', featureProjection: mainLizmap.projection },
+                );
+                source.addFeature(feature);
+                this._shown.set(key, feature);
+            }
+        }
+        this._render();
+    }
+
     _layerTemplate(layer) {
         const open = !this._collapsed.has(layer.name);
+        // The features which can be shown on the map, and how many are
+        const withGeometry = layer.features.map((feature, index) => feature.geometry ? index : -1).filter(index => index >= 0);
+        const shownCount = withGeometry.filter(index => this._shown.has(layer.name + '#' + index)).length;
         const status = layer.status !== 'ok'
             ? html`<p class="overlay-note">${lizDict['overlay.status.' + layer.status] || lizDict['overlay.status.error']}</p>`
             : '';
@@ -478,7 +777,15 @@ export default class OverlayAnalysis extends HTMLElement {
             @toggle=${(e) => { e.target.open ? this._collapsed.delete(layer.name) : this._collapsed.add(layer.name); }}>
             <summary>${layer.title} <span class="badge text-bg-secondary">${layer.features.length}${layer.truncated ? '+' : ''}</span></summary>
             ${status}
-            ${layer.features.map(feature => html`<div class="overlay-feature">
+            ${withGeometry.length ? html`<label class="overlay-show-all">
+                <input type="checkbox" .checked=${shownCount === withGeometry.length}
+                    .indeterminate=${shownCount > 0 && shownCount < withGeometry.length}
+                    @change=${(e) => this._showFeatures(layer, withGeometry, e.target.checked)}>
+                ${lizDict['overlay.show.all']}</label>` : ''}
+            ${layer.features.map((feature, index) => html`<div class="overlay-feature ${this._shown.has(layer.name + '#' + index) ? 'overlay-feature-shown' : ''}">
+                ${feature.geometry ? html`<input type="checkbox" class="overlay-show" title="${lizDict['overlay.show']}"
+                    aria-label="${lizDict['overlay.show']}" .checked=${this._shown.has(layer.name + '#' + index)}
+                    @change=${(e) => this._showFeatures(layer, [index], e.target.checked)}>` : ''}
                 ${layer.fields.slice(0, CARD_FIELDS).map(field => html`<div><b>${field.alias}:</b> ${feature.properties[field.name] ?? ''}</div>`)}
                 ${this._measures(feature)}
                 ${feature.extent ? html`<button type="button" class="btn btn-sm overlay-zoom" title="${lizDict['overlay.zoom']}"
@@ -551,8 +858,17 @@ export default class OverlayAnalysis extends HTMLElement {
                     <button type="button" class="btn btn-sm" @click=${() => this.openTables()}>${lizDict['overlay.tables']}</button>
                     <button type="button" class="btn btn-sm" @click=${() => { this._collapsed.clear(); this._render(); }}>${lizDict['overlay.expand']}</button>
                     <button type="button" class="btn btn-sm" @click=${() => { result.layers.forEach(l => this._collapsed.add(l.name)); this._render(); }}>${lizDict['overlay.collapse']}</button>
-                    <button type="button" class="btn btn-sm" @click=${() => this.exportCsv()}>${lizDict['overlay.export']}</button>
+                    <div class="dropdown overlay-export">
+                        <button type="button" class="btn btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                            ?disabled=${this._exporting}>${this._exporting ? lizDict['overlay.export.running'] : lizDict['overlay.export']}</button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            ${EXPORT_FORMATS.filter(format => (!format.server || this.hasAttribute('export-url'))
+                                && (!format.template || this._pdfTemplate())).map(format => html`
+                                <li><button type="button" class="dropdown-item" @click=${() => this.export(format.id)}>${format.label}</button></li>`)}
+                        </ul>
+                    </div>
                 </div>
+                ${this._exportError ? html`<div class="catalog-error"><p>${this._exportError}</p></div>` : ''}
                 ${found.map(layer => this._layerTemplate(layer))}
                 ${empty.length ? html`<p class="overlay-empty"><b>${lizDict['overlay.none.layers']}</b>
                     ${empty.map(layer => layer.title).join(', ')}</p>` : ''}
@@ -684,8 +1000,8 @@ export default class OverlayAnalysis extends HTMLElement {
                     <p class="overlay-note">${lizDict['overlay.themes.count'].replace('%s', count).replace('%t', leaves.length)}</p>`)}
             </div>
             <div class="overlay-buttons">
-                <button type="button" class="btn" @click=${() => this.clear()}>${lizDict['overlay.clear']}</button>
-                <button type="button" class="btn btn-primary" ?disabled=${this._loading} @click=${() => this.run()}>${lizDict['overlay.run']}</button>
+                <button type="button" class="btn btn-sm" @click=${() => this.clear()}>${lizDict['overlay.clear']}</button>
+                <button type="button" class="btn btn-sm btn-primary" ?disabled=${this._loading} @click=${() => this.run()}>${lizDict['overlay.run']}</button>
             </div>
             ${this._loading ? html`<p class="catalog-loading">${lizDict['overlay.running']}</p>` : ''}
             ${this._error ? html`<div class="catalog-error"><p>${this._error}</p></div>` : ''}
