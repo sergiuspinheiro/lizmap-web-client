@@ -13,6 +13,9 @@ import VectorSource from 'ol/source/Vector.js';
 import { Circle as CircleGeometry } from 'ol/geom.js';
 import { fromCircle } from 'ol/geom/Polygon.js';
 import { transformExtent } from 'ol/proj.js';
+import WKT from 'ol/format/WKT.js';
+import { Utils } from '../modules/Utils.js';
+import { getPrintLayersParameters } from '../modules/PrintLayers.js';
 import { Circle as CircleStyle, Fill, Stroke, Style } from 'ol/style.js';
 
 /** Number of attributes shown on a result card */
@@ -26,7 +29,11 @@ const EXPORT_FORMATS = [
     { id: 'gpkg', label: 'GeoPackage', server: true },
     { id: 'shp', label: 'Shapefile (ZIP)', server: true },
     { id: 'kml', label: 'KML', server: true },
+    { id: 'pdf', label: 'PDF', template: true },
 ];
+
+/** Title of the print layout of the QGIS project used for the PDF report */
+const PDF_TEMPLATE = 'analise_sobreposicoes';
 
 /**
  * Overlay analysis: draw or import an area, choose the layers, list the
@@ -491,6 +498,10 @@ export default class OverlayAnalysis extends HTMLElement {
             this.exportCsv();
             return;
         }
+        if (format === 'pdf') {
+            this.exportPdf();
+            return;
+        }
         const layers = this._exportLayers();
         if (format === 'geojson') {
             const features = layers.flatMap(layer => layer.features.map(feature => ({
@@ -521,6 +532,142 @@ export default class OverlayAnalysis extends HTMLElement {
         }
         this._exporting = false;
         this._render();
+    }
+
+    /**
+     * @returns {object|undefined} the print layout of the report, from the project configuration
+     */
+    _pdfTemplate() {
+        return (mainLizmap.config?.printTemplates || []).find(template => template.title === PDF_TEMPLATE);
+    }
+
+    /**
+     * The report of the analysis as a PDF file, printed by QGIS Server with the
+     * layout PDF_TEMPLATE of the project: the map with the styles of the
+     * layers and the area, and the labels titulo, area, data, utilizador,
+     * temas and nota filled by the analysis.
+     */
+    exportPdf() {
+        const template = this._pdfTemplate();
+        const result = this._result;
+        if (!template || !result || this._exporting) {
+            return;
+        }
+        const mapProjection = mainLizmap.config.options.projection.ref;
+        const projectProjection = mainLizmap.config.options.qgisProjectProjection?.ref || mapProjection;
+        const mapId = 'map0';
+        const templateMap = (template.maps || []).find(map => map.id === mapId) || template.maps?.[0];
+
+        // The extent of the area with a margin, with the ratio of the map of the layout
+        let [xmin, ymin, xmax, ymax] = transformExtent(result.area.extent.map(Number), 'EPSG:4326', projectProjection);
+        let width = Math.max(xmax - xmin, 1);
+        let height = Math.max(ymax - ymin, 1);
+        xmin -= width * 0.15; xmax += width * 0.15; ymin -= height * 0.15; ymax += height * 0.15;
+        width = xmax - xmin;
+        height = ymax - ymin;
+        const ratio = templateMap?.width && templateMap?.height ? templateMap.width / templateMap.height : 0;
+        if (ratio && width / height > ratio) {
+            const delta = (width / ratio - height) / 2;
+            ymin -= delta; ymax += delta;
+        } else if (ratio) {
+            const delta = (height * ratio - width) / 2;
+            xmin -= delta; xmax += delta;
+        }
+        let extent = [xmin, ymin, xmax, ymax];
+        if (mainLizmap.map.getView().getProjection().getAxisOrientation() === 'neu') {
+            extent = [extent[1], extent[0], extent[3], extent[2]];
+        }
+
+        const params = {
+            SERVICE: 'WMS',
+            REQUEST: 'GetPrint',
+            VERSION: '1.3.0',
+            FORMAT: 'pdf',
+            FORMAT_OPTIONS: 'TEXT_RENDER_FORMAT:AlwaysText',
+            TRANSPARENT: true,
+            CRS: projectProjection,
+            DPI: 200,
+            TEMPLATE: template.title,
+            [mapId + ':EXTENT']: extent.join(','),
+        };
+        // The layers of the map as the user sees them, with the themes having features
+        Object.assign(params, getPrintLayersParameters(mapId, mainLizmap.state.baseLayers.selectedBaseLayer, mainLizmap.state.rootMapGroup));
+        const printed = params[mapId + ':LAYERS'] ? params[mapId + ':LAYERS'].split(',') : [];
+        const styles = params[mapId + ':LAYERS'] ? params[mapId + ':STYLES'].split(',') : [];
+        const opacities = params[mapId + ':LAYERS'] ? params[mapId + ':OPACITIES'].split(',') : [];
+        for (const layer of result.layers) {
+            if (layer.features.length && !printed.includes(layer.name)) {
+                printed.push(layer.name);
+                styles.push('');
+                opacities.push('255');
+            }
+        }
+        params[mapId + ':LAYERS'] = printed.join(',');
+        params[mapId + ':STYLES'] = styles.join(',');
+        params[mapId + ':OPACITIES'] = opacities.join(',');
+
+        // The area analysed, and the intersections shown on the map, over the layers
+        const wkt = new WKT();
+        const geometries = [];
+        const symbols = [];
+        // The same SLD as the drawings printed by the print tool
+        const symbol = (stroke, fill, dash) => `<?xml version="1.0" encoding="UTF-8"?><StyledLayerDescriptor xmlns="http://www.opengis.net/sld"
+            xmlns:ogc="http://www.opengis.net/ogc" xmlns:se="http://www.opengis.net/se" version="1.1.0"><UserStyle><FeatureTypeStyle><Rule><PolygonSymbolizer>
+            <Stroke><SvgParameter name="stroke">${stroke}</SvgParameter><SvgParameter name="stroke-width">3</SvgParameter>
+            ${dash ? '<SvgParameter name="stroke-dasharray">8 4</SvgParameter>' : ''}</Stroke>
+            <Fill><SvgParameter name="fill">${fill}</SvgParameter><SvgParameter name="fill-opacity">${fill === 'none' ? 0 : 0.2}</SvgParameter></Fill>
+            </PolygonSymbolizer></Rule></FeatureTypeStyle></UserStyle></StyledLayerDescriptor>`.replace(/\s*\n\s*/g, ' ');
+        const toWkt = geometry => wkt.writeGeometry(new GeoJSON().readGeometry(geometry, {
+            dataProjection: 'EPSG:4326', featureProjection: projectProjection,
+        }));
+        if (result.area.geometry) {
+            geometries.push(toWkt(result.area.geometry));
+            symbols.push(symbol('#ff8c00', 'none', true));
+        }
+        for (const feature of this._shown.values()) {
+            geometries.push(wkt.writeGeometry(feature.getGeometry().clone().transform(mainLizmap.projection, projectProjection)));
+            symbols.push(symbol('#192da0', '#192da0', false));
+        }
+        if (geometries.length) {
+            params[mapId + ':HIGHLIGHT_GEOM'] = geometries.join(';');
+            params[mapId + ':HIGHLIGHT_SYMBOL'] = symbols.join(';');
+        }
+
+        // The labels of the layout
+        const text = id => document.getElementById(id)?.textContent?.trim() || '';
+        const user = [text('info-user-firstname'), text('info-user-lastname')].filter(Boolean).join(' ') || text('info-user-login');
+        const found = result.layers.filter(layer => layer.features.length);
+        const empty = result.layers.filter(layer => layer.status === 'ok' && !layer.features.length);
+        const total = (layer) => layer.features.reduce((sum, feature) => sum + (feature.area || 0), 0);
+        const lines = found.map(layer => lizDict['overlay.pdf.theme']
+            .replace('%t', layer.title)
+            .replace('%n', layer.features.length + (layer.truncated ? '+' : ''))
+            .replace('%a', total(layer) ? ' · ' + Math.round(total(layer)).toLocaleString() + ' m²' : ''));
+        if (empty.length) {
+            lines.push(lizDict['overlay.none.layers'] + ' ' + empty.map(layer => layer.title).join(', '));
+        }
+        Object.assign(params, {
+            titulo: lizDict['overlay.title'],
+            area: lizDict['overlay.area.total'] + ': ' + result.area.area.toLocaleString() + ' m²'
+                + ' · ' + lizDict['overlay.buffer'] + ': ' + (result.buffer || 0).toLocaleString() + ' m',
+            data: new Date().toLocaleString(),
+            utilizador: user,
+            temas: lines.join('\n') || lizDict['overlay.none'],
+            nota: lizDict['overlay.pdf.note'],
+        });
+
+        this._exporting = true;
+        this._exportError = null;
+        this._render();
+        Utils.downloadFile(mainLizmap.serviceURL, params, () => {
+            this._exporting = false;
+            this._render();
+        }, (error) => {
+            console.error('Overlay analysis: PDF', error);
+            this._exporting = false;
+            this._exportError = lizDict['overlay.export.error'];
+            this._render();
+        });
     }
 
     /**
@@ -715,7 +862,8 @@ export default class OverlayAnalysis extends HTMLElement {
                         <button type="button" class="btn btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
                             ?disabled=${this._exporting}>${this._exporting ? lizDict['overlay.export.running'] : lizDict['overlay.export']}</button>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            ${EXPORT_FORMATS.filter(format => !format.server || this.hasAttribute('export-url')).map(format => html`
+                            ${EXPORT_FORMATS.filter(format => (!format.server || this.hasAttribute('export-url'))
+                                && (!format.template || this._pdfTemplate())).map(format => html`
                                 <li><button type="button" class="dropdown-item" @click=${() => this.export(format.id)}>${format.label}</button></li>`)}
                         </ul>
                     </div>
