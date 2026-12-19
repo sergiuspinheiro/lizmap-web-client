@@ -111,10 +111,49 @@ export function snapCandidateLayers(lizmap3, featureTypes) {
 }
 
 /**
+ * The QGIS expression restricting the snap features of a layer to the features drawn on the map:
+ * the layer filter (login filter, attribute table and filter tools) and the symbology categories
+ * or rules checked in the legend
+ * @param {object}  layerConf - the layer configuration
+ * @param {string}  layerName - the layer name
+ * @param {?object} itemState - the layer state, with expressionFilter and symbology
+ * @returns {?string} the expression, null when all the features are drawn
+ */
+export function snapLayerFilter(layerConf, layerName, itemState = null) {
+    const filters = [];
+    const requestFilter = layerConf?.['request_params']?.['filter'];
+    if (requestFilter) {
+        filters.push(requestFilter.replace(layerName + ':', ''));
+    }
+    // Often 'filter' is not set because filtertoken is set instead, with exp_filter
+    const expFilter = layerConf?.['request_params']?.['exp_filter'];
+    if (expFilter) {
+        filters.push(expFilter);
+    }
+    const stateFilter = itemState?.expressionFilter;
+    if (stateFilter) {
+        filters.push(stateFilter);
+    }
+    const symbologyFilter = itemState?.symbology?.expressionFilter;
+    if (symbologyFilter) {
+        filters.push(symbologyFilter);
+    }
+    const unique = [...new Set(filters.map(filter => filter.trim()).filter(filter => filter !== ''))];
+    if (unique.length === 0) {
+        return null;
+    }
+    if (unique.length === 1) {
+        return unique[0];
+    }
+    return unique.map(filter => '( ' + filter + ' )').join(' AND ');
+}
+
+/**
  * Request the features of a layer in WFS, in the map projection and in the map extent
  * @param {object} lizmap3 - The old lizmap object
  * @param {string} layerId - The layer id
- * @param {object} options - {projection: string, extent: number[]|null, maxFeatures: number}
+ * @param {object} options - {projection: string, extent: number[]|null, maxFeatures: number,
+ *                           rootMapGroup: object} the root map group gives the layer filters
  * @returns {Promise<object[]>} the GeoJSON features
  */
 export async function fetchSnapFeatures(lizmap3, layerId, options) {
@@ -144,10 +183,16 @@ export async function fetchSnapFeatures(lizmap3, layerId, options) {
         MAXFEATURES: options.maxFeatures || 1000,
     };
 
-    // Layer filter (e.g. login-based filter)
-    const layerFilter = layerConf?.['request_params']?.['filter'];
+    // Only the features drawn on the map: filters and checked symbology categories
+    let itemState;
+    try {
+        itemState = options.rootMapGroup?.getMapLayerByName(layerName)?.itemState || null;
+    } catch {
+        itemState = null;
+    }
+    const layerFilter = snapLayerFilter(layerConf, layerName, itemState);
     if (layerFilter) {
-        wfsOptions['EXP_FILTER'] = layerFilter.replace(layerName + ':', '');
+        wfsOptions['EXP_FILTER'] = layerFilter;
     }
 
     if (options.extent) {
@@ -561,24 +606,52 @@ export function externalSnapLayers(rootMapGroup) {
 }
 
 /**
- * The features of an external vector layer in an extent, as GeoJSON in the map projection
+ * Is a feature drawn by its vector layer: a feature hidden by the style, for example
+ * in an unchecked class of an imported file, is not drawn
+ * @param {import('ol/Feature.js').default} feature - the feature
+ * @param {?object} olLayer    - the OpenLayers vector layer
+ * @param {number}  resolution - the map resolution
+ * @returns {boolean} drawn or not
+ */
+export function isFeatureDrawn(feature, olLayer, resolution = 1) {
+    const styleFunction = feature.getStyleFunction?.() || olLayer?.getStyleFunction?.();
+    if (typeof styleFunction !== 'function') {
+        return true;
+    }
+    let style;
+    try {
+        style = styleFunction(feature, resolution);
+    } catch {
+        return true;
+    }
+    if (!style) {
+        return false;
+    }
+    return !Array.isArray(style) || style.length > 0;
+}
+
+/**
+ * The features drawn by an external vector layer in an extent, as GeoJSON in the map projection
  * @param {object}   layerState - the external layer state (with olLayer)
  * @param {number[]} extent     - the extent
- * @param {number}   [maxFeatures] - maximum number of features
+ * @param {object}   [options]  - {maxFeatures: number, resolution: number}
  * @returns {object[]} the GeoJSON features
  */
-export function externalSnapFeatures(layerState, extent, maxFeatures = 5000) {
-    const source = layerState?.olLayer?.getSource?.();
+export function externalSnapFeatures(layerState, extent, options = {}) {
+    const olLayer = layerState?.olLayer;
+    const source = olLayer?.getSource?.();
     if (!source) {
         return [];
     }
+    const maxFeatures = options.maxFeatures || 5000;
+    const resolution = options.resolution || 1;
     const features = [];
     const collect = (feature) => {
         if (features.length >= maxFeatures) {
             return true;
         }
         const geometry = feature.getGeometry();
-        if (geometry && geometry.getType() !== 'Circle') {
+        if (geometry && geometry.getType() !== 'Circle' && isFeatureDrawn(feature, olLayer, resolution)) {
             features.push(feature);
         }
         return undefined;
@@ -592,6 +665,31 @@ export function externalSnapFeatures(layerState, extent, maxFeatures = 5000) {
         return [];
     }
     return new GeoJSON().writeFeaturesObject(features).features;
+}
+
+/**
+ * Events of the layers changing the features drawn on the map: the snap features have to be reloaded
+ * @type {string[]}
+ */
+export const LAYER_FILTER_EVENTS = [
+    'layer.filter.changed', 'layer.filter.token.changed', 'layer.symbol.checked.changed',
+    'layer.symbology.changed', 'layer.style.changed',
+];
+
+/**
+ * Call back when the style of an imported layer changes, for example a class is hidden
+ * @param {Array<{state: object}>} layers  - the external layers
+ * @param {WeakSet}                watched - the OpenLayers layers already watched
+ * @param {function(): void}       callback - the function to call
+ */
+export function watchImportStyles(layers, watched, callback) {
+    for (const layer of layers) {
+        const olLayer = layer?.state?.olLayer;
+        if (olLayer && typeof olLayer.on === 'function' && !watched.has(olLayer)) {
+            watched.add(olLayer);
+            olLayer.on('change:lizmapImportStyle', callback);
+        }
+    }
 }
 
 /**
