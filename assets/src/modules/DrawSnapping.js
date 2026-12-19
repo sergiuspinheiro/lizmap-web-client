@@ -139,7 +139,6 @@ export default class DrawSnapping {
             return {
                 features: this._traceFeatures,
                 extent: usesLayers ? this._loadedExtent : null,
-                tolerance: this._tolerance,
             };
         };
 

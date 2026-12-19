@@ -42,7 +42,7 @@ import { getArea, getLength } from 'ol/sphere.js';
 import Overlay from 'ol/Overlay.js';
 import { unByKey } from 'ol/Observable.js';
 
-import { transform } from 'ol/proj.js';
+import { transform, getPointResolution } from 'ol/proj.js';
 
 import shp from 'shpjs';
 import * as flatgeobuf from 'flatgeobuf';
@@ -131,6 +131,19 @@ export class Digitizing {
         // Set draw color to value in local storage if any or default (red)
         this._drawColor = localStorage.getItem(this._repoAndProjectString + '_drawColor') || '#ff0000';
 
+        // Tolerance of the fill tool to close the gaps between the lines, in pixels or meters
+        this._fillTolerance = 10;
+        this._fillToleranceUnit = 'px';
+        try {
+            const saved = JSON.parse(localStorage.getItem(this._repoAndProjectString + '_fillTolerance') || 'null');
+            if (saved && ['px', 'm'].includes(saved.unit) && parseFloat(saved.value) >= 0) {
+                this._fillTolerance = parseFloat(saved.value);
+                this._fillToleranceUnit = saved.unit;
+            }
+        } catch {
+            // keep the default tolerance
+        }
+
         this._singlePartGeometry = false;
 
         this._isEdited = false;
@@ -144,7 +157,7 @@ export class Digitizing {
         /**
          * Lines used by the fill tool. Set by the snapping of the draw tools to give its features;
          * when it is not set or returns null, the drawings are used.
-         * @type {null|function(): ?{features: object[], extent: ?number[], tolerance: number}}
+         * @type {null|function(): ?{features: object[], extent: ?number[]}}
          */
         this.fillLines = null;
 
@@ -1608,9 +1621,92 @@ export class Digitizing {
     }
 
     /**
+     * Tolerance of the fill tool to close the gaps at the ends of the lines,
+     * in the unit fillToleranceUnit
+     * @type {number}
+     */
+    get fillTolerance() {
+        return this._fillTolerance;
+    }
+
+    /**
+     * Set the tolerance of the fill tool
+     * @type {number}
+     * @fires digitizingFillTolerance
+     */
+    set fillTolerance(tolerance) {
+        const value = parseFloat(tolerance);
+        if (!Number.isFinite(value) || value < 0) {
+            throw new RangeError('The fill tolerance must be a positive number');
+        }
+        this._fillTolerance = value;
+        this._saveFillTolerance();
+    }
+
+    /**
+     * Unit of the tolerance of the fill tool: 'px' (screen pixels) or 'm' (meters)
+     * @type {string}
+     */
+    get fillToleranceUnit() {
+        return this._fillToleranceUnit;
+    }
+
+    /**
+     * Set the unit of the tolerance of the fill tool
+     * @type {string}
+     * @fires digitizingFillTolerance
+     */
+    set fillToleranceUnit(unit) {
+        if (!['px', 'm'].includes(unit)) {
+            throw new TypeError('The fill tolerance unit must be px or m');
+        }
+        this._fillToleranceUnit = unit;
+        this._saveFillTolerance();
+    }
+
+    /**
+     * Save the tolerance of the fill tool
+     * @private
+     * @fires digitizingFillTolerance
+     */
+    _saveFillTolerance() {
+        localStorage.setItem(this._repoAndProjectString + '_fillTolerance', JSON.stringify({
+            value: this._fillTolerance,
+            unit: this._fillToleranceUnit,
+        }));
+        /**
+         * @event digitizingFillTolerance
+         * @type {object}
+         * @property {string} type - digitizing.fillTolerance
+         * @property {number} tolerance - the tolerance
+         * @property {string} unit - px or m
+         */
+        mainEventDispatcher.dispatch({
+            type: 'digitizing.fillTolerance',
+            tolerance: this._fillTolerance,
+            unit: this._fillToleranceUnit,
+        });
+    }
+
+    /**
+     * The tolerance of the fill tool in map units, at a point
+     * @param {number[]} coordinate - the point, in the map projection
+     * @returns {number} the tolerance
+     */
+    fillToleranceInMapUnits(coordinate) {
+        const view = this._map.getView();
+        if (this._fillToleranceUnit === 'm') {
+            // meters per map unit at the point
+            const metersPerUnit = getPointResolution(view.getProjection(), 1, coordinate, 'm') || 1;
+            return this._fillTolerance / metersPerUnit;
+        }
+        return this._fillTolerance * (view.getResolution() || 0);
+    }
+
+    /**
      * The drawings as lines for the fill tool
      * @private
-     * @returns {{features: object[], extent: null, tolerance: number}} GeoJSON features in the map projection
+     * @returns {{features: object[], extent: null}} GeoJSON features in the map projection
      */
     _fillLinesFromDrawings() {
         const format = new GeoJSON();
@@ -1625,29 +1721,35 @@ export class Digitizing {
             }
             features.push(format.writeFeatureObject(new Feature(geometry)));
         }
-        return { features, extent: null, tolerance: 10 };
+        return { features, extent: null };
     }
 
     /**
      * Show the free ends of the lines where an area is not closed, for some seconds
      * @private
-     * @param {number[][]} ends - the points, in the map projection; empty to hide them
+     * @param {number[][]} ends        - the points, in the map projection; empty to hide them
+     * @param {number}     [tolerance] - the closing tolerance in map units, shown around the ends
      */
-    _showFillHints(ends) {
+    _showFillHints(ends, tolerance = 0) {
         clearTimeout(this._fillHintsTimeout);
         if (!this._fillHintsLayer) {
             if (ends.length === 0) {
                 return;
             }
+            const endStyle = new Style({
+                image: new Circle({
+                    radius: 7,
+                    fill: new Fill({ color: 'rgba(255, 140, 0, 0.35)' }),
+                    stroke: new Stroke({ color: '#ff8c00', width: 2 }),
+                }),
+            });
+            // the closing tolerance around the end
+            const toleranceStyle = new Style({
+                stroke: new Stroke({ color: '#ff8c00', width: 1, lineDash: [4, 4] }),
+            });
             this._fillHintsLayer = new VectorLayer({
                 source: new VectorSource({ wrapX: false }),
-                style: new Style({
-                    image: new Circle({
-                        radius: 7,
-                        fill: new Fill({ color: 'rgba(255, 140, 0, 0.35)' }),
-                        stroke: new Stroke({ color: '#ff8c00', width: 2 }),
-                    }),
-                }),
+                style: feature => feature.getGeometry().getType() === 'Circle' ? toleranceStyle : endStyle,
                 zIndex: 1000,
             });
             this._fillHintsLayer.setProperties({ name: 'LizmapDigitizingFillHintsLayer' });
@@ -1655,7 +1757,14 @@ export class Digitizing {
         }
         const source = this._fillHintsLayer.getSource();
         source.clear(true);
-        source.addFeatures(ends.map(end => new Feature(new Point(end))));
+        const features = [];
+        for (const end of ends) {
+            features.push(new Feature(new Point(end)));
+            if (tolerance > 0) {
+                features.push(new Feature(new CircleGeom(end, tolerance)));
+            }
+        }
+        source.addFeatures(features);
         if (ends.length) {
             this._fillHintsTimeout = setTimeout(() => source.clear(true), 10000);
         }
@@ -1675,8 +1784,7 @@ export class Digitizing {
         const { polygonAtPoint, freeEndsNear } = await import(
             /* webpackChunkName: 'PolygonFromLines' */ './PolygonFromLines.js'
         );
-        const resolution = this._map.getView().getResolution() || 0;
-        const tolerance = (lines.tolerance || 0) * resolution;
+        const tolerance = this.fillToleranceInMapUnits(coordinate);
         let polygon = null;
         try {
             polygon = polygonAtPoint(lines.features, coordinate, {
@@ -1697,7 +1805,7 @@ export class Digitizing {
             } catch (error) {
                 console.error(error);
             }
-            this._showFillHints(ends);
+            this._showFillHints(ends, tolerance);
             if (!polygon) {
                 this._lizmap3.addMessage(lizDict['digitizing.fill.none']
                     || 'No area closed by lines at this point.', 'info', true);

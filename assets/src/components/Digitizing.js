@@ -420,6 +420,32 @@ export default class Digitizing extends HTMLElement {
             <div class="digitizing-state hide">
                 <div class="digitizing-save-state hide">${lizDict['digitizing.toolbar.save.state']}</div>
             </div>
+            <div class="digitizing-fill-tolerance input-group input-group-sm mb-3 ${mainLizmap.digitizing.isFilling ? '' : 'hide'}">
+                <span class="input-group-text">${lizDict['digitizing.fill.tolerance'] || 'Closing tolerance'}</span>
+                <input
+                    type="number"
+                    class="form-control"
+                    min="0"
+                    step="any"
+                    .value=${String(mainLizmap.digitizing.fillTolerance)}
+                    title="${lizDict['digitizing.fill.tolerance.help'] || ''}"
+                    @change=${event => {
+                        try {
+                            mainLizmap.digitizing.fillTolerance = event.target.value;
+                        } catch {
+                            event.target.value = mainLizmap.digitizing.fillTolerance;
+                        }
+                    }}
+                    >
+                <select
+                    class="form-select"
+                    .value=${mainLizmap.digitizing.fillToleranceUnit}
+                    @change=${event => mainLizmap.digitizing.fillToleranceUnit = event.target.value}
+                    >
+                    <option value="px" ?selected=${mainLizmap.digitizing.fillToleranceUnit === 'px'}>px</option>
+                    <option value="m" ?selected=${mainLizmap.digitizing.fillToleranceUnit === 'm'}>m</option>
+                </select>
+            </div>
             <div class="digitizing-constraints ${mainLizmap.digitizing.hasConstraintsPanelVisible ? '' : 'hide'}">
                 <details>
                     <summary>
@@ -496,6 +522,7 @@ export default class Digitizing extends HTMLElement {
                 'digitizing.erasingEnds',
                 'digitizing.featureDrawn',
                 'digitizing.fill',
+                'digitizing.fillTolerance',
                 'digitizing.measure',
                 'digitizing.rotate',
                 'digitizing.scaling',
