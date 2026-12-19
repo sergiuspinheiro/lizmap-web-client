@@ -1000,8 +1000,8 @@ export default class OverlayAnalysis extends HTMLElement {
                     <p class="overlay-note">${lizDict['overlay.themes.count'].replace('%s', count).replace('%t', leaves.length)}</p>`)}
             </div>
             <div class="overlay-buttons">
-                <button type="button" class="btn" @click=${() => this.clear()}>${lizDict['overlay.clear']}</button>
-                <button type="button" class="btn btn-primary" ?disabled=${this._loading} @click=${() => this.run()}>${lizDict['overlay.run']}</button>
+                <button type="button" class="btn btn-sm" @click=${() => this.clear()}>${lizDict['overlay.clear']}</button>
+                <button type="button" class="btn btn-sm btn-primary" ?disabled=${this._loading} @click=${() => this.run()}>${lizDict['overlay.run']}</button>
             </div>
             ${this._loading ? html`<p class="catalog-loading">${lizDict['overlay.running']}</p>` : ''}
             ${this._error ? html`<div class="catalog-error"><p>${this._error}</p></div>` : ''}
