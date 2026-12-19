@@ -4,7 +4,7 @@ import {
 } from 'assets/src/modules/PolygonFromLines.js';
 
 const line = (coordinates) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } });
-const round = (n) => Math.round(n * 1e6) / 1e6;
+const round = (n) => Math.round(n * 1e6) / 1e6 + 0;
 
 describe('PolygonFromLines', function () {
 
@@ -88,14 +88,29 @@ describe('PolygonFromLines', function () {
         expect(polygons.map(p => round(p.area)).sort()).to.deep.equal([30, 70]);
     });
 
-    it('Two free ends at a corner meet on one of them', function () {
+    it('Two free ends at a corner meet at the corner', function () {
+        // the first side stops after the corner, the last one before it
+        const snapped = snapLineEnds([
+            [[-0.05, 0], [10, 0], [10, 10], [0, 10], [0, 0.05]],
+        ], 0.1);
+        expect(snapped[0][0].map(round)).to.deep.equal([0, 0]);
+        expect(snapped[0][4].map(round)).to.deep.equal([0, 0]);
+
         const features = [
-            line([[0, 0], [10, 0], [10, 10], [0, 10], [0, 0.05]]),
+            line([[0, 0], [10, 0], [10, 10], [0, 10], [0, 0.2]]),
+            line([[5, -2], [5, 12]]),
         ];
-        const polygons = polygonsFromLines(features, 0.1);
-        expect(polygons).to.have.length(1);
-        // the change of area is less than the gap
-        expect(Math.abs(polygons[0].area - 100)).to.be.below(0.5);
+        const polygons = polygonsFromLines(features, 0.5);
+        // the sides are not moved: the areas are exact
+        expect(polygons.map(p => round(p.area))).to.deep.equal([50, 50]);
+    });
+
+    it('Two parallel free ends meet on one of them', function () {
+        const snapped = snapLineEnds([
+            [[0, 10], [0, 5]],
+            [[0.05, 5], [0.05, 0]],
+        ], 0.1);
+        expect(snapped[0][1]).to.deep.equal(snapped[1][0]);
     });
 
     it('The smallest polygon containing the point', function () {

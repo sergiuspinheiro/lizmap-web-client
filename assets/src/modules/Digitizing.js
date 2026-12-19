@@ -139,6 +139,14 @@ export class Digitizing {
         this._isSaved = false;
         this._isSplitting = false;
         this._isErasing = false;
+        this._isFilling = false;
+
+        /**
+         * Lines used by the fill tool. Set by the snapping of the draw tools to give its features;
+         * when it is not set or returns null, the drawings are used.
+         * @type {null|function(): ?{features: object[], extent: ?number[], tolerance: number}}
+         */
+        this.fillLines = null;
 
         this._drawInteraction;
 
@@ -808,6 +816,7 @@ export class Digitizing {
                 this.isRotate = false;
                 this.isScaling = false;
                 this.isSplitting = false;
+                this.isFilling = false;
             }
 
             /**
@@ -1165,6 +1174,7 @@ export class Digitizing {
                 this.isRotate = false;
                 this.isScaling = false;
                 this.isSplitting = false;
+                this.isFilling = false;
 
                 /**
                  * @event digitizingEditionBegins
@@ -1222,6 +1232,7 @@ export class Digitizing {
                 this.isEdited = false;
                 this.isScaling = false;
                 this.isSplitting = false;
+                this.isFilling = false;
 
                 // Automatically scaling the feature if unique
                 if (this.featureDrawn.length === 1) {
@@ -1271,6 +1282,7 @@ export class Digitizing {
                 this.isEdited = false;
                 this.isRotate = false;
                 this.isSplitting = false;
+                this.isFilling = false;
 
                 // Automatically scaling the feature if unique
                 if (this.featureDrawn.length === 1) {
@@ -1321,6 +1333,7 @@ export class Digitizing {
                 this.isRotate = false;
                 this.isScaling = false;
                 this.isErasing = false;
+                this.isFilling = false;
 
                 this._splitInteraction = new Draw({
                     source: this._drawSource,
@@ -1469,6 +1482,7 @@ export class Digitizing {
                 this.isRotate = false;
                 this.isScaling = false;
                 this.isSplitting = false;
+                this.isFilling = false;
 
                 this._erasingCallBack = event => {
                     const features = this._map.getFeaturesAtPixel(event.pixel, {
@@ -1539,6 +1553,123 @@ export class Digitizing {
                 mainEventDispatcher.dispatch('digitizing.erasingEnds');
             }
         }
+    }
+
+    /**
+     * Is the digitizing fill tool active or not?
+     * The fill tool builds the polygon enclosed by lines around the clicked point.
+     * @type {boolean}
+     */
+    get isFilling() {
+        return this._isFilling;
+    }
+
+    /**
+     * Set the digitizing fill tool is active or not
+     * @type {boolean}
+     * @fires digitizingFill
+     */
+    set isFilling(isFilling) {
+        isFilling = !!isFilling;
+        if (this._isFilling === isFilling) {
+            return;
+        }
+        this._isFilling = isFilling;
+
+        if (this._isFilling) {
+            // Disable other tools
+            this.toolSelected = 'deactivate';
+            this.isEdited = false;
+            this.isRotate = false;
+            this.isScaling = false;
+            this.isErasing = false;
+            this.isSplitting = false;
+
+            this._fillCallBack = event => this.fillAt(event.coordinate);
+            this._map.on('singleclick', this._fillCallBack);
+        } else {
+            this._map.un('singleclick', this._fillCallBack);
+        }
+
+        /**
+         * @event digitizingFill
+         * @type {object}
+         * @property {string} type - digitizing.fill
+         * @example
+         * lizMap.mainEventDispatcher.addListener((lizmapEvent) => {
+         *     console.log('The digitizing fill tool is active or not? '+lizmapEvent.isFilling);
+         * }, 'digitizing.fill');
+         */
+        mainEventDispatcher.dispatch({
+            type: 'digitizing.fill',
+            isFilling: this._isFilling,
+        });
+    }
+
+    /**
+     * The drawings as lines for the fill tool
+     * @private
+     * @returns {{features: object[], extent: null, tolerance: number}} GeoJSON features in the map projection
+     */
+    _fillLinesFromDrawings() {
+        const format = new GeoJSON();
+        const features = [];
+        for (const feature of this._drawSource.getFeatures()) {
+            let geometry = feature.getGeometry();
+            if (!geometry) {
+                continue;
+            }
+            if (geometry.getType() === 'Circle') {
+                geometry = fromCircle(geometry, 128);
+            }
+            features.push(format.writeFeatureObject(new Feature(geometry)));
+        }
+        return { features, extent: null, tolerance: 10 };
+    }
+
+    /**
+     * Draw the polygon enclosed by lines around a point: the lines are the drawings or, when
+     * the snapping is active, the features of its layers. The gaps at the ends of the lines
+     * smaller than the snapping tolerance are closed.
+     * @param {number[]} coordinate - the point, in the map projection
+     * @returns {Promise<?Feature>} the drawn feature, null if no area is closed around the point
+     * @fires digitizingFeatureDrawn
+     */
+    async fillAt(coordinate) {
+        const lines = this.fillLines?.() || this._fillLinesFromDrawings();
+        const { polygonAtPoint } = await import(
+            /* webpackChunkName: 'PolygonFromLines' */ './PolygonFromLines.js'
+        );
+        const resolution = this._map.getView().getResolution() || 0;
+        let polygon = null;
+        try {
+            polygon = polygonAtPoint(lines.features, coordinate, {
+                tolerance: (lines.tolerance || 0) * resolution,
+                extent: lines.extent,
+            });
+        } catch (error) {
+            console.error(error);
+        }
+        if (!polygon) {
+            this._lizmap3.addMessage(lizDict['digitizing.fill.none'], 'info', true);
+            return null;
+        }
+        if (polygon.touchesExtent) {
+            this._lizmap3.addMessage(lizDict['digitizing.fill.border'], 'warning', true);
+            return null;
+        }
+
+        const feature = new Feature(new Polygon(polygon.coordinates));
+        feature.set('color', this._drawColor);
+        if (this.singlePartGeometry) {
+            for (const drawn of this._drawSource.getFeatures()) {
+                this._eraseFeature(drawn);
+            }
+        }
+        this._drawSource.addFeature(feature);
+        this.saveFeatureDrawn();
+        mainEventDispatcher.dispatch('digitizing.featureDrawn');
+        return feature;
     }
 
     /**
@@ -2155,6 +2286,13 @@ export class Digitizing {
     }
 
     /**
+     * Toggle fill mode
+     */
+    toggleFill() {
+        this.isFilling = !this._isFilling;
+    }
+
+    /**
      * Toggle save mode
      * @returns {void}
      * @fires digitizingSave
@@ -2190,6 +2328,7 @@ export class Digitizing {
         this.isRotate = false
         this.isErasing = false;
         this.isSplitting = false;
+        this.isFilling = false;
 
         this._measureTooltips.forEach((measureTooltip) => {
             this._map.removeOverlay(measureTooltip[0]);

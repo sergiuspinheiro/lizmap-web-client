@@ -305,6 +305,17 @@ export default class Digitizing extends HTMLElement {
             </button>
             <button
                 type="button"
+                class="digitizing-fill btn ${mainLizmap.digitizing.isFilling ? 'active btn-primary' : ''}"
+                @click=${() => mainLizmap.digitizing.toggleFill()}
+                data-bs-toggle="tooltip"
+                data-bs-title="${lizDict['digitizing.toolbar.fill']}"
+                >
+                <svg>
+                    <use href="${lizUrls.svgSprite}#polygon-fill"/>
+                </svg>
+            </button>
+            <button
+                type="button"
                 class="digitizing-erase btn ${mainLizmap.digitizing.isErasing ? 'active btn-primary' : ''}"
                 ?disabled=${!mainLizmap.digitizing.featureDrawn}
                 @click=${() => mainLizmap.digitizing.toggleErasing()}
@@ -484,6 +495,7 @@ export default class Digitizing extends HTMLElement {
                 'digitizing.erasingBegins',
                 'digitizing.erasingEnds',
                 'digitizing.featureDrawn',
+                'digitizing.fill',
                 'digitizing.measure',
                 'digitizing.rotate',
                 'digitizing.scaling',

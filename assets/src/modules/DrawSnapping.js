@@ -125,6 +125,24 @@ export default class DrawSnapping {
             return tracePath(this._traceFeatures, start, end, tolerance);
         };
 
+        // Fill tool of the drawings: the lines are the features of the checked layers.
+        // When a layer of the project or an external layer is used, the features are only
+        // the ones loaded in the extent of the last refresh.
+        this._loadedExtent = null;
+        this._digitizing.fillLines = () => {
+            if (!this._active) {
+                return null;
+            }
+            const usesLayers = this._layerIds.some(
+                id => id !== DRAWINGS_ID && this._checked.has(id) && this._isVisible(id)
+            );
+            return {
+                features: this._traceFeatures,
+                extent: usesLayers ? this._loadedExtent : null,
+                tolerance: this._tolerance,
+            };
+        };
+
         // Keep the snap interaction the last one, so it is applied before the draw ones
         this._onInteractionAdded = (event) => {
             if (!this._active || event.element === this._interaction) {
@@ -429,6 +447,7 @@ export default class DrawSnapping {
             extent: view.calculateExtent(this._map.getSize()),
             maxFeatures: this._maxFeatures,
         };
+        this._loadedExtent = options.extent;
         const layerIds = this._layerIds.filter(
             id => id !== DRAWINGS_ID && this._checked.has(id) && this._isVisible(id)
         );

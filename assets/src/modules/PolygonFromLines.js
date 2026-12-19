@@ -114,13 +114,37 @@ function lineExtent(line, distance = 0) {
 }
 
 /**
+ * Intersection of two infinite lines, each given by two points
+ * @param {number[]} a1 - a point of the first line
+ * @param {number[]} a2 - another point of the first line
+ * @param {number[]} b1 - a point of the second line
+ * @param {number[]} b2 - another point of the second line
+ * @returns {null|number[]} the intersection, null if the lines are parallel
+ */
+function lineIntersection(a1, a2, b1, b2) {
+    const dax = a2[0] - a1[0];
+    const day = a2[1] - a1[1];
+    const dbx = b2[0] - b1[0];
+    const dby = b2[1] - b1[1];
+    const denominator = dax * dby - day * dbx;
+    const length = Math.hypot(dax, day) * Math.hypot(dbx, dby);
+    // parallel or almost parallel (less than about 0.5 degree)
+    if (length === 0 || Math.abs(denominator) < length * 0.01) {
+        return null;
+    }
+    const t = ((b1[0] - a1[0]) * dby - (b1[1] - a1[1]) * dbx) / denominator;
+    return [a1[0] + t * dax, a1[1] + t * day];
+}
+
+/**
  * Snap the free ends of the lines to the other lines.
  *
  * Each end of a line that is not closed is moved to the closest vertex of the lines within
  * the tolerance or, if there is none, to the closest point of a segment; that point is then
  * inserted as a vertex of the segment, so that the lines share the vertex when they are noded.
  * An end already on a line is not moved. The other vertices are never moved.
- * The ends are snapped one after the other, so two close free ends meet on one of them.
+ * When two free ends are close, both are moved to the intersection of their last segments
+ * (a corner) if it is within the tolerance of both; otherwise the end is moved to the other one.
  * @param {number[][][]} lines     - the lines (not modified)
  * @param {number}       tolerance - maximum distance, in the units of the coordinates
  * @returns {number[][][]} the snapped lines
@@ -133,6 +157,16 @@ export function snapLineEnds(lines, tolerance) {
     // vertices inserted in the segments: key `${lineIndex}:${segmentIndex}` => [{t, point}]
     const insertions = new Map();
     const extents = result.map(line => lineExtent(line, tolerance));
+    // free ends of the lines => the vertex next to them
+    const freeEnds = new Map();
+    for (const line of result) {
+        const first = line[0];
+        const last = line[line.length - 1];
+        if (first[0] !== last[0] || first[1] !== last[1]) {
+            freeEnds.set(first, line[1]);
+            freeEnds.set(last, line[line.length - 2]);
+        }
+    }
 
     const snapEnd = (lineIndex, vertexIndex) => {
         const line = result[lineIndex];
@@ -174,9 +208,23 @@ export function snapLineEnds(lines, tolerance) {
             }
         }
         if (bestVertex) {
-            line[vertexIndex] = bestVertex.point.slice();
+            const vertex = bestVertex.point;
+            const corner = freeEnds.has(vertex)
+                ? lineIntersection(freeEnds.get(end), end, freeEnds.get(vertex), vertex)
+                : null;
+            if (corner
+                && Math.hypot(corner[0] - end[0], corner[1] - end[1]) <= tolerance
+                && Math.hypot(corner[0] - vertex[0], corner[1] - vertex[1]) <= tolerance) {
+                // both ends are extended (or trimmed) to the corner
+                end[0] = vertex[0] = corner[0];
+                end[1] = vertex[1] = corner[1];
+            } else {
+                end[0] = vertex[0];
+                end[1] = vertex[1];
+            }
         } else if (bestSegment) {
-            line[vertexIndex] = bestSegment.point.slice();
+            end[0] = bestSegment.point[0];
+            end[1] = bestSegment.point[1];
             const key = `${bestSegment.lineIndex}:${bestSegment.segmentIndex}`;
             if (!insertions.has(key)) {
                 insertions.set(key, []);
