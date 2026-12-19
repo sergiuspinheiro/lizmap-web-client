@@ -1651,11 +1651,13 @@ export class Digitizing {
             console.error(error);
         }
         if (!polygon) {
-            this._lizmap3.addMessage(lizDict['digitizing.fill.none'], 'info', true);
+            this._lizmap3.addMessage(lizDict['digitizing.fill.none']
+                || 'No area closed by lines at this point.', 'info', true);
             return null;
         }
         if (polygon.touchesExtent) {
-            this._lizmap3.addMessage(lizDict['digitizing.fill.border'], 'warning', true);
+            this._lizmap3.addMessage(lizDict['digitizing.fill.border']
+                || 'The area reaches the border of the loaded features: zoom out and refresh the snapping.', 'warning', true);
             return null;
         }
 

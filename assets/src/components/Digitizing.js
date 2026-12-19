@@ -308,7 +308,7 @@ export default class Digitizing extends HTMLElement {
                 class="digitizing-fill btn ${mainLizmap.digitizing.isFilling ? 'active btn-primary' : ''}"
                 @click=${() => mainLizmap.digitizing.toggleFill()}
                 data-bs-toggle="tooltip"
-                data-bs-title="${lizDict['digitizing.toolbar.fill']}"
+                data-bs-title="${lizDict['digitizing.toolbar.fill'] || 'Fill an area closed by lines'}"
                 >
                 <svg>
                     <use href="${lizUrls.svgSprite}#polygon-fill"/>
