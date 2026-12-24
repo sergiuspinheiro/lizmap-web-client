@@ -26,13 +26,13 @@ class ModulesConfig
     public const FILE = 'lizmapModules.ini.php';
 
     /** The optional modules */
-    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'siteInfo', 'alerts', 'aiAssistant');
+    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'siteInfo', 'alerts', 'participation', 'aiAssistant');
 
     /** The modules disabled until the administrator enables them */
-    public const DISABLED_BY_DEFAULT = array('siteInfo', 'alerts');
+    public const DISABLED_BY_DEFAULT = array('siteInfo', 'alerts', 'participation');
 
     /** The modules that can be kept for the connected users: the AI assistant has its own setting, allowAnonymous */
-    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'siteInfo', 'alerts');
+    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'siteInfo', 'alerts', 'participation');
 
     /** Settings of the AI assistant editable in the administration */
     public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay');

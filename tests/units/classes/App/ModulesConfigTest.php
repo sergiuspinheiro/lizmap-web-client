@@ -38,6 +38,7 @@ class ModulesConfigTest extends TestCase
         // Disabled until the administrator enables it
         $this->assertFalse($config->isEnabled('siteInfo'));
         $this->assertFalse($config->isEnabled('alerts'));
+        $this->assertFalse($config->isEnabled('participation'));
         // From [lizmapAi] enabled
         $this->assertTrue($config->isEnabled('aiAssistant'));
         $this->assertEquals('30', $config->formValues()['quotaSize']);

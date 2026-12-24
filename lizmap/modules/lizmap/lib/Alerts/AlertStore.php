@@ -13,6 +13,7 @@
 
 namespace Lizmap\Alerts;
 
+use Lizmap\App\ModuleProjects;
 use Lizmap\App\ModulesConfig;
 use Lizmap\Project\Project;
 use Lizmap\Request\SiteInfo;
@@ -90,20 +91,7 @@ class AlertStore
      */
     public static function project($repository, $projectKey)
     {
-        if (!(new ModulesConfig())->isEnabledFor('alerts', $repository, $projectKey, true)) {
-            return null;
-        }
-
-        try {
-            $project = \lizmap::getProject($repository.'~'.$projectKey);
-        } catch (\Exception $e) {
-            return null;
-        }
-        if (!$project || !$project->checkAcl() || $project->needsUpdateError() || $project->getBooleanOption('hideProject')) {
-            return null;
-        }
-
-        return $project;
+        return ModuleProjects::get('alerts', $repository, $projectKey);
     }
 
     /**

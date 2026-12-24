@@ -14,7 +14,7 @@
     </form>
     <div id="siteinfo-places"></div>
     <p id="alert-place" aria-live="polite"></p>
-    <form id="alert-form">
+    <form id="alert-form" class="alert-form">
       <fieldset>
         <label for="alert-radius">{@view~default.alerts.radius@}</label>
         <select id="alert-radius" name="radius">

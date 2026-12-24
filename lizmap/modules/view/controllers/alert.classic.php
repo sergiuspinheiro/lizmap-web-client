@@ -13,6 +13,7 @@
 
 use Lizmap\Alerts\AlertStore;
 use Lizmap\Alerts\Subscription;
+use Lizmap\App\ModuleProjects;
 use Lizmap\App\SameOrigin;
 use Lizmap\Request\SiteInfo;
 
@@ -156,7 +157,7 @@ class alertCtrl extends jController
         $rep = $this->page(jLocale::get('view~default.alerts.manage'));
         $tpl = new jTpl();
         $tpl->assign('sources', $sources);
-        $tpl->assign('maps', $this->maps());
+        $tpl->assign('maps', ModuleProjects::titles());
         $tpl->assign('map', $map);
         $tpl->assign('layers', $layers);
         $tpl->assign('privacy', AlertStore::setting('privacy'));
@@ -212,30 +213,6 @@ class alertCtrl extends jController
         $rep->action = 'view~alert:manage';
 
         return $rep;
-    }
-
-    /**
-     * The maps whose layers can be watched.
-     *
-     * @return array<string, string> the title by repository/project
-     */
-    protected function maps(): array
-    {
-        $maps = array();
-        foreach (lizmap::getRepositoryList() as $key) {
-            if (!jAcl2::check('lizmap.repositories.view', $key)) {
-                continue;
-            }
-            $repository = lizmap::getRepository($key);
-            foreach ($repository->getProjectsMainData() as $project) {
-                if ($project->getAcl() && !$project->getHidden() && !$project->needsUpdateError()) {
-                    $maps[$key.'/'.$project->getId()] = $repository->getLabel().' › '
-                        .strip_tags((string) $project->getTitle()).' ('.$project->getId().')';
-                }
-            }
-        }
-
-        return $maps;
     }
 
     /**

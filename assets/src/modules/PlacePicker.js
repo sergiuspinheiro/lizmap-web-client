@@ -25,7 +25,8 @@ export default class PlacePicker {
 
     /**
      * Listen to the elements of the page
-     * @param {object} elements - The elements: `iframe` of the map, `form` and `input` of the search, `locate` button and `places` found
+     * @param {object} elements - The elements: `iframe` of the map, `form` and `input` of the search, `locate` button and `places` found.
+     *  Without `form`, the page only shows the map
      * @param {object} options - The options
      * @param {object} options.params - The repository and the project of the map
      * @param {Array<{service: string, url: string}>} options.searches - The search services of the map
@@ -33,6 +34,8 @@ export default class PlacePicker {
      * @param {string} options.proj - The projection of the map
      * @param {{[key: string]: string}} options.texts - The texts `search.*` and `locate.error`
      * @param {(place: number[]) => void} options.onChoose - Called with the longitude and the latitude of the place
+     * @param {(map: object, ol: object) => void} [options.onMap] - Called with the embedded map, once loaded, and its OpenLayers
+     * @param {(pixel: number[]) => boolean} [options.onClick] - Called with the pixel clicked on the map, returns true when it does not choose a place
      */
     constructor(elements, options) {
         this._elements = elements;
@@ -44,13 +47,16 @@ export default class PlacePicker {
         this._place = null;
         this._radius = 0;
 
+        this._connectMap(200);
+        if (!elements.form) {
+            return;
+        }
         elements.form.addEventListener('submit', event => {
             event.preventDefault();
             this._search(elements.input.value.trim());
         });
         elements.locate.addEventListener('click', () => this._locate());
         window.addEventListener('hashchange', () => this._readHash());
-        this._connectMap(200);
         this._readHash();
     }
 
@@ -213,7 +219,11 @@ export default class PlacePicker {
         const style = iframe.contentDocument.createElement('style');
         style.textContent = MAP_STYLE;
         iframe.contentDocument.head.append(style);
+        this._options.onMap?.(this._map, iframe.contentWindow.lizMap.ol);
         this._map.on('singleclick', event => {
+            if (this._options.onClick?.(event.pixel) || !this._elements.form) {
+                return;
+            }
             this._choose(this._transformExtent(
                 [...event.coordinate, ...event.coordinate], this._map.getView().getProjection(), 'EPSG:4326'
             ).slice(0, 2));

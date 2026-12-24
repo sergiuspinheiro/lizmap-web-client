@@ -36,6 +36,7 @@ export default {
         'switcher-layers-actions': './assets/src/legacy/switcher-layers-actions.js',
         timemanager: './assets/src/legacy/timemanager.js',
         alert: './assets/src/alert.js',
+        participation: './assets/src/participation.js',
         siteinfo: './assets/src/siteinfo.js',
         view: './assets/src/legacy/view.js',
         'bottom-dock': './assets/src/legacy/bottom-dock.js',

@@ -1,4 +1,4 @@
-/* Alerts by email, with siteinfo.css */
+/* Alerts by email and participations, with siteinfo.css */
 .alert-page {
   max-width: 44rem;
   margin: 0 auto;
@@ -24,7 +24,7 @@
 }
 
 .alert-page label:not(.alert-check),
-#alert-form label:not(.alert-check),
+.alert-form label:not(.alert-check),
 .alert-legend,
 .alert-page dt {
   display: block;
@@ -37,7 +37,7 @@
 }
 
 .alert-page button,
-#alert-form button {
+.alert-form button {
   margin-top: 0.75rem;
 }
 
@@ -60,15 +60,16 @@
   margin-top: 0;
 }
 
-#alert-form fieldset {
+.alert-form fieldset {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-#alert-form select,
-#alert-form input[type="email"],
+.alert-form select,
+.alert-form textarea,
+.alert-form input[type="email"],
 .alert-page select,
 .alert-page input,
 .alert-page textarea {
@@ -82,14 +83,16 @@
   font: inherit;
 }
 
-.siteinfo .alert-check {
+.siteinfo .alert-check,
+.alert-page .alert-check {
   display: flex;
   gap: 0.5rem;
   margin: 0.5rem 0;
   font-weight: 400;
 }
 
-.alert-check input {
+.alert-form .alert-check input,
+.alert-page .alert-check input {
   flex: none;
   width: 1.2rem;
   height: 1.2rem;
