@@ -17,6 +17,7 @@
       <tr><th>{ctrl_label 'catalog'}</th><td>{ctrl_control 'catalog'}</td><td>{ctrl_control 'catalogConnected'}</td><td>{ctrl_control 'catalogHidden'}</td></tr>
       <tr><th>{ctrl_label 'layerCompare'}</th><td>{ctrl_control 'layerCompare'}</td><td>{ctrl_control 'layerCompareConnected'}</td><td>{ctrl_control 'layerCompareHidden'}</td></tr>
       <tr><th>{ctrl_label 'overlay'}</th><td>{ctrl_control 'overlay'}</td><td>{ctrl_control 'overlayConnected'}</td><td>{ctrl_control 'overlayHidden'}</td></tr>
+      <tr><th>{ctrl_label 'stories'}</th><td>{ctrl_control 'stories'}</td><td>{ctrl_control 'storiesConnected'}</td><td>{ctrl_control 'storiesHidden'}</td></tr>
       <tr><th>{ctrl_label 'aiAssistant'}</th><td>{ctrl_control 'aiAssistant'}</td><td><span class="form-text">{@admin~modules.connectedOnly.ai@}</span></td><td>{ctrl_control 'aiAssistantHidden'}</td></tr>
     </tbody>
   </table>

@@ -101,6 +101,6 @@ class AbstractLizmapHtmlResponse extends jResponseHtml
             $this->addHeadContent('<link rel="preload" href="'.$link['href'].'" as="'.$link['as'].'"'.($link['type'] ? ' type="'.$link['type'].'"' : '').' crossorigin>');
         }
         $this->addHeadContent('<!-- End preload -->');
-        $this->addHeadContent('<script id="lizmap-vars" type="application/json">'.json_encode($this->jsVarData).'</script>'."\n");
+        $this->addHeadContent('<script id="lizmap-vars" type="application/json">'.json_encode($this->jsVarData, JSON_HEX_TAG).'</script>'."\n");
     }
 }
