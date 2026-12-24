@@ -323,6 +323,10 @@ class lizMapCtrl extends jController
                 );
             }
         }
+        // Tour of the map offered at the first use
+        if ((new \Lizmap\App\ModulesConfig())->isEnabledFor('guidedTour', $repository, $project, jAuth::isConnected())) {
+            $lizUrls['guidedTour'] = true;
+        }
         // External services read through Lizmap when they do not allow requests from this site (CORS)
         if ((new \Lizmap\App\ModulesConfig())->isEnabledFor('catalog', null, null, jAuth::isConnected())) {
             $lizUrls['externalProxy'] = jUrl::get('lizmap~catalog:external');

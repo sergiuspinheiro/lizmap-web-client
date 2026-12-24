@@ -14,6 +14,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Added
 
+* Guided tour: at the first use of a map, a short tour of the search, the layers, the map and the tools. Enabled in the administration
 * Saved map views: a connected user can share a view with a user or a group, and the views keep the extent and the layers shown. Enabled in the administration
 * List of neighbours: in the overlay analysis, from a parcel clicked, drawn or selected, the features of a layer up to a distance, to print or in CSV. Enabled in the administration, and kept for the connected users by default
 * Story maps: pages telling a story in steps, each one with a view of a Lizmap map, enabled in the administration and written in an editor by the groups with the new right "Write story maps"

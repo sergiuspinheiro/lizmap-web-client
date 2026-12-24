@@ -42,6 +42,10 @@
         <label locale="admin~modules.viewSharing.label"/>
         <help locale="admin~modules.viewSharing.help"/>
     </checkbox>
+    <checkbox ref="guidedTour" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.guidedTour.label"/>
+        <help locale="admin~modules.guidedTour.help"/>
+    </checkbox>
     <checkbox ref="aiAssistant" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.aiAssistant.label"/>
         <help locale="admin~modules.aiAssistant.help"/>
@@ -74,6 +78,9 @@
     <checkbox ref="chartFilterConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
+    <checkbox ref="guidedTourConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
     <input ref="catalogHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
@@ -102,6 +109,9 @@
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="viewSharingHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="guidedTourHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="aiAssistantHidden" type="string" maxlength="2000">

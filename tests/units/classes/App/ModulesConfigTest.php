@@ -45,6 +45,7 @@ class ModulesConfigTest extends TestCase
         $this->assertFalse($config->isEnabled('stories'));
         $this->assertFalse($config->isEnabled('chartFilter'));
         $this->assertFalse($config->isEnabled('viewSharing'));
+        $this->assertFalse($config->isEnabled('guidedTour'));
         // From [lizmapAi] enabled
         $this->assertTrue($config->isEnabled('aiAssistant'));
         $this->assertEquals('30', $config->formValues()['quotaSize']);

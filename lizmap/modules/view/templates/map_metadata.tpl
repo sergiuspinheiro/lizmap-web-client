@@ -2,6 +2,9 @@
 
     <div>
       <div>
+        {if $withTour}
+        <button type="button" id="guided-tour-start" class="btn btn-sm">{@view~dictionnary.tour.again@}</button>
+        {/if}
         <p>
           <img
                   src="{jurl 'view~media:illustration', array('repository'=>$repository,'project'=>$project)}"

@@ -24,6 +24,7 @@
       <tr><th>{ctrl_label 'stories'}</th><td>{ctrl_control 'stories'}</td><td>{ctrl_control 'storiesConnected'}</td><td>{ctrl_control 'storiesHidden'}</td></tr>
       <tr><th>{ctrl_label 'chartFilter'}</th><td>{ctrl_control 'chartFilter'}</td><td>{ctrl_control 'chartFilterConnected'}</td><td>{ctrl_control 'chartFilterHidden'}</td></tr>
       <tr><th>{ctrl_label 'viewSharing'}</th><td>{ctrl_control 'viewSharing'}</td><td><span class="form-text">{@admin~modules.connectedOnly.always@}</span></td><td>{ctrl_control 'viewSharingHidden'}</td></tr>
+      <tr><th>{ctrl_label 'guidedTour'}</th><td>{ctrl_control 'guidedTour'}</td><td>{ctrl_control 'guidedTourConnected'}</td><td>{ctrl_control 'guidedTourHidden'}</td></tr>
       <tr><th>{ctrl_label 'aiAssistant'}</th><td>{ctrl_control 'aiAssistant'}</td><td><span class="form-text">{@admin~modules.connectedOnly.ai@}</span></td><td>{ctrl_control 'aiAssistantHidden'}</td></tr>
     </tbody>
   </table>

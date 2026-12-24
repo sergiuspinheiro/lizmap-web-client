@@ -170,6 +170,14 @@ const definedCustomElements = () => {
 
     lizMap.mainEventDispatcher.dispatch('lizmap.uicreated');
 
+    // Tour of the map, when it is enabled in the administration
+    if (globalThis['lizUrls'].guidedTour) {
+        import(/* webpackChunkName: 'guided-tour' */ './components/GuidedTour.js').then(({ default: GuidedTour }) => {
+            window.customElements.define('lizmap-guided-tour', GuidedTour);
+            document.body.append(document.createElement('lizmap-guided-tour'));
+        }).catch(error => console.error(error));
+    }
+
     // Geoportal: the layers of the data catalog and the layer comparison in the permalink
     mainLizmap.geoportalLink = new GeoportalLink();
     mainLizmap.geoportalLink.listen(() => mainLizmap.permalink);
