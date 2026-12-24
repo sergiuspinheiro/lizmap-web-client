@@ -93,6 +93,7 @@ class modulesCtrl extends jController
                 'participation' => $form->getData('participation') === 'on',
                 'stories' => $form->getData('stories') === 'on',
                 'chartFilter' => $form->getData('chartFilter') === 'on',
+                'viewSharing' => $form->getData('viewSharing') === 'on',
                 'aiAssistant' => $form->getData('aiAssistant') === 'on',
             ),
             'connectedOnly' => array(
@@ -116,6 +117,7 @@ class modulesCtrl extends jController
                 'participation' => $form->getData('participationHidden'),
                 'stories' => $form->getData('storiesHidden'),
                 'chartFilter' => $form->getData('chartFilterHidden'),
+                'viewSharing' => $form->getData('viewSharingHidden'),
                 'aiAssistant' => $form->getData('aiAssistantHidden'),
             ),
             'provider' => $form->getData('provider'),

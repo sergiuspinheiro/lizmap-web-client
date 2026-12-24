@@ -14,6 +14,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Added
 
+* Saved map views: a connected user can share a view with a user or a group, and the views keep the extent and the layers shown. Enabled in the administration
 * List of neighbours: in the overlay analysis, from a parcel clicked, drawn or selected, the features of a layer up to a distance, to print or in CSV. Enabled in the administration, and kept for the connected users by default
 * Story maps: pages telling a story in steps, each one with a view of a Lizmap map, enabled in the administration and written in an editor by the groups with the new right "Write story maps"
 * Public participation: the visitors write about a place of a map, and their contribution is public only after the moderation, with an answer. Enabled in the administration, managed by the groups with the new right "Manage the participations and moderate the contributions", with an export in CSV and GeoJSON

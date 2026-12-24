@@ -23,6 +23,7 @@
       <tr><th>{ctrl_label 'participation'}</th><td>{ctrl_control 'participation'}</td><td>{ctrl_control 'participationConnected'}</td><td>{ctrl_control 'participationHidden'}</td></tr>
       <tr><th>{ctrl_label 'stories'}</th><td>{ctrl_control 'stories'}</td><td>{ctrl_control 'storiesConnected'}</td><td>{ctrl_control 'storiesHidden'}</td></tr>
       <tr><th>{ctrl_label 'chartFilter'}</th><td>{ctrl_control 'chartFilter'}</td><td>{ctrl_control 'chartFilterConnected'}</td><td>{ctrl_control 'chartFilterHidden'}</td></tr>
+      <tr><th>{ctrl_label 'viewSharing'}</th><td>{ctrl_control 'viewSharing'}</td><td><span class="form-text">{@admin~modules.connectedOnly.always@}</span></td><td>{ctrl_control 'viewSharingHidden'}</td></tr>
       <tr><th>{ctrl_label 'aiAssistant'}</th><td>{ctrl_control 'aiAssistant'}</td><td><span class="form-text">{@admin~modules.connectedOnly.ai@}</span></td><td>{ctrl_control 'aiAssistantHidden'}</td></tr>
     </tbody>
   </table>

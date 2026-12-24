@@ -26,12 +26,12 @@ class ModulesConfig
     public const FILE = 'lizmapModules.ini.php';
 
     /** The optional modules */
-    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'aiAssistant');
+    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'viewSharing', 'aiAssistant');
 
     /** The modules disabled until the administrator enables them */
-    public const DISABLED_BY_DEFAULT = array('neighbours', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter');
+    public const DISABLED_BY_DEFAULT = array('neighbours', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'viewSharing');
 
-    /** The modules that can be kept for the connected users: the AI assistant has its own setting, allowAnonymous */
+    /** The modules that can be kept for the connected users: the AI assistant has its own setting, allowAnonymous, and the views are only for them */
     public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter');
 
     /** The modules kept for the connected users until the administrator opens them: they list personal data */

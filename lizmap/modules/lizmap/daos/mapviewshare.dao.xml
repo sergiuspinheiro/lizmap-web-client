@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dao xmlns="http://jelix.org/ns/dao/1.0">
+    <datasources>
+        <primarytable name="share" realname="lizmap_map_view_share" primarykey="id" />
+        <foreigntable name="view" realname="lizmap_map_view" primarykey="id" onforeignkey="view_id" />
+    </datasources>
+    <record>
+        <property name="id" fieldname="id" datatype="serial" required="true"/>
+        <property name="viewId" fieldname="view_id" datatype="integer" required="true"/>
+        <property name="type" fieldname="target_type" datatype="text" required="true"/>
+        <property name="target" fieldname="target" datatype="text" required="true"/>
+        <property name="owner" fieldname="usr_login" datatype="text" table="view"/>
+        <property name="name" fieldname="vname" datatype="text" table="view"/>
+        <property name="map" fieldname="vmap" datatype="text" table="view"/>
+    </record>
+    <factory>
+        <method name="findByView" type="select">
+            <parameter name="viewId" />
+            <conditions>
+                <eq property="viewId" expr="$viewId" />
+            </conditions>
+            <order>
+                <orderitem property="type" way="asc" />
+                <orderitem property="target" way="asc" />
+            </order>
+        </method>
+        <method name="deleteByView" type="delete">
+            <parameter name="viewId" />
+            <conditions>
+                <eq property="viewId" expr="$viewId" />
+            </conditions>
+        </method>
+        <method name="deleteShare" type="delete">
+            <parameter name="viewId" />
+            <parameter name="type" />
+            <parameter name="target" />
+            <conditions>
+                <eq property="viewId" expr="$viewId" />
+                <eq property="type" expr="$type" />
+                <eq property="target" expr="$target" />
+            </conditions>
+        </method>
+    </factory>
+</dao>
