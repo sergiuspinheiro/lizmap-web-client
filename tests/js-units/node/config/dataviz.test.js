@@ -11,6 +11,16 @@ describe('DatavizOptionsConfig', function () {
         })
         expect(options.location).to.be.eq("dock")
         expect(options.theme).to.be.eq("light")
+        expect(options.filterOnClick).to.be.eq(false)
+    })
+
+    it('A click on a chart filters its layer', function () {
+        const options = new DatavizOptionsConfig({
+            "location": "dock",
+            "theme": "light",
+            "filter_on_click": true,
+        })
+        expect(options.filterOnClick).to.be.eq(true)
     })
 
     it('ValidationError', function () {

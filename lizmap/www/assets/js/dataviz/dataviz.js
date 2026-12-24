@@ -11,6 +11,12 @@ let lizDataviz = function () {
     };
 
     /**
+     * The number of the last request of each chart element, to ignore the late
+     * responses when the filter changed in the meantime.
+     */
+    const lastRequests = {};
+
+    /**
      * Check if an HTML element is in the current viewport
      * and is visible at the same time.
      *
@@ -126,6 +132,11 @@ let lizDataviz = function () {
             }
         }
 
+        // Counters of the features and filters set with a click on the charts
+        if (dv.config.dataviz?.filter_on_click && $('#dataviz-content .dataviz_plot_container').length) {
+            $('#dataviz-content').prepend('<lizmap-dataviz-summary></lizmap-dataviz-summary>');
+        }
+
         // Trigger the Lizmap event that the plots containers have been added
         lizMap.events.triggerEvent("datavizplotcontainersadded");
 
@@ -228,12 +239,26 @@ let lizDataviz = function () {
                         continue;
                     }
 
-                    // Reset the status of data_fetched
-                    dv.plots[i]['data_fetched'] = false;
-
                     // Plot container ID
                     let plotContainerId = `dataviz_plot_${i}`;
                     let plotContainerElement = document.getElementById(plotContainerId);
+
+                    // Get exp_filter instead of wms filter
+                    let pFilter = filter === null
+                        ? null : lizMap.config.layers[featureType]['request_params']['exp_filter'];
+
+                    // The chart used to filter the layer keeps all its categories
+                    const datavizFilter = lizMap.mainLizmap.datavizFilter;
+                    if (datavizFilter) {
+                        pFilter = datavizFilter.getPlotFilter(i, pFilter);
+                        // Already drawn with this filter
+                        if (plotContainerElement?.data && dv.plots[i]['filter'] === pFilter) {
+                            continue;
+                        }
+                    }
+
+                    // Reset the status of data_fetched
+                    dv.plots[i]['data_fetched'] = false;
 
                     // Show container if needed
                     if (dv.plots[i]['show_plot']) {
@@ -243,7 +268,7 @@ let lizDataviz = function () {
                     // If the filter has been removed
                     // we should refresh the plot, only if visible
                     // we want to lazy load the plots
-                    if (filter === null) {
+                    if (pFilter === null) {
                         // Reset the global variable filter
                         dv.plots[i]['filter'] = null;
                         // Get the plot data and display the plot
@@ -256,8 +281,6 @@ let lizDataviz = function () {
                     // will be ok and always refresh all the plots even
                     // if they are not in the viewport
                     else {
-                        // Get exp_filter instead of wms filter
-                        let pFilter = lizMap.config.layers[featureType]['request_params']['exp_filter'];
                         // Reset the global variable filter
                         dv.plots[i]['filter'] = pFilter;
                         if (pFilter.length > 5) {
@@ -365,6 +388,9 @@ let lizDataviz = function () {
             lparams['exp_filter'] = exp_filter;
         }
 
+        const requestNumber = (lastRequests[target_id] ?? 0) + 1;
+        lastRequests[target_id] = requestNumber;
+
         // Use cache if it exists
         if (!exp_filter && dv.plots[plot_id]['cache']
             && 'data' in dv.plots[plot_id]['cache']
@@ -407,6 +433,11 @@ let lizDataviz = function () {
 
             // Get the JSON response
             const jsonData = await response.json();
+
+            // The filter changed during the request
+            if (lastRequests[target_id] !== requestNumber) {
+                return;
+            }
 
             // Process the JSON data
             if ('errors' in jsonData) {

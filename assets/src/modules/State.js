@@ -12,6 +12,7 @@ import { LayersAndGroupsCollection } from './state/Layer.js';
 import { MapRootState } from './state/MapLayer.js';
 import { TreeRootState } from './state/LayerTree.js';
 import { PortfoliosState } from './state/Portfolios.js';
+import { ChartFiltersState } from './state/ChartFilters.js';
 
 /**
  * @class
@@ -35,6 +36,7 @@ export class State extends EventDispatcher {
         this._layerTree = null;
 
         this._portfolios = null;
+        this._chartFilters = null;
     }
 
     /**
@@ -105,6 +107,18 @@ export class State extends EventDispatcher {
             this._layerTree = new TreeRootState(this.rootMapGroup);
         }
         return this._layerTree;
+    }
+
+    /**
+     * The parts of the charts selected to filter the layers
+     * @type {ChartFiltersState}
+     */
+    get chartFilters() {
+        if (this._chartFilters == null) {
+            this._chartFilters = new ChartFiltersState();
+            this._chartFilters.addListener(this.dispatch.bind(this), 'chart.filters.changed');
+        }
+        return this._chartFilters;
     }
 
     /**

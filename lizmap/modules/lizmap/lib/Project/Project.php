@@ -1759,6 +1759,12 @@ class Project
             $config['dataviz']['theme'] = $theme;
         }
 
+        // A click on a chart filters its layer, when enabled in the administration
+        $modules = new \Lizmap\App\ModulesConfig();
+        if ($modules->isEnabledFor('chartFilter', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected())) {
+            $config['dataviz']['filter_on_click'] = true;
+        }
+
         // Tell that all the plots must only be displayed in the popup
         if ($countPlotOnlyChild === count($config['layers'])) {
             $config['dataviz']['location'] = 'only-popup';

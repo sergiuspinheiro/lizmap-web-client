@@ -2791,11 +2791,14 @@ window.lizMap = function() {
     }
 
     /**
-     *
-     * @param layername
-     * @param filter
+     * Filter a layer
+     * @param {string} layername - the layer name
+     * @param {?string} filter - the QGIS expression
+     * @param {?string} wmsFilter - the same filter for the WMS requests, when the expression can not be used:
+     *                              QGIS Server rejects $id in the FILTER parameter
+     * @returns {boolean} true
      */
-    function triggerLayerFilter (layername, filter) {
+    function triggerLayerFilter (layername, filter, wmsFilter = filter) {
         // Get layer information
         const layer = lizMap.mainLizmap.state.layersAndGroupsCollection.getLayerByName(layername);
         const layerWmsName = layer.wmsName;
@@ -2806,7 +2809,7 @@ window.lizMap = function() {
             var lfilter = null;
 
         }else{
-            var lfilter = layerWmsName + ':' + filter;
+            var lfilter = layerWmsName + ':' + (wmsFilter || filter);
         }
 
         if( !('request_params' in config.layers[layername]) ){
@@ -2828,6 +2831,10 @@ window.lizMap = function() {
         }).then(response => {
             return response.json();
         }).then(result => {
+            // The filter changed during the request: do not replace the last one
+            if (config.layers[layername]['request_params']['exp_filter'] !== filter) {
+                return;
+            }
             var filtertoken = result.token;
             // Add OpenLayers layer parameter
             config.layers[layername]['request_params']['filtertoken'] = filtertoken;
@@ -3202,8 +3209,8 @@ window.lizMap = function() {
          * @param layername
          * @param filter
          */
-        triggerLayerFilter: function (layername, filter) {
-            return triggerLayerFilter(layername, filter);
+        triggerLayerFilter: function (layername, filter, wmsFilter) {
+            return triggerLayerFilter(layername, filter, wmsFilter);
         },
 
         /**

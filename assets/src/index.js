@@ -33,6 +33,7 @@ import Message from './components/Message.js';
 import TypeAHead from './components/TypeAHead.js';
 import GroupPopupByLayer from './components/GroupPopupByLayer.js';
 import Panoramax from './components/Panoramax.js';
+import DatavizSummary from './components/DatavizSummary.js';
 import Catalog from './components/Catalog.js';
 import AiAssistant from './components/AiAssistant.js';
 import MapViews from './components/MapViews.js';
@@ -126,6 +127,7 @@ const definedCustomElements = () => {
     window.customElements.define('lizmap-typeahead', TypeAHead);
     window.customElements.define('lizmap-group-popup-layer', GroupPopupByLayer);
     window.customElements.define('lizmap-panoramax', Panoramax);
+    window.customElements.define('lizmap-dataviz-summary', DatavizSummary);
     window.customElements.define('lizmap-catalog', Catalog);
     window.customElements.define('lizmap-ai-assistant', AiAssistant);
     window.customElements.define('lizmap-mapviews', MapViews);
