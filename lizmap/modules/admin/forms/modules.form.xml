@@ -14,6 +14,10 @@
         <label locale="admin~modules.overlay.label"/>
         <help locale="admin~modules.overlay.help"/>
     </checkbox>
+    <checkbox ref="siteInfo" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.siteInfo.label"/>
+        <help locale="admin~modules.siteInfo.help"/>
+    </checkbox>
     <checkbox ref="aiAssistant" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.aiAssistant.label"/>
         <help locale="admin~modules.aiAssistant.help"/>
@@ -28,6 +32,9 @@
     <checkbox ref="overlayConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
+    <checkbox ref="siteInfoConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
     <input ref="catalogHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
@@ -35,6 +42,9 @@
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="overlayHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="siteInfoHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="aiAssistantHidden" type="string" maxlength="2000">
