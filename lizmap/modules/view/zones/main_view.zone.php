@@ -1,5 +1,7 @@
 <?php
 
+use Lizmap\App\ModulesConfig;
+
 /**
  * Construct the main view list.
  *
@@ -29,6 +31,7 @@ class main_viewZone extends jZone
         $this->_tpl->assign('allowUserAccountRequests', $services->allowUserAccountRequests);
 
         $maps = array();
+        $modules = new ModulesConfig();
 
         // Get repository data
         $repository = $this->param('repository');
@@ -103,7 +106,7 @@ class main_viewZone extends jZone
                             }
                         }
 
-                        $mrep->childItems[] = new lizmapMainViewItem(
+                        $mapItem = new lizmapMainViewItem(
                             $meta->getId(),
                             $meta->getTitle(),
                             $meta->getAbstract(),
@@ -119,6 +122,10 @@ class main_viewZone extends jZone
                             $wmtsGetCapabilitiesUrl,
                             $wfsGetCapabilitiesUrl
                         );
+                        if ($modules->isEnabledFor('siteInfo', $meta->getRepository(), $meta->getId(), jAuth::isConnected())) {
+                            $mapItem->siteInfoUrl = jUrl::get('view~siteinfo:index', array('repository' => $meta->getRepository(), 'project' => $meta->getId()));
+                        }
+                        $mrep->childItems[] = $mapItem;
                     }
                 }
 

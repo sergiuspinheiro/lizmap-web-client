@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dao xmlns="http://jelix.org/ns/dao/1.0">
+    <datasources>
+        <primarytable name="lizmap_alert_source" realname="lizmap_alert_source" primarykey="id" />
+    </datasources>
+    <record>
+        <property name="id" fieldname="id" datatype="serial" required="true"/>
+        <property name="repository" fieldname="repository" datatype="text" required="true"/>
+        <property name="project" fieldname="project" datatype="text" required="true"/>
+        <property name="layer" fieldname="layer" datatype="text" required="true"/>
+        <property name="label" fieldname="label" datatype="text" required="true"/>
+        <property name="lastRun" fieldname="last_run" datatype="datetime"/>
+        <property name="lastResult" fieldname="last_result" datatype="text"/>
+    </record>
+    <factory>
+        <method name="findAllByLabel" type="select">
+            <order>
+                <orderitem property="label" way="asc" />
+            </order>
+        </method>
+    </factory>
+</dao>

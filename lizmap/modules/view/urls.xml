@@ -5,6 +5,7 @@
     <url pathinfo="/metadata"       action="app:metadata"/>
 
     <url pathinfo="/map"       action="map:index"/> <!-- FIXME: repository is optional !? -> split into 2 actions-->
+    <url pathinfo="/siteinfo"       action="siteinfo:index"/>
     <url pathinfo="/media/:repository/:project"       action="media:getMedia"/>
     <url pathinfo="/media/:repository/:project/illustration"       action="media:illustration"/>
     <url pathinfo="/media/:repository/:project/css"       action="media:getCssFile"/>
