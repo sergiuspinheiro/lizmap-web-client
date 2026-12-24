@@ -17,6 +17,9 @@
       <tr><th>{ctrl_label 'catalog'}</th><td>{ctrl_control 'catalog'}</td><td>{ctrl_control 'catalogConnected'}</td><td>{ctrl_control 'catalogHidden'}</td></tr>
       <tr><th>{ctrl_label 'layerCompare'}</th><td>{ctrl_control 'layerCompare'}</td><td>{ctrl_control 'layerCompareConnected'}</td><td>{ctrl_control 'layerCompareHidden'}</td></tr>
       <tr><th>{ctrl_label 'overlay'}</th><td>{ctrl_control 'overlay'}</td><td>{ctrl_control 'overlayConnected'}</td><td>{ctrl_control 'overlayHidden'}</td></tr>
+      <tr><th>{ctrl_label 'siteInfo'}</th><td>{ctrl_control 'siteInfo'}</td><td>{ctrl_control 'siteInfoConnected'}</td><td>{ctrl_control 'siteInfoHidden'}</td></tr>
+      <tr><th>{ctrl_label 'alerts'}</th><td>{ctrl_control 'alerts'}</td><td>{ctrl_control 'alertsConnected'}</td><td>{ctrl_control 'alertsHidden'}</td></tr>
+      <tr><th>{ctrl_label 'participation'}</th><td>{ctrl_control 'participation'}</td><td>{ctrl_control 'participationConnected'}</td><td>{ctrl_control 'participationHidden'}</td></tr>
       <tr><th>{ctrl_label 'aiAssistant'}</th><td>{ctrl_control 'aiAssistant'}</td><td><span class="form-text">{@admin~modules.connectedOnly.ai@}</span></td><td>{ctrl_control 'aiAssistantHidden'}</td></tr>
     </tbody>
   </table>

@@ -1,5 +1,7 @@
 <?php
 
+use Lizmap\Alerts\AlertStore;
+use Lizmap\Participation\ParticipationStore;
 use Lizmap\Project\UnknownLizmapProjectException;
 use Lizmap\Server\Server;
 use LizmapAdmin\LandingContent;
@@ -186,6 +188,12 @@ class defaultCtrl extends jController
             }
         }
         $rep->body->assign('showHomeLink', false);
+        if (AlertStore::isVisible()) {
+            $rep->body->assign('alertsUrl', jUrl::get(AlertStore::isOpen() ? 'view~alert:index' : 'view~alert:manage'));
+        }
+        if (ParticipationStore::isVisible()) {
+            $rep->body->assign('participationUrl', jUrl::get('view~participation:index'));
+        }
 
         $lizUrls = array(
             'map' => jUrl::get('view~map:index'),

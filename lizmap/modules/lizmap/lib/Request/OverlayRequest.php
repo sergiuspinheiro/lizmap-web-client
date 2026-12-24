@@ -102,6 +102,26 @@ class OverlayRequest extends WFSRequest
     }
 
     /**
+     * The extent used to preselect the features, a bit larger than the area.
+     *
+     * The extent of a point is a polygon without area, which PostGIS does not
+     * intersect with anything, and the sides of an extent are not the same
+     * lines once in the CRS of the layer: without a margin, features covering
+     * the area would be missed. The area itself is then used to keep the features.
+     *
+     * @param list<float> $extent the extent of the area, in degrees
+     *
+     * @return list<float>
+     */
+    public static function searchExtent(array $extent)
+    {
+        list($xmin, $ymin, $xmax, $ymax) = $extent;
+        $margin = max(0.00001, ($xmax - $xmin) / 100, ($ymax - $ymin) / 100);
+
+        return array($xmin - $margin, $ymin - $margin, $xmax + $margin, $ymax + $margin);
+    }
+
+    /**
      * The features of the layer (TYPENAME parameter) intersecting the area.
      *
      * @param array{geometry: string, area: float, extent: list<float>} $area        the area, from area()
@@ -130,7 +150,7 @@ class OverlayRequest extends WFSRequest
         }
         $cnx = $qgisLayer->getDatasourceConnection();
         $params = $this->parameters();
-        $params['bbox'] = implode(',', $area['extent']);
+        $params['bbox'] = implode(',', self::searchExtent($area['extent']));
         $params['srsname'] = 'EPSG:4326';
         $where = $this->getWhereClause($cnx, $params);
         if ($where === false) {

@@ -20,6 +20,16 @@
           </a>
         </li>
         {/if}
+        {if isset($alertsUrl)}
+        <li class="alerts nav-item">
+          <a class="nav-link" href="{$alertsUrl|eschtml}"><span class="text"><b>{@view~default.alerts.title@}</b></span></a>
+        </li>
+        {/if}
+        {if isset($participationUrl)}
+        <li class="participation nav-item">
+          <a class="nav-link" href="{$participationUrl|eschtml}"><span class="text"><b>{@view~default.participation.title@}</b></span></a>
+        </li>
+        {/if}
         {include 'lizmap~user_menu'}
       </ul>
     </div>
