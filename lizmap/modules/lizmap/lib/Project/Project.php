@@ -2787,6 +2787,7 @@ class Project
         if ($modules->isEnabledFor('overlay', $this->getRepositoryKey(), $this->getKey(), $connected) && $this->getWfsLayerIds()) {
             $assistant = new \Lizmap\Ai\Assistant($modules->aiConfig());
             $tpl = new \jTpl();
+            $tpl->assign('withNeighbours', $modules->isEnabledFor('neighbours', $this->getRepositoryKey(), $this->getKey(), $connected));
             $tpl->assign('withAssistant', $assistant->isAllowed($connected) && $assistant->canSendFeatures() && $modules->isEnabledFor('aiAssistant', $this->getRepositoryKey(), $this->getKey(), $connected));
             $dockable[] = new \lizmapMapDockItem(
                 'overlay',

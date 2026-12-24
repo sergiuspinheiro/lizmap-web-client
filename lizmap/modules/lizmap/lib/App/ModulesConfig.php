@@ -26,13 +26,16 @@ class ModulesConfig
     public const FILE = 'lizmapModules.ini.php';
 
     /** The optional modules */
-    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'aiAssistant');
+    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'aiAssistant');
 
     /** The modules disabled until the administrator enables them */
-    public const DISABLED_BY_DEFAULT = array('siteInfo', 'alerts', 'participation', 'stories', 'chartFilter');
+    public const DISABLED_BY_DEFAULT = array('neighbours', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter');
 
     /** The modules that can be kept for the connected users: the AI assistant has its own setting, allowAnonymous */
-    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter');
+    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter');
+
+    /** The modules kept for the connected users until the administrator opens them: they list personal data */
+    public const CONNECTED_ONLY_BY_DEFAULT = array('neighbours');
 
     /** Settings of the AI assistant editable in the administration */
     public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay');
@@ -147,7 +150,7 @@ class ModulesConfig
             return false;
         }
 
-        return self::bool($this->read()['modulesConnectedOnly'][$module] ?? null, false);
+        return self::bool($this->read()['modulesConnectedOnly'][$module] ?? null, in_array($module, self::CONNECTED_ONLY_BY_DEFAULT, true));
     }
 
     /**

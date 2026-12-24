@@ -38,6 +38,9 @@ class overlayCtrl extends jController
     /** Maximum number of analyses of a user by hour */
     protected const MAX_ANALYSES_PER_HOUR = 120;
 
+    /** Maximum number of features of a list of neighbours */
+    protected const MAX_NEIGHBOURS = 2000;
+
     /** Maximum number of exports by user (or address) and hour */
     protected const MAX_EXPORTS_PER_HOUR = 60;
 
@@ -61,6 +64,64 @@ class overlayCtrl extends jController
             return $this->error($rep, $overlay['error'][0], $overlay['error'][1]);
         }
         $rep->data = $overlay;
+
+        return $rep;
+    }
+
+    /**
+     * The features of a layer near a place: the neighbours of a parcel.
+     *
+     * Parameters (POST): repository, project, geometries (JSON list of GeoJSON
+     * geometries in EPSG:4326), distance (meters), layer (layer name) and
+     * whole (1 to measure from the whole parcel under the geometries).
+     *
+     * @return jResponseJson
+     */
+    public function neighbours()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $project = $this->requestProject();
+        if (is_array($project)) {
+            return $this->error($rep, $project['error'][0], $project['error'][1]);
+        }
+        if (!(new ModulesConfig())->isEnabledFor('neighbours', $project->getRepositoryKey(), $project->getKey(), jAuth::isConnected())) {
+            return $this->error($rep, 404, 'The list of neighbours is not enabled');
+        }
+        $distance = $this->param('distance', '');
+        if (!is_numeric($distance) || $distance < 0 || $distance > self::MAX_BUFFER) {
+            return $this->error($rep, 400, 'The distance must be between 0 and '.self::MAX_BUFFER.' m');
+        }
+        $layer = $project->findLayerByName((string) $this->param('layer'));
+        if (!$layer) {
+            return $this->error($rep, 400, 'Unknown layer');
+        }
+        $geometries = $this->requestGeometries();
+        if (isset($geometries['error'])) {
+            return $this->error($rep, $geometries['error'][0], $geometries['error'][1]);
+        }
+
+        // Release the PHP session lock during the query
+        session_write_close();
+        $request = new OverlayRequest($project, array(
+            'SERVICE' => 'WFS',
+            'VERSION' => '1.0.0',
+            'REQUEST' => 'GetFeature',
+            'TYPENAME' => str_replace(' ', '_', empty($layer->shortname) ? $layer->name : $layer->shortname),
+            'OUTPUTFORMAT' => 'GeoJSON',
+        ), lizmap::getServices());
+
+        try {
+            $result = $request->neighbours($geometries, (float) $distance, $this->param('whole') === '1', self::MAX_NEIGHBOURS);
+        } catch (\Exception $e) {
+            jLog::logEx($e, 'error');
+            $result = array('status' => 'error');
+        }
+        $rep->data = $result + array(
+            'map' => $project->getTitle(),
+            'title' => $layer->title ?? $layer->name,
+            'distance' => (float) $distance,
+        );
 
         return $rep;
     }
@@ -438,17 +499,12 @@ class overlayCtrl extends jController
     }
 
     /**
-     * The overlay of the requested area and layers.
+     * The geometries of a request, after the count of the analyses of the user.
      *
-     * @return array the area and the layers, or error: [HTTP code, message]
+     * @return array the GeoJSON geometries, or error: [HTTP code, message]
      */
-    protected function overlay()
+    protected function requestGeometries()
     {
-        $project = $this->requestProject();
-        if (is_array($project)) {
-            return $project;
-        }
-
         $geometries = json_decode((string) $this->param('geometries', '[]'), true);
         if (!is_array($geometries) || count($geometries) === 0 || count($geometries) > 50) {
             return array('error' => array(400, 'Draw the area first'));
@@ -470,6 +526,26 @@ class overlayCtrl extends jController
         );
         if ($limit !== null) {
             return array('error' => array(429, 'Too many analyses, try again later'));
+        }
+
+        return $geometries;
+    }
+
+    /**
+     * The overlay of the requested area and layers.
+     *
+     * @return array the area and the layers, or error: [HTTP code, message]
+     */
+    protected function overlay()
+    {
+        $project = $this->requestProject();
+        if (is_array($project)) {
+            return $project;
+        }
+
+        $geometries = $this->requestGeometries();
+        if (isset($geometries['error'])) {
+            return $geometries;
         }
         $buffer = (float) $this->param('buffer', 0);
         if ($buffer < 0 || $buffer > self::MAX_BUFFER) {

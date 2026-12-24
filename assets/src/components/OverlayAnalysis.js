@@ -15,6 +15,8 @@ import { fromCircle } from 'ol/geom/Polygon.js';
 import { transformExtent } from 'ol/proj.js';
 import WKT from 'ol/format/WKT.js';
 import { Utils } from '../modules/Utils.js';
+import { toCsv } from '../modules/utils/Csv.js';
+import './NeighbourList.js';
 import { getPrintLayersParameters } from '../modules/PrintLayers.js';
 import { Circle as CircleStyle, Fill, Stroke, Style } from 'ol/style.js';
 
@@ -88,11 +90,13 @@ export default class OverlayAnalysis extends HTMLElement {
                 digitizing.toggleVisibility(true);
                 this._areaLayer.setVisible(this._showArea);
                 this._featuresLayer.setVisible(true);
+                this._neighbours?.setVisible(true);
             } else {
                 digitizing.toolSelected = 'deactivate';
                 digitizing.toggleVisibility(false);
                 this._areaLayer.setVisible(false);
                 this._featuresLayer.setVisible(false);
+                this._neighbours?.setVisible(false);
             }
         };
         lizMap.events.on({
@@ -345,10 +349,12 @@ export default class OverlayAnalysis extends HTMLElement {
         this._ai = { loading: false, data: null, error: null };
         this._areaLayer.getSource().clear();
         this._clearShown();
+        this._neighbours?.clear();
         mainLizmap.digitizing.eraseAll?.();
         this._geometries = 0;
         this._runKey = null;
-        this._sections = new Set(['area', 'themes']);
+        // The list of neighbours stays open: another place is often drawn after
+        this._sections = new Set(['area', 'themes', ...(this._sections.has('neighbours') ? ['neighbours'] : [])]);
         this._render();
     }
 
@@ -683,16 +689,7 @@ export default class OverlayAnalysis extends HTMLElement {
                 }
             });
         }
-        // A text read as a formula by a spreadsheet is kept as text; the numbers stay numbers
-        const cell = value => {
-            let text = String(value ?? '');
-            if (typeof value !== 'number' && /^[=+\-@\t\r]/.test(text)) {
-                text = "'" + text;
-            }
-            return '"' + text.replace(/"/g, '""') + '"';
-        };
-        const csv = rows.map(row => row.map(cell).join(';')).join('\r\n');
-        this._download(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }), 'analise_sobreposicoes.csv');
+        this._download(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }), 'analise_sobreposicoes.csv');
     }
 
     _toggle(node, checked) {
@@ -1006,6 +1003,20 @@ export default class OverlayAnalysis extends HTMLElement {
             ${this._loading ? html`<p class="catalog-loading">${lizDict['overlay.running']}</p>` : ''}
             ${this._error ? html`<div class="catalog-error"><p>${this._error}</p></div>` : ''}
             ${this._resultTemplate()}
+            ${this.hasAttribute('neighbours-url') ? html`<div class="accordion overlay-sections">
+                ${this._sectionTemplate('neighbours', lizDict['neighbours.title'], 'icon-home', '', html`
+                    <lizmap-neighbour-list url=${this.getAttribute('neighbours-url')} .layers=${this._leaves(this._tree).filter(leaf => leaf.geometryType)}
+                        .drawnGeometries=${() => { this._ensureContext(); return this._drawnGeometries(); }}></lizmap-neighbour-list>`)}
+            </div>` : ''}
         </div>`, this);
+        // Its list depends on the drawing
+        this._neighbours?.refresh();
+    }
+
+    /**
+     * @returns {import('./NeighbourList.js').default|null} the list of neighbours, if it is enabled
+     */
+    get _neighbours() {
+        return this.querySelector('lizmap-neighbour-list');
     }
 }

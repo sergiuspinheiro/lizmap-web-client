@@ -14,6 +14,10 @@
         <label locale="admin~modules.overlay.label"/>
         <help locale="admin~modules.overlay.help"/>
     </checkbox>
+    <checkbox ref="neighbours" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.neighbours.label"/>
+        <help locale="admin~modules.neighbours.help"/>
+    </checkbox>
     <checkbox ref="siteInfo" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.siteInfo.label"/>
         <help locale="admin~modules.siteInfo.help"/>
@@ -48,6 +52,9 @@
     <checkbox ref="overlayConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
+    <checkbox ref="neighboursConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
     <checkbox ref="siteInfoConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
@@ -70,6 +77,9 @@
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="overlayHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="neighboursHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="siteInfoHidden" type="string" maxlength="2000">

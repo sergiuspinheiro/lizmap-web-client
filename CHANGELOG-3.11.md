@@ -14,6 +14,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Added
 
+* List of neighbours: in the overlay analysis, from a parcel clicked, drawn or selected, the features of a layer up to a distance, to print or in CSV. Enabled in the administration, and kept for the connected users by default
 * Story maps: pages telling a story in steps, each one with a view of a Lizmap map, enabled in the administration and written in an editor by the groups with the new right "Write story maps"
 * Public participation: the visitors write about a place of a map, and their contribution is public only after the moderation, with an answer. Enabled in the administration, managed by the groups with the new right "Manage the participations and moderate the contributions", with an export in CSV and GeoJSON
 * Alerts by email: a visitor chooses a zone and themes, confirms by email, and receives the features added there since. Enabled in the administration, the layers are chosen by the groups with the new right "Manage the alerts by email", and the emails are sent by the command `alerts:send`

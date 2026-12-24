@@ -80,4 +80,102 @@ class OverlayRequestTest extends TestCase
             array('type' => 'Point', 'coordinates' => array(2, 2)),
         )));
     }
+
+    public function testNeighbours()
+    {
+        $cnx = new class {
+            public $queries = array();
+
+            public function quote($text)
+            {
+                return "'".str_replace("'", "''", $text)."'";
+            }
+
+            public function encloseName($name)
+            {
+                return '"'.$name.'"';
+            }
+
+            public function query($sql)
+            {
+                $this->queries[] = $sql;
+                $extent = array('xmin' => 1, 'ymin' => 2, 'xmax' => 3, 'ymax' => 4);
+                if (count($this->queries) === 1) {
+                    $records = array((object) ($extent + array('geojson' => '{"type":"Point"}', 'area' => '0')));
+                } elseif (count($this->queries) === 2) {
+                    $records = array((object) ($extent + array('origin' => '0101', 'geojson' => '{"type":"Polygon"}')));
+                } else {
+                    $records = array(
+                        (object) array('name' => 'start', 'lizmap_distance' => '0', 'lizmap_own' => 't', 'lizmap_geojson' => null),
+                        (object) array('name' => 'near', 'lizmap_distance' => '3.14', 'lizmap_own' => 'f', 'lizmap_geojson' => '{"type":"Polygon"}'),
+                        (object) array('name' => 'far', 'lizmap_distance' => '9', 'lizmap_own' => 'f', 'lizmap_geojson' => null),
+                    );
+                }
+
+                return new class($records) extends ArrayIterator {
+                    public function fetch()
+                    {
+                        return $this->current();
+                    }
+                };
+            }
+        };
+        $request = new class($cnx) extends OverlayRequest {
+            public function __construct($cnx)
+            {
+                $this->qgisLayer = new class($cnx) {
+                    protected $cnx;
+
+                    public function __construct($cnx)
+                    {
+                        $this->cnx = $cnx;
+                    }
+
+                    public function getDatasourceConnection()
+                    {
+                        return $this->cnx;
+                    }
+
+                    public function getSrid()
+                    {
+                        return 3763;
+                    }
+                };
+                $this->datasource = (object) array('table' => '"parcels"', 'geocol' => 'geom');
+            }
+
+            protected function openLayer()
+            {
+                return 'ok';
+            }
+
+            protected function publishedFields()
+            {
+                return array(array('name' => 'name', 'alias' => 'Name'));
+            }
+
+            protected function extentWhere($cnx, array $extent)
+            {
+                return ' WHERE "login" = \'me\'';
+            }
+        };
+
+        $result = $request->neighbours(array(array('type' => 'Point', 'coordinates' => array(-9.2, 39.3))), 10, true, 2);
+        $this->assertEquals('ok', $result['status']);
+        $this->assertTrue($result['truncated']);
+        $this->assertCount(2, $result['features']);
+        $this->assertTrue($result['features'][0]['own']);
+        $this->assertFalse($result['features'][1]['own']);
+        $this->assertEquals(3.1, $result['features'][1]['distance']);
+        $this->assertEquals(array('name' => 'near'), $result['features'][1]['properties']);
+        // The filters of the user apply to the starting parcels and to the neighbours
+        $this->assertStringContainsString('FROM "parcels" WHERE "login" = \'me\'', $cnx->queries[1]);
+        $this->assertStringContainsString('FROM "parcels" WHERE "login" = \'me\'', $cnx->queries[2]);
+        $this->assertStringContainsString('UNION ALL', $cnx->queries[1]);
+
+        // Only from the geometries drawn
+        $cnx->queries = array();
+        $request->neighbours(array(array('type' => 'Point', 'coordinates' => array(-9.2, 39.3))), 10, false);
+        $this->assertStringNotContainsString('UNION ALL', $cnx->queries[1]);
+    }
 }

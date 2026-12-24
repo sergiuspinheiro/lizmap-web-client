@@ -36,6 +36,9 @@ class ModulesConfigTest extends TestCase
         $this->assertTrue($config->isEnabled('catalog'));
         $this->assertTrue($config->isEnabled('layerCompare'));
         // Disabled until the administrator enables it
+        $this->assertFalse($config->isEnabled('neighbours'));
+        $this->assertTrue($config->isConnectedOnly('neighbours'));
+        $this->assertFalse($config->isConnectedOnly('overlay'));
         $this->assertFalse($config->isEnabled('siteInfo'));
         $this->assertFalse($config->isEnabled('alerts'));
         $this->assertFalse($config->isEnabled('participation'));
