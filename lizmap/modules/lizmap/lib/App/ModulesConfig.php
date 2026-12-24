@@ -309,27 +309,16 @@ class ModulesConfig
             return self::bool($value, $default) ? 'on' : 'off';
         };
 
-        return array(
-            'catalog' => $this->isEnabled('catalog') ? 'on' : 'off',
-            'layerCompare' => $this->isEnabled('layerCompare') ? 'on' : 'off',
-            'overlay' => $this->isEnabled('overlay') ? 'on' : 'off',
-            'siteInfo' => $this->isEnabled('siteInfo') ? 'on' : 'off',
-            'alerts' => $this->isEnabled('alerts') ? 'on' : 'off',
-            'stories' => $this->isEnabled('stories') ? 'on' : 'off',
-            'aiAssistant' => $this->isEnabled('aiAssistant') ? 'on' : 'off',
-            'catalogConnected' => $this->isConnectedOnly('catalog') ? 'on' : 'off',
-            'layerCompareConnected' => $this->isConnectedOnly('layerCompare') ? 'on' : 'off',
-            'overlayConnected' => $this->isConnectedOnly('overlay') ? 'on' : 'off',
-            'siteInfoConnected' => $this->isConnectedOnly('siteInfo') ? 'on' : 'off',
-            'alertsConnected' => $this->isConnectedOnly('alerts') ? 'on' : 'off',
-            'storiesConnected' => $this->isConnectedOnly('stories') ? 'on' : 'off',
-            'catalogHidden' => implode(', ', $this->hiddenIn('catalog')),
-            'layerCompareHidden' => implode(', ', $this->hiddenIn('layerCompare')),
-            'overlayHidden' => implode(', ', $this->hiddenIn('overlay')),
-            'siteInfoHidden' => implode(', ', $this->hiddenIn('siteInfo')),
-            'alertsHidden' => implode(', ', $this->hiddenIn('alerts')),
-            'storiesHidden' => implode(', ', $this->hiddenIn('stories')),
-            'aiAssistantHidden' => implode(', ', $this->hiddenIn('aiAssistant')),
+        $modules = array();
+        foreach (self::MODULES as $module) {
+            $modules[$module] = $this->isEnabled($module) ? 'on' : 'off';
+            $modules[$module.'Hidden'] = implode(', ', $this->hiddenIn($module));
+        }
+        foreach (self::CONNECTED_ONLY_MODULES as $module) {
+            $modules[$module.'Connected'] = $this->isConnectedOnly($module) ? 'on' : 'off';
+        }
+
+        return $modules + array(
             'provider' => array_key_exists((string) ($ai['provider'] ?? ''), \Lizmap\Ai\Assistant::PROVIDERS)
                 ? $ai['provider'] : \Lizmap\Ai\Assistant::DEFAULT_PROVIDER,
             'model' => (string) ($ai['model'] ?? ''),

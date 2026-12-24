@@ -48,6 +48,26 @@ class ModulesConfigTest extends TestCase
         $this->assertFalse($config->hasApiKey());
     }
 
+    public function testFormValuesOfEveryModule(): void
+    {
+        $config = $this->config();
+        $this->assertEquals(array(), $config->save(array(
+            'provider' => 'ollama',
+            'modules' => array_fill_keys(ModulesConfig::MODULES, true),
+            'connectedOnly' => array_fill_keys(ModulesConfig::CONNECTED_ONLY_MODULES, true),
+            'hiddenIn' => array_fill_keys(ModulesConfig::MODULES, 'repo/map'),
+        )));
+        // Without its values, the form would disable the module when it is saved
+        $values = $this->config()->formValues();
+        foreach (ModulesConfig::MODULES as $module) {
+            $this->assertEquals('on', $values[$module] ?? null, $module);
+            $this->assertEquals('repo/map', $values[$module.'Hidden'] ?? null, $module);
+        }
+        foreach (ModulesConfig::CONNECTED_ONLY_MODULES as $module) {
+            $this->assertEquals('on', $values[$module.'Connected'] ?? null, $module);
+        }
+    }
+
     public function testInvalidValues(): void
     {
         $errors = $this->config()->save(array(
