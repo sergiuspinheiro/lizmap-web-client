@@ -54,4 +54,12 @@ class LayerStatisticsTest extends TestCase
         $this->assertEquals(3, $data['features']);
         $this->assertEquals('abcde…', $data['fields'][0]['top'][0]['value']);
     }
+
+    public function testTextValues(): void
+    {
+        $statistics = new LayerStatistics(1, 5);
+        $statistics->add(array('name' => 'a', 'code' => '12', 'area' => 3));
+        $statistics->add(array('name' => 'b', 'code' => 'too long', 'area' => 4));
+        $this->assertSame(array('name' => array('a', 'b'), 'code' => array('12'), 'area' => array()), $statistics->textValues());
+    }
 }

@@ -13,6 +13,7 @@ import { MapRootState } from './state/MapLayer.js';
 import { TreeRootState } from './state/LayerTree.js';
 import { PortfoliosState } from './state/Portfolios.js';
 import { ChartFiltersState } from './state/ChartFilters.js';
+import { QuestionFiltersState } from './state/QuestionFilters.js';
 
 /**
  * @class
@@ -37,6 +38,7 @@ export class State extends EventDispatcher {
 
         this._portfolios = null;
         this._chartFilters = null;
+        this._questionFilters = null;
     }
 
     /**
@@ -119,6 +121,18 @@ export class State extends EventDispatcher {
             this._chartFilters.addListener(this.dispatch.bind(this), 'chart.filters.changed');
         }
         return this._chartFilters;
+    }
+
+    /**
+     * The filters of the layers asked with a question to the AI assistant
+     * @type {QuestionFiltersState}
+     */
+    get questionFilters() {
+        if (this._questionFilters == null) {
+            this._questionFilters = new QuestionFiltersState();
+            this._questionFilters.addListener(this.dispatch.bind(this), 'question.filter.changed');
+        }
+        return this._questionFilters;
     }
 
     /**

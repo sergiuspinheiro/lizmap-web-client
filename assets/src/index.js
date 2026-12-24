@@ -36,6 +36,7 @@ import Panoramax from './components/Panoramax.js';
 import DatavizSummary from './components/DatavizSummary.js';
 import Catalog from './components/Catalog.js';
 import AiAssistant from './components/AiAssistant.js';
+import AiFilter from './components/AiFilter.js';
 import MapViews from './components/MapViews.js';
 import CatalogTable from './components/CatalogTable.js';
 import { initDockResizer } from './modules/DockResizer.js';
@@ -130,6 +131,7 @@ const definedCustomElements = () => {
     window.customElements.define('lizmap-dataviz-summary', DatavizSummary);
     window.customElements.define('lizmap-catalog', Catalog);
     window.customElements.define('lizmap-ai-assistant', AiAssistant);
+    window.customElements.define('lizmap-ai-filter', AiFilter);
     window.customElements.define('lizmap-mapviews', MapViews);
     window.customElements.define('lizmap-catalog-table', CatalogTable);
     window.customElements.define('lizmap-feature-button', FeatureButton);

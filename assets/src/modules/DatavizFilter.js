@@ -6,6 +6,7 @@
  */
 
 import { combineFilters } from './filter/FilterExpression.js';
+import { getLayerFilter, setLayerFilter } from './filter/LayerFilter.js';
 import {
     getCategoryField, getSelectionFromPoints, getSelectionLabel, getTraceCategories, isSelected
 } from './filter/ChartSelection.js';
@@ -45,7 +46,7 @@ export default class DatavizFilter {
         /**
          * The filter of the layer without the one of the charts, by layer name:
          * the expression, and the one of the WMS requests
-         * @type {Map<string, {expression: ?string, wms: ?string}>}
+         * @type {Map<string, import('./filter/LayerFilter.js').LayerFilter>}
          */
         this._otherFilters = new Map();
         /**
@@ -140,6 +141,15 @@ export default class DatavizFilter {
     }
 
     /**
+     * The filter that a layer has without the one of its charts
+     * @param {string} layerName - the layer name
+     * @returns {?import('./filter/LayerFilter.js').LayerFilter} the filter, null if the charts do not filter the layer
+     */
+    getOtherFilter(layerName) {
+        return this._otherFilters.get(layerName) ?? null;
+    }
+
+    /**
      * Count the features of a layer, with its current filter
      * @param {string} layerName - the layer name
      * @returns {Promise<{total: number, inMap: ?number}>} the number of features of the layer, and the ones
@@ -159,7 +169,7 @@ export default class DatavizFilter {
             }
             return number;
         };
-        const filter = this._getLayerFilter(layerName);
+        const filter = getLayerFilter(this._lizmap3, this._layers, layerName).expression;
         const options = filter ? { EXP_FILTER: filter } : {};
         if (config.geometryType === 'none') {
             return { total: await count(options), inMap: null };
@@ -177,35 +187,6 @@ export default class DatavizFilter {
      */
     _getLayerName(plot) {
         return this._lizmap3.getLayerConfigById(plot.layer_id)?.[0] ?? null;
-    }
-
-    /**
-     * Get the filter of a layer, whatever the tool which set it
-     * @param {string} layerName - the layer name
-     * @returns {?string} the current filter of the layer
-     * @private
-     */
-    _getLayerFilter(layerName) {
-        return this._lizmap3.config.layers[layerName].request_params?.exp_filter
-            || this._layers.getLayerByName(layerName).expressionFilter
-            || null;
-    }
-
-    /**
-     * Keep the current filter of a layer, set by another tool
-     * @param {string} layerName - the layer name
-     * @private
-     */
-    _keepOtherFilter(layerName) {
-        const expression = this._getLayerFilter(layerName);
-        // The attribute table writes the primary key in the filter of the WMS
-        // requests, as QGIS Server rejects $id. The layer name can be before it.
-        const prefix = `${this._layers.getLayerByName(layerName).wmsName}:`;
-        let wms = this._lizmap3.config.layers[layerName].request_params?.filter || expression;
-        if (wms?.startsWith(prefix)) {
-            wms = wms.substring(prefix.length);
-        }
-        this._otherFilters.set(layerName, { expression, wms });
     }
 
     /**
@@ -297,7 +278,7 @@ export default class DatavizFilter {
     _apply(layerName) {
         // First selection: keep the filter that the layer already has
         if (!this._otherFilters.has(layerName)) {
-            this._keepOtherFilter(layerName);
+            this._otherFilters.set(layerName, getLayerFilter(this._lizmap3, this._layers, layerName));
         }
         const otherFilter = this._otherFilters.get(layerName);
         const chartsFilter = this._chartFilters.getExpression(layerName);
@@ -315,21 +296,7 @@ export default class DatavizFilter {
             }
         }
 
-        if (filter !== null) {
-            // The attribute table also keeps the filter of the WMS requests
-            const params = this._lizmap3.config.layers[layerName].request_params;
-            if (params?.filter) {
-                params.filter = `${this._layers.getLayerByName(layerName).wmsName}:${wmsFilter}`;
-            }
-            this._lizmap3.triggerLayerFilter(layerName, filter, wmsFilter);
-            return;
-        }
-        this._lizmap3.deactivateMaplayerFilter(layerName);
-        this._lizmap3.events.triggerEvent('layerFilterParamChanged', {
-            featureType: layerName,
-            filter: null,
-            updateDrawing: false,
-        });
+        setLayerFilter(this._lizmap3, this._layers, layerName, { expression: filter, wms: wmsFilter });
     }
 
     /**
@@ -342,11 +309,11 @@ export default class DatavizFilter {
         if (!this._chartFilters.isFiltered(layerName)) {
             return;
         }
-        const filter = this._getLayerFilter(layerName);
+        const filter = getLayerFilter(this._lizmap3, this._layers, layerName).expression;
         if (filter === this._appliedFilters.get(layerName)) {
             return;
         }
-        this._keepOtherFilter(layerName);
+        this._otherFilters.set(layerName, getLayerFilter(this._lizmap3, this._layers, layerName));
         this._apply(layerName);
     }
 }

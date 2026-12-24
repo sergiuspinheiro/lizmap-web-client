@@ -13,6 +13,7 @@
  */
 use Lizmap\Ai\Assistant;
 use Lizmap\Ai\AssistantException;
+use Lizmap\Ai\FeatureFilter;
 use Lizmap\Ai\FeatureLocator;
 use Lizmap\Ai\FeatureSample;
 use Lizmap\Ai\LayerStatistics;
@@ -418,6 +419,154 @@ class catalogCtrl extends jController
     }
 
     /**
+     * Filter a layer of a map with a question in natural language.
+     *
+     * Parameters (POST): repository, project, layer (layer name) and q (question).
+     * The assistant only chooses fields, operators and values: they are checked, then
+     * the expression is built here and tried on the layer, with the rights of the user.
+     *
+     * @return jResponseJson
+     */
+    public function filter()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $assistant = $this->getAssistant();
+        // The assistant can be hidden in some maps
+        if (!(new ModulesConfig())->isEnabledFor('aiAssistant', $this->param('repository'), $this->param('project'), jAuth::isConnected())) {
+            return $this->error($rep, 404, 'The AI assistant is not enabled');
+        }
+        $question = trim((string) $this->param('q', ''));
+        if ($question === '' || mb_strlen($question) > 500) {
+            return $this->error($rep, 400, 'The question must have 1 to 500 characters');
+        }
+        list($project, $layer) = $this->requestedLayer();
+        $fields = $layer ? $this->filterFields($project, $layer) : array();
+        if (count($fields) === 0) {
+            return $this->error($rep, 404, 'Unknown layer');
+        }
+        if ($error = $this->checkAssistant($assistant)) {
+            return $this->error($rep, $error[0], $error[1]);
+        }
+        // A local model without GPU can take minutes to answer
+        set_time_limit(330);
+        // The other requests of the user must not wait for the answer
+        session_write_close();
+
+        // Read in any case, to correct the case and the accents of the values given by the
+        // assistant, but sent to it only when it is allowed
+        $local = $assistant->provider() === 'ollama';
+        $statistics = $this->readStatistics($project, $layer, $assistant->maxFeatures(), new LayerStatistics(
+            $local ? 6 : 15,
+            60,
+            $assistant->canSendFeatures() ? 1 : 3,
+        ));
+
+        try {
+            $answer = $assistant->filterConditions(
+                $layer['title'],
+                $fields,
+                $statistics && $assistant->canAnalyse() ? $statistics->toArray() : null,
+                $question,
+                jLocale::getCurrentLocale(),
+                date('Y-m-d'),
+            );
+            $qgisLayer = $project->getLayer($project->findLayerByName($layer['name'])->id);
+            $filter = new FeatureFilter($fields, $statistics ? $statistics->textValues() : array(), $qgisLayer->getProvider() === 'postgres');
+            $rep->data = array('filter' => $filter->build($answer), 'note' => $answer['note'], 'count' => null);
+            if ($rep->data['filter'] !== null) {
+                $rep->data['count'] = $this->countFeatures($project, $layer, $rep->data['filter']['expression']);
+                if ($rep->data['count'] === null) {
+                    throw new AssistantException('The filter given by the AI assistant is refused by the layer', 422);
+                }
+            }
+        } catch (AssistantException $e) {
+            return $this->assistantError($rep, $e);
+        }
+
+        return $rep;
+    }
+
+    /**
+     * The fields of a layer published in WFS, to filter it.
+     *
+     * @param \Lizmap\Project\Project $project the project
+     * @param array                   $layer   the layer, from projectLayers()
+     *
+     * @return list<array{name: string, alias: string, type: string}> the fields, none if the user cannot read the layer
+     */
+    protected function filterFields($project, $layer)
+    {
+        $lizmapLayer = $project->findLayerByName($layer['name']);
+        $qgisLayer = $lizmapLayer ? $project->getLayer($lizmapLayer->id) : null;
+        if (!$qgisLayer instanceof qgisVectorLayer) {
+            return array();
+        }
+
+        try {
+            $response = (new WFSRequest($project, array(
+                'SERVICE' => 'WFS',
+                'VERSION' => '1.0.0',
+                'REQUEST' => 'DescribeFeatureType',
+                'TYPENAME' => $layer['typeName'],
+                'OUTPUTFORMAT' => 'JSON',
+            ), lizmap::getServices()))->process();
+        } catch (Throwable $e) {
+            jLog::logEx($e, 'error');
+
+            return array();
+        }
+        $description = $response->getCode() < 400 ? json_decode($response->getBodyAsString(), true) : null;
+        if (!is_array($description) || empty($description['types'])) {
+            return array();
+        }
+
+        $aliases = $qgisLayer->getAliasFields();
+        $fields = array();
+        foreach ($qgisLayer->getWfsFields() as $name) {
+            // QGIS Server writes the names of the fields without spaces
+            $type = $description['types'][$name] ?? ($description['types'][str_replace(' ', '_', $name)] ?? null);
+            if ($type === null || $type === '' || str_starts_with($type, 'gml:')) {
+                continue;
+            }
+            $fields[] = array(
+                'name' => $name,
+                'alias' => (string) (($aliases[$name] ?? '') ?: $name),
+                'type' => FeatureFilter::fieldType($type),
+            );
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Count the features of a layer the user can see, with a filter.
+     *
+     * @param \Lizmap\Project\Project $project    the project
+     * @param array                   $layer      the layer, from projectLayers()
+     * @param string                  $expression the filter
+     *
+     * @return null|int the number of features, null if the filter is refused
+     */
+    protected function countFeatures($project, $layer, $expression)
+    {
+        try {
+            $response = (new WFSRequest($project, WFSRequest::buildGetFeatureHitsParameters($layer['typeName'], array(
+                'EXP_FILTER' => $expression,
+            )), lizmap::getServices()))->process();
+        } catch (Throwable $e) {
+            jLog::logEx($e, 'error');
+
+            return null;
+        }
+        if ($response->getCode() >= 400 || !preg_match('/numberOfFeatures"?\s*[=:]\s*"?(\d+)/', $response->getBodyAsString(), $matches)) {
+            return null;
+        }
+
+        return (int) $matches[1];
+    }
+
+    /**
      * @return Assistant
      */
     protected function getAssistant()
@@ -772,6 +921,23 @@ class catalogCtrl extends jController
      */
     protected function layerStatistics($project, $layer, $maxFeatures)
     {
+        $statistics = $this->readStatistics($project, $layer, $maxFeatures, new LayerStatistics());
+
+        return $statistics ? $statistics->toArray() : null;
+    }
+
+    /**
+     * Read the attributes of a layer with WFS.
+     *
+     * @param \Lizmap\Project\Project $project
+     * @param array                   $layer
+     * @param int                     $maxFeatures
+     * @param LayerStatistics         $statistics  the statistics to fill
+     *
+     * @return null|LayerStatistics the statistics, or null if the features cannot be read
+     */
+    protected function readStatistics($project, $layer, $maxFeatures, $statistics)
+    {
         $params = array(
             'SERVICE' => 'WFS',
             'VERSION' => '1.0.0',
@@ -789,10 +955,9 @@ class catalogCtrl extends jController
                 return null;
             }
             $features = FeatureStream::fromResponse($result);
-            $statistics = new LayerStatistics();
             $statistics->addFeatures($features, $maxFeatures);
 
-            return $statistics->toArray();
+            return $statistics;
         } catch (\Throwable $e) {
             jLog::logEx($e, 'error');
 

@@ -32,6 +32,7 @@ import Tooltip from './Tooltip.js';
 import LocateByLayer from './LocateByLayer.js';
 import GroupPopupByLayer from './GroupPopupByLayer.js';
 import DatavizFilter from './DatavizFilter.js';
+import QuestionFilter from './QuestionFilter.js';
 import Panoramax from './Panoramax.js';
 
 import WMSCapabilities from 'ol/format/WMSCapabilities.js';
@@ -208,6 +209,10 @@ export default class Lizmap {
                             this.state.map, this.wfs, this.lizmap3
                         );
                     }
+                    this.questionFilter = new QuestionFilter(
+                        this.state.questionFilters, this.state.layersAndGroupsCollection,
+                        this.initialConfig.vectorLayerFeatureTypeList, this.map, this.wfs, this.lizmap3, this.datavizFilter
+                    );
                     if (this.initialConfig.options.panoramax) {
                         this.panoramax = new Panoramax(this.map, this.initialConfig.options, this.lizmap3);
                     }

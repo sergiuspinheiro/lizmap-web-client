@@ -11,6 +11,7 @@ import { html, render } from 'lit-html';
 import ImageLayer from 'ol/layer/Image.js';
 import ImageWMS from 'ol/source/ImageWMS.js';
 import { transformExtent } from 'ol/proj.js';
+import { assistantErrorTemplate, postAssistant } from '../modules/Assistant.js';
 import { openCatalogTable } from './CatalogTable.js';
 import { SERVICE_TYPES, readService, createLayer, serviceBaseUrl, serviceStyles, withParams } from '../modules/ExternalServices.js';
 import { base64png } from '../modules/state/SymbologyIcons.js';
@@ -213,27 +214,6 @@ export default class Catalog extends HTMLElement {
     }
 
     /**
-     * POST a form to the assistant
-     * @param {string} url - the action URL
-     * @param {object} params - the form parameters
-     * @returns {Promise<object>} the JSON answer
-     */
-    async _postAssistant(url, params) {
-        const response = await fetch(url, {
-            method: 'POST',
-            body: new URLSearchParams(params),
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            const error = new Error(data.error || response.statusText);
-            // A gateway timeout comes from the web server, without JSON
-            error.reason = data.reason || ({ 504: 'timeout', 429: 'busy', 401: 'login' })[response.status] || 'error';
-            throw error;
-        }
-        return data;
-    }
-
-    /**
      * Search the catalog layers with the question in natural language
      * @returns {Promise<void>}
      */
@@ -246,7 +226,7 @@ export default class Catalog extends HTMLElement {
         this._aiPreview = null;
         this._render();
         try {
-            const data = await this._postAssistant(this.getAttribute('ai-search-url'), { q: question });
+            const data = await postAssistant(this.getAttribute('ai-search-url'), { q: question });
             this._ai.answer = data.answer;
             this._ai.results = data.results || [];
         } catch (error) {
@@ -321,7 +301,7 @@ export default class Catalog extends HTMLElement {
         this._analyses.set(id, analysis);
         this._render();
         try {
-            analysis.data = await this._postAssistant(this.getAttribute('ai-analyse-url'), {
+            analysis.data = await postAssistant(this.getAttribute('ai-analyse-url'), {
                 repository: project.repository,
                 project: project.project,
                 layer: layer.name,
@@ -350,7 +330,7 @@ export default class Catalog extends HTMLElement {
         highlight.locating = true;
         this._render();
         try {
-            const data = await this._postAssistant(this.getAttribute('ai-locate-url'), {
+            const data = await postAssistant(this.getAttribute('ai-locate-url'), {
                 repository: project.repository,
                 project: project.project,
                 layer: layer.name,
@@ -2652,7 +2632,7 @@ export default class Catalog extends HTMLElement {
                     ${lizDict['catalog.ai.analyse']}</button>
             </form>
             ${analysis.loading ? html`<p class="catalog-loading">${lizDict['catalog.ai.analysing']}</p>` : ''}
-            ${analysis.error ? this._errorTemplate(analysis.error) : ''}
+            ${analysis.error ? assistantErrorTemplate(analysis.error, lizDict) : ''}
             ${data ? html`
                 <div class="catalog-ai-answer">
                     <p>${data.answer}</p>
@@ -2700,21 +2680,6 @@ export default class Catalog extends HTMLElement {
     }
 
     /**
-     * An assistant error, in simple words, with the technical message aside
-     * @param {{reason: string, message: string}} error - the error
-     * @returns {import('lit-html').TemplateResult} the template
-     */
-    _errorTemplate(error) {
-        const text = lizDict['catalog.ai.error.' + error.reason] || lizDict['catalog.ai.error'];
-        return html`
-        <div class="catalog-error catalog-ai-error">
-            <p>${text}</p>
-            ${error.message ? html`<details><summary>${lizDict['catalog.ai.error.details']}</summary>
-                <code>${error.message}</code></details>` : ''}
-        </div>`;
-    }
-
-    /**
      * The AI assistant search form and results, displayed in the assistant dock
      * @returns {import('lit-html').TemplateResult} the template
      */
@@ -2734,7 +2699,7 @@ export default class Catalog extends HTMLElement {
             </form>
             <p class="catalog-help">${lizDict['catalog.ai.notice']}</p>
             ${ai.loading ? html`<p class="catalog-loading">${lizDict['catalog.ai.searching']}</p>` : ''}
-            ${ai.error ? this._errorTemplate(ai.error) : ''}
+            ${ai.error ? assistantErrorTemplate(ai.error, lizDict) : ''}
             ${ai.answer !== null ? html`
                 <p class="catalog-ai-answer">${ai.answer}</p>
                 ${ai.results.length === 0 ? html`<p>${lizDict['catalog.ai.noresult']}</p>` : ''}
