@@ -42,16 +42,49 @@ class SiteInfo
             if (!filter_var($layer->popup ?? false, FILTER_VALIDATE_BOOLEAN)) {
                 continue;
             }
-            $layers[] = array(
-                'name' => (string) $name,
-                'title' => self::text($layer->title ?? '') ?: (string) $name,
-                'typeName' => str_replace(' ', '_', ($layer->shortname ?? '') ?: (string) $name),
-                'abstract' => self::text($layer->abstract ?? ''),
-                'link' => self::link($layer->link ?? ''),
-            );
+            $layers[] = self::layer($name, $layer);
         }
 
         return $layers;
+    }
+
+    /**
+     * What is needed of a layer to check it and to describe it.
+     *
+     * @param int|string $name   the name of the layer
+     * @param object     $config its configuration
+     *
+     * @return array{name: string, title: string, typeName: string, abstract: string, link: string}
+     */
+    public static function layer($name, $config): array
+    {
+        return array(
+            'name' => (string) $name,
+            'title' => self::text($config->title ?? '') ?: (string) $name,
+            'typeName' => str_replace(' ', '_', ($config->shortname ?? '') ?: (string) $name),
+            'abstract' => self::text($config->abstract ?? ''),
+            'link' => self::link($config->link ?? ''),
+        );
+    }
+
+    /**
+     * The searches of a map which can be used without it.
+     *
+     * @param object $options the options of the project configuration
+     *
+     * @return list<array{service: string, url: string}>
+     */
+    public static function searches($options): array
+    {
+        $searches = array();
+        foreach ($options->searches ?? array() as $search) {
+            $service = $search->service ?? '';
+            if (!empty($search->url) && in_array($service, array('nominatim', 'lizmapFts', 'lizmapQuickFinder'), true)) {
+                $searches[] = array('service' => $service, 'url' => $search->url);
+            }
+        }
+
+        return $searches;
     }
 
     /**

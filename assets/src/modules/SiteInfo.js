@@ -60,6 +60,21 @@ export function placeToHash(place) {
 }
 
 /**
+ * A circle around a place, good enough to be drawn
+ * @param {number[]} place - The longitude and the latitude of the centre
+ * @param {number} radius - The radius, in meters
+ * @returns {Array<number[]>} The longitudes and latitudes of a closed ring
+ */
+export function circleAround([lon, lat], radius) {
+    const degrees = radius / 111320;
+    const count = 64;
+    return Array.from({ length: count + 1 }, (_, i) => {
+        const angle = 2 * Math.PI * (i % count) / count;
+        return [lon + degrees * Math.cos(angle) / Math.cos(lat * Math.PI / 180), lat + degrees * Math.sin(angle)];
+    });
+}
+
+/**
  * The centre of the extent of a WKT geometry
  * @param {string} wkt - The geometry
  * @returns {number[]|null} Its centre, null without coordinates

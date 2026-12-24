@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <suburls xmlns="http://jelix.org/ns/suburls/1.0">
     <url pathinfo="/" action="default:index"/>
+    <url pathinfo="/alert"       controller="alert"/>
     <url pathinfo="/catalog"     controller="catalog"/>
     <url pathinfo="/convert"     controller="convert"/>
     <url pathinfo="/mapview"     controller="mapview"/>

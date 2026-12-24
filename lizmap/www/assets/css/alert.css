@@ -1,0 +1,113 @@
+/* Alerts by email, with siteinfo.css */
+.alert-page {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.alert-page h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.alert-page h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.2rem;
+}
+
+.alert-page h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.alert-page a {
+  color: #24566f;
+}
+
+.alert-page label:not(.alert-check),
+#alert-form label:not(.alert-check),
+.alert-legend,
+.alert-page dt {
+  display: block;
+  margin: 1rem 0 0.25rem;
+  font-weight: 600;
+}
+
+.alert-page dd {
+  margin: 0;
+}
+
+.alert-page button,
+#alert-form button {
+  margin-top: 0.75rem;
+}
+
+.alert-page button {
+  padding: 0.6rem 1rem;
+  border: 1px solid #24566f;
+  border-radius: 4px;
+  background: #24566f;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.alert-page button.siteinfo-secondary {
+  background: #fff;
+  color: #24566f;
+}
+
+.alert-page .siteinfo-field button {
+  margin-top: 0;
+}
+
+#alert-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#alert-form select,
+#alert-form input[type="email"],
+.alert-page select,
+.alert-page input,
+.alert-page textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid #6d7b86;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+}
+
+.siteinfo .alert-check {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  font-weight: 400;
+}
+
+.alert-check input {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0.15rem 0 0;
+}
+
+.alert-privacy {
+  margin: 0.75rem 0;
+}
+
+.alert-message {
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: #e2f1e5;
+}
+
+.alert-page pre {
+  overflow-x: auto;
+  padding: 0.75rem;
+  background: #eef1f3;
+}

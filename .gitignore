@@ -66,6 +66,7 @@ lizmap/www/assets/js/map-projects.js
 lizmap/www/assets/js/popupQgisAtlas.js
 lizmap/www/assets/js/search.js
 lizmap/www/assets/js/switcher-layers-actions.js
+lizmap/www/assets/js/alert.js
 lizmap/www/assets/js/siteinfo.js
 lizmap/www/assets/js/timemanager.js
 lizmap/www/assets/js/view.js

@@ -148,21 +148,21 @@ const definedCustomElements = () => {
     ], lizMap.events);
 
     /**
-         * At this point the user interface is fully loaded.
-         * External javascripts can subscribe to this event to perform post load
-         * operations or customizations
-         *
-         * Example in my_custom_script.js
-         *
-         * lizMap.subscribe(() => {
-         *          // pseudo-code
-         *          intercatWithPrintPanel();
-         *          interactWithSelectionPanel();
-         *          inteactWithLocateByLayerPanel();
-         *     },
-         *     'lizmap.uicreated'
-         * );
-         */
+     * At this point the user interface is fully loaded.
+     * External javascripts can subscribe to this event to perform post load
+     * operations or customizations
+     *
+     * Example in my_custom_script.js
+     *
+     * lizMap.subscribe(() => {
+     *          // pseudo-code
+     *          intercatWithPrintPanel();
+     *          interactWithSelectionPanel();
+     *          inteactWithLocateByLayerPanel();
+     *     },
+     *     'lizmap.uicreated'
+     * );
+     */
     initDockResizer();
     initMapFileDrop();
 

@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 
 import {
-    groupLayers, parseCoordinates, placeFromHash, placeToHash, readPlaces, wktCentre,
+    circleAround, groupLayers, parseCoordinates, placeFromHash, placeToHash, readPlaces, wktCentre,
 } from 'assets/src/modules/SiteInfo.js';
 
 describe('SiteInfo', function () {
@@ -48,5 +48,15 @@ describe('SiteInfo', function () {
         expect(groups.applies).to.have.length(1);
         expect(groups.absent).to.have.length(1);
         expect(groups.unchecked).to.have.length(3);
+    });
+
+    it('draws a circle around a place', function () {
+        const circle = circleAround([-9.15, 39.36], 1000);
+        expect(circle[0]).to.deep.equal(circle[circle.length - 1]);
+        const metres = 111320;
+        for (const [lon, lat] of circle) {
+            const distance = Math.hypot((lon + 9.15) * metres * Math.cos(39.36 * Math.PI / 180), (lat - 39.36) * metres);
+            expect(distance).to.be.closeTo(1000, 0.01);
+        }
     });
 });

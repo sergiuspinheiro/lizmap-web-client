@@ -11,7 +11,9 @@
  * @license Mozilla Public License : http://www.mozilla.org/MPL/
  */
 
+use Lizmap\Alerts\AlertStore;
 use Lizmap\App\ModulesConfig;
+use Lizmap\Request\SiteInfo;
 
 class siteinfoCtrl extends jController
 {
@@ -58,19 +60,18 @@ class siteinfoCtrl extends jController
             return $redirect;
         }
 
-        // The searches of the map which can be used without it
-        $searches = array();
-        foreach ($project->getUpdatedConfig()->options->searches ?? array() as $search) {
-            $service = $search->service ?? '';
-            if (!empty($search->url) && in_array($service, array('nominatim', 'lizmapFts', 'lizmapQuickFinder'), true)) {
-                $searches[] = array('service' => $service, 'url' => $search->url);
-            }
-        }
+        $searches = SiteInfo::searches($project->getUpdatedConfig()->options);
 
         $params = array('repository' => $repository, 'project' => $projectKey);
         $texts = array();
         foreach (self::TEXTS as $key) {
             $texts[$key] = jLocale::get('view~default.siteinfo.'.$key);
+        }
+
+        $alertUrl = '';
+        if (AlertStore::isVisible() && AlertStore::isOpen()) {
+            $alertUrl = jUrl::get('view~alert:index');
+            $texts['alert'] = jLocale::get('view~default.siteinfo.alert');
         }
 
         /** @var simpleHtmlResponse $rep */
@@ -83,6 +84,7 @@ class siteinfoCtrl extends jController
         $rep->addJSLink($bp.'assets/js/siteinfo.js', array('defer' => ''));
         $rep->addJsVariable('siteInfo', array(
             'url' => jUrl::get('lizmap~siteinfo:index'),
+            'alertUrl' => $alertUrl,
             'params' => $params,
             'searches' => $searches,
             'bbox' => $project->getBbox(),

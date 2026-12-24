@@ -35,6 +35,7 @@ export default {
         atlas: './assets/src/legacy/atlas.js',
         'switcher-layers-actions': './assets/src/legacy/switcher-layers-actions.js',
         timemanager: './assets/src/legacy/timemanager.js',
+        alert: './assets/src/alert.js',
         siteinfo: './assets/src/siteinfo.js',
         view: './assets/src/legacy/view.js',
         'bottom-dock': './assets/src/legacy/bottom-dock.js',

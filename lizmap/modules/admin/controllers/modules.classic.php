@@ -88,6 +88,7 @@ class modulesCtrl extends jController
                 'layerCompare' => $form->getData('layerCompare') === 'on',
                 'overlay' => $form->getData('overlay') === 'on',
                 'siteInfo' => $form->getData('siteInfo') === 'on',
+                'alerts' => $form->getData('alerts') === 'on',
                 'aiAssistant' => $form->getData('aiAssistant') === 'on',
             ),
             'connectedOnly' => array(
@@ -95,12 +96,14 @@ class modulesCtrl extends jController
                 'layerCompare' => $form->getData('layerCompareConnected') === 'on',
                 'overlay' => $form->getData('overlayConnected') === 'on',
                 'siteInfo' => $form->getData('siteInfoConnected') === 'on',
+                'alerts' => $form->getData('alertsConnected') === 'on',
             ),
             'hiddenIn' => array(
                 'catalog' => $form->getData('catalogHidden'),
                 'layerCompare' => $form->getData('layerCompareHidden'),
                 'overlay' => $form->getData('overlayHidden'),
                 'siteInfo' => $form->getData('siteInfoHidden'),
+                'alerts' => $form->getData('alertsHidden'),
                 'aiAssistant' => $form->getData('aiAssistantHidden'),
             ),
             'provider' => $form->getData('provider'),

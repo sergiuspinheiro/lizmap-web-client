@@ -37,6 +37,7 @@ class ModulesConfigTest extends TestCase
         $this->assertTrue($config->isEnabled('layerCompare'));
         // Disabled until the administrator enables it
         $this->assertFalse($config->isEnabled('siteInfo'));
+        $this->assertFalse($config->isEnabled('alerts'));
         // From [lizmapAi] enabled
         $this->assertTrue($config->isEnabled('aiAssistant'));
         $this->assertEquals('30', $config->formValues()['quotaSize']);
