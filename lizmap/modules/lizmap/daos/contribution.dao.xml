@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dao xmlns="http://jelix.org/ns/dao/1.0">
+    <datasources>
+        <primarytable name="lizmap_contribution" realname="lizmap_contribution" primarykey="id" />
+    </datasources>
+    <record>
+        <property name="id" fieldname="id" datatype="serial" required="true"/>
+        <property name="participation" fieldname="participation" datatype="int" required="true"/>
+        <property name="lon" fieldname="lon" datatype="double" required="true"/>
+        <property name="lat" fieldname="lat" datatype="double" required="true"/>
+        <property name="category" fieldname="category" datatype="text"/>
+        <property name="text" fieldname="text" datatype="text" required="true"/>
+        <property name="publishedText" fieldname="published_text" datatype="text"/>
+        <property name="answer" fieldname="answer" datatype="text"/>
+        <property name="status" fieldname="status" datatype="text" required="true"/>
+        <property name="token" fieldname="token" datatype="text" required="true"/>
+        <property name="created" fieldname="created" datatype="datetime" required="true"/>
+        <property name="moderator" fieldname="moderator" datatype="text"/>
+        <property name="moderated" fieldname="moderated" datatype="datetime"/>
+    </record>
+    <factory>
+        <method name="getByToken" type="selectfirst">
+            <parameter name="token" />
+            <conditions>
+                <eq property="token" expr="$token" />
+            </conditions>
+        </method>
+        <method name="findByParticipation" type="select">
+            <parameter name="participation" />
+            <conditions>
+                <eq property="participation" expr="$participation" />
+            </conditions>
+            <order>
+                <orderitem property="id" way="asc" />
+            </order>
+        </method>
+        <method name="findByStatus" type="select">
+            <parameter name="participation" />
+            <parameter name="status" />
+            <conditions>
+                <eq property="participation" expr="$participation" />
+                <eq property="status" expr="$status" />
+            </conditions>
+            <order>
+                <orderitem property="id" way="desc" />
+            </order>
+        </method>
+        <method name="findPage" type="select">
+            <parameter name="participation" />
+            <parameter name="status" />
+            <parameter name="offset" />
+            <parameter name="count" />
+            <conditions>
+                <eq property="participation" expr="$participation" />
+                <eq property="status" expr="$status" />
+            </conditions>
+            <order>
+                <orderitem property="id" way="asc" />
+            </order>
+            <limit offset="$offset" count="$count" />
+        </method>
+        <method name="countByParticipation" type="count">
+            <parameter name="participation" />
+            <conditions>
+                <eq property="participation" expr="$participation" />
+            </conditions>
+        </method>
+        <method name="countByStatus" type="count">
+            <parameter name="participation" />
+            <parameter name="status" />
+            <conditions>
+                <eq property="participation" expr="$participation" />
+                <eq property="status" expr="$status" />
+            </conditions>
+        </method>
+        <method name="deleteByParticipation" type="delete">
+            <parameter name="participation" />
+            <conditions>
+                <eq property="participation" expr="$participation" />
+            </conditions>
+        </method>
+        <method name="deleteByToken" type="delete">
+            <parameter name="token" />
+            <conditions>
+                <eq property="token" expr="$token" />
+            </conditions>
+        </method>
+    </factory>
+</dao>

@@ -14,6 +14,22 @@
         <label locale="admin~modules.overlay.label"/>
         <help locale="admin~modules.overlay.help"/>
     </checkbox>
+    <checkbox ref="siteInfo" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.siteInfo.label"/>
+        <help locale="admin~modules.siteInfo.help"/>
+    </checkbox>
+    <checkbox ref="alerts" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.alerts.label"/>
+        <help locale="admin~modules.alerts.help"/>
+    </checkbox>
+    <checkbox ref="participation" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.participation.label"/>
+        <help locale="admin~modules.participation.help"/>
+    </checkbox>
+    <checkbox ref="stories" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.stories.label"/>
+        <help locale="admin~modules.stories.help"/>
+    </checkbox>
     <checkbox ref="chartFilter" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.chartFilter.label"/>
         <help locale="admin~modules.chartFilter.help"/>
@@ -32,6 +48,18 @@
     <checkbox ref="overlayConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
+    <checkbox ref="siteInfoConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
+    <checkbox ref="alertsConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
+    <checkbox ref="participationConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
+    <checkbox ref="storiesConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
     <checkbox ref="chartFilterConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
@@ -42,6 +70,18 @@
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="overlayHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="siteInfoHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="alertsHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="participationHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="storiesHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="chartFilterHidden" type="string" maxlength="2000">

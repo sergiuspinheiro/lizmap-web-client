@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dao xmlns="http://jelix.org/ns/dao/1.0">
+    <datasources>
+        <primarytable name="lizmap_story_image" realname="lizmap_story_image" primarykey="id" />
+    </datasources>
+    <record>
+        <property name="id" fieldname="id" datatype="text" required="true"/>
+        <property name="story" fieldname="story" datatype="integer" required="true"/>
+        <property name="mime" fieldname="mime" datatype="text" required="true"/>
+        <property name="content" fieldname="content" datatype="text" required="true"/>
+        <property name="created" fieldname="created" datatype="datetime" required="true"/>
+    </record>
+    <factory>
+        <method name="countByStory" type="count">
+            <parameter name="story" />
+            <conditions>
+                <eq property="story" expr="$story" />
+            </conditions>
+        </method>
+        <method name="deleteByStory" type="delete">
+            <parameter name="story" />
+            <conditions>
+                <eq property="story" expr="$story" />
+            </conditions>
+        </method>
+        <method name="deleteUnused" type="delete">
+            <parameter name="story" />
+            <parameter name="used" />
+            <parameter name="before" />
+            <conditions>
+                <eq property="story" expr="$story" />
+                <notin property="id" expr="$used" />
+                <lt property="created" expr="$before" />
+            </conditions>
+        </method>
+    </factory>
+</dao>

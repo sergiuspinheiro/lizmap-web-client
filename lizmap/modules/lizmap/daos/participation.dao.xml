@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dao xmlns="http://jelix.org/ns/dao/1.0">
+    <datasources>
+        <primarytable name="lizmap_participation" realname="lizmap_participation" primarykey="id" />
+    </datasources>
+    <record>
+        <property name="id" fieldname="id" datatype="serial" required="true"/>
+        <property name="repository" fieldname="repository" datatype="text" required="true"/>
+        <property name="project" fieldname="project" datatype="text" required="true"/>
+        <property name="title" fieldname="title" datatype="text" required="true"/>
+        <property name="intro" fieldname="intro" datatype="text"/>
+        <property name="categories" fieldname="categories" datatype="text"/>
+        <property name="privacy" fieldname="privacy" datatype="text"/>
+        <property name="opens" fieldname="opens" datatype="date"/>
+        <property name="closes" fieldname="closes" datatype="date"/>
+        <property name="published" fieldname="published" datatype="int" required="true"/>
+        <property name="created" fieldname="created" datatype="datetime" required="true"/>
+    </record>
+    <factory>
+        <method name="findAllByDate" type="select">
+            <order>
+                <orderitem property="id" way="desc" />
+            </order>
+        </method>
+    </factory>
+</dao>

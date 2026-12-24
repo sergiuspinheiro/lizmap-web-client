@@ -30,6 +30,18 @@ class OverlayRequestTest extends TestCase
         $this->assertEquals(100, OverlayRequest::measures(array(), 100.001, 0, 100, null)['percent']);
     }
 
+    public function testSearchExtent()
+    {
+        // The extent of a point must have an area, else PostGIS finds nothing
+        list($xmin, $ymin, $xmax, $ymax) = OverlayRequest::searchExtent(array(-9.157, 39.36, -9.157, 39.36));
+        $this->assertLessThan(-9.157, $xmin);
+        $this->assertGreaterThan(-9.157, $xmax);
+        $this->assertLessThan(39.36, $ymin);
+        $this->assertGreaterThan(39.36, $ymax);
+        // A margin in proportion of the size
+        $this->assertEqualsWithDelta(array(-0.1, -0.1, 10.1, 5.1), OverlayRequest::searchExtent(array(0, 0, 10, 5)), 0.000001);
+    }
+
     public function testAreaSql()
     {
         $cnx = new class {

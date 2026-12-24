@@ -36,6 +36,10 @@ class ModulesConfigTest extends TestCase
         $this->assertTrue($config->isEnabled('catalog'));
         $this->assertTrue($config->isEnabled('layerCompare'));
         // Disabled until the administrator enables it
+        $this->assertFalse($config->isEnabled('siteInfo'));
+        $this->assertFalse($config->isEnabled('alerts'));
+        $this->assertFalse($config->isEnabled('participation'));
+        $this->assertFalse($config->isEnabled('stories'));
         $this->assertFalse($config->isEnabled('chartFilter'));
         // From [lizmapAi] enabled
         $this->assertTrue($config->isEnabled('aiAssistant'));
@@ -43,6 +47,26 @@ class ModulesConfigTest extends TestCase
         $this->assertEquals(ModulesConfig::DEFAULT_REQUESTS_PER_HOUR, $config->requestsPerHour());
         $this->assertEquals(ModulesConfig::DEFAULT_SIMULTANEOUS_REQUESTS, $config->simultaneousRequests());
         $this->assertFalse($config->hasApiKey());
+    }
+
+    public function testFormValuesOfEveryModule(): void
+    {
+        $config = $this->config();
+        $this->assertEquals(array(), $config->save(array(
+            'provider' => 'ollama',
+            'modules' => array_fill_keys(ModulesConfig::MODULES, true),
+            'connectedOnly' => array_fill_keys(ModulesConfig::CONNECTED_ONLY_MODULES, true),
+            'hiddenIn' => array_fill_keys(ModulesConfig::MODULES, 'repo/map'),
+        )));
+        // Without its values, the form would disable the module when it is saved
+        $values = $this->config()->formValues();
+        foreach (ModulesConfig::MODULES as $module) {
+            $this->assertEquals('on', $values[$module] ?? null, $module);
+            $this->assertEquals('repo/map', $values[$module.'Hidden'] ?? null, $module);
+        }
+        foreach (ModulesConfig::CONNECTED_ONLY_MODULES as $module) {
+            $this->assertEquals('on', $values[$module.'Connected'] ?? null, $module);
+        }
     }
 
     public function testInvalidValues(): void
