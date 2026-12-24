@@ -15,6 +15,7 @@ const optionRequiredProperties = {
 }
 
 const optionOptionalProperties = {
+    'filter_on_click': {type: 'boolean', default: false},
 }
 
 /**
@@ -45,6 +46,14 @@ export class DatavizOptionsConfig extends BaseObjectConfig {
      */
     get theme() {
         return this._theme;
+    }
+
+    /**
+     * A click on a chart filters its layer
+     * @type {boolean}
+     */
+    get filterOnClick() {
+        return this._filter_on_click;
     }
 }
 

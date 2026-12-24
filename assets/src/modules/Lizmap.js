@@ -31,6 +31,7 @@ import Search from './Search.js';
 import Tooltip from './Tooltip.js';
 import LocateByLayer from './LocateByLayer.js';
 import GroupPopupByLayer from './GroupPopupByLayer.js';
+import DatavizFilter from './DatavizFilter.js';
 import Panoramax from './Panoramax.js';
 
 import WMSCapabilities from 'ol/format/WMSCapabilities.js';
@@ -201,6 +202,12 @@ export default class Lizmap {
                         this._lizmap3
                     );
                     this.groupPopupByLayers = new GroupPopupByLayer(this.initialConfig);
+                    if (this.initialConfig.datavizOptions?.filterOnClick) {
+                        this.datavizFilter = new DatavizFilter(
+                            this.lizmap3.config.datavizLayers, this.state.chartFilters, this.state.layersAndGroupsCollection,
+                            this.state.map, this.wfs, this.lizmap3
+                        );
+                    }
                     if (this.initialConfig.options.panoramax) {
                         this.panoramax = new Panoramax(this.map, this.initialConfig.options, this.lizmap3);
                     }

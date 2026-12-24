@@ -126,3 +126,92 @@ Diagram height, 450px by default */
 {
   margin: 0 auto;
 }
+
+/* Counters of the features and filters set with a click on the charts */
+lizmap-dataviz-summary {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: block;
+  padding: 5px;
+
+  /* Opaque: the charts scroll below */
+  background-color: #fff;
+}
+
+/* The docks scroll, not the content: the counters stay visible above the charts */
+#dock #dataviz-content:has(> lizmap-dataviz-summary),
+#right-dock #dataviz-content:has(> lizmap-dataviz-summary) {
+  overflow: visible;
+}
+
+.dataviz-summary-help {
+  margin: 0 0 8px;
+  font-size: 0.9em;
+}
+
+lizmap-dataviz-summary ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+lizmap-dataviz-summary li {
+  flex: 1 1 160px;
+  padding: 8px;
+  border: 1px solid lightgray;
+  border-radius: 4px;
+}
+
+.dataviz-summary-count,
+.dataviz-summary-layer {
+  display: block;
+}
+
+.dataviz-summary-count strong {
+  font-size: 1.6em;
+  line-height: 1.1;
+}
+
+.dataviz-summary-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.dataviz-summary-filters .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+#dataviz-content.dark lizmap-dataviz-summary {
+  background-color: rgb(74 74 74);
+  color: var(--color-contrasted-text);
+}
+
+.dataviz-filterable .nsewdrag,
+.dataviz-filterable .slice {
+  cursor: pointer !important;
+}
+
+.dataviz-summary-hidden {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.9em;
+}
+
+/* Keep the room for the charts in the bottom dock and on the small screens */
+#bottom-dock lizmap-dataviz-summary {
+  position: static;
+}
+
+@media (width <= 768px) {
+  lizmap-dataviz-summary {
+    position: static;
+  }
+}

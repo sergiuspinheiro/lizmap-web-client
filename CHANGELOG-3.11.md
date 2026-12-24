@@ -19,6 +19,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * Alerts by email: a visitor chooses a zone and themes, confirms by email, and receives the features added there since. Enabled in the administration, the layers are chosen by the groups with the new right "Manage the alerts by email", and the emails are sent by the command `alerts:send`
 * "What applies here?" page: a simple page for each map, enabled in the administration, to search a place or click on the map and read which polygon layers cover it
 * Edition - Support QGIS dynamic default-value expressions in edit forms, including geometry-based (`$x`, `$y`, `$area`, `$length`, `$geometry`) and field-referencing expressions (e.g. `"firstname" || ' ' || "lastname"`). Defaults are re-evaluated when the geometry is drawn/edited and when a referenced field changes, honoring QGIS's `applyOnUpdate` flag.
+* Dataviz - A click on a bar, a slice or a bin of a chart filters its layer in the map and the other charts of this layer, in addition to the other filters. A second click removes the filter. Counters give the number of features in the map area. Disabled by default, to be enabled in the administration (Modules)
 
 ### Changed
 
