@@ -30,6 +30,11 @@
           <a class="nav-link" href="{$participationUrl|eschtml}"><span class="text"><b>{@view~default.participation.title@}</b></span></a>
         </li>
         {/if}
+        {if isset($storiesUrl)}
+        <li class="stories nav-item">
+          <a class="nav-link" href="{$storiesUrl|eschtml}"><span class="text"><b>{@view~default.stories.title@}</b></span></a>
+        </li>
+        {/if}
         {include 'lizmap~user_menu'}
       </ul>
     </div>

@@ -26,13 +26,13 @@ class ModulesConfig
     public const FILE = 'lizmapModules.ini.php';
 
     /** The optional modules */
-    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'siteInfo', 'alerts', 'participation', 'aiAssistant');
+    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'siteInfo', 'alerts', 'participation', 'stories', 'aiAssistant');
 
     /** The modules disabled until the administrator enables them */
-    public const DISABLED_BY_DEFAULT = array('siteInfo', 'alerts', 'participation');
+    public const DISABLED_BY_DEFAULT = array('siteInfo', 'alerts', 'participation', 'stories');
 
     /** The modules that can be kept for the connected users: the AI assistant has its own setting, allowAnonymous */
-    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'siteInfo', 'alerts', 'participation');
+    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'siteInfo', 'alerts', 'participation', 'stories');
 
     /** Settings of the AI assistant editable in the administration */
     public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay');
@@ -309,24 +309,16 @@ class ModulesConfig
             return self::bool($value, $default) ? 'on' : 'off';
         };
 
-        return array(
-            'catalog' => $this->isEnabled('catalog') ? 'on' : 'off',
-            'layerCompare' => $this->isEnabled('layerCompare') ? 'on' : 'off',
-            'overlay' => $this->isEnabled('overlay') ? 'on' : 'off',
-            'siteInfo' => $this->isEnabled('siteInfo') ? 'on' : 'off',
-            'alerts' => $this->isEnabled('alerts') ? 'on' : 'off',
-            'aiAssistant' => $this->isEnabled('aiAssistant') ? 'on' : 'off',
-            'catalogConnected' => $this->isConnectedOnly('catalog') ? 'on' : 'off',
-            'layerCompareConnected' => $this->isConnectedOnly('layerCompare') ? 'on' : 'off',
-            'overlayConnected' => $this->isConnectedOnly('overlay') ? 'on' : 'off',
-            'siteInfoConnected' => $this->isConnectedOnly('siteInfo') ? 'on' : 'off',
-            'alertsConnected' => $this->isConnectedOnly('alerts') ? 'on' : 'off',
-            'catalogHidden' => implode(', ', $this->hiddenIn('catalog')),
-            'layerCompareHidden' => implode(', ', $this->hiddenIn('layerCompare')),
-            'overlayHidden' => implode(', ', $this->hiddenIn('overlay')),
-            'siteInfoHidden' => implode(', ', $this->hiddenIn('siteInfo')),
-            'alertsHidden' => implode(', ', $this->hiddenIn('alerts')),
-            'aiAssistantHidden' => implode(', ', $this->hiddenIn('aiAssistant')),
+        $modules = array();
+        foreach (self::MODULES as $module) {
+            $modules[$module] = $this->isEnabled($module) ? 'on' : 'off';
+            $modules[$module.'Hidden'] = implode(', ', $this->hiddenIn($module));
+        }
+        foreach (self::CONNECTED_ONLY_MODULES as $module) {
+            $modules[$module.'Connected'] = $this->isConnectedOnly($module) ? 'on' : 'off';
+        }
+
+        return $modules + array(
             'provider' => array_key_exists((string) ($ai['provider'] ?? ''), \Lizmap\Ai\Assistant::PROVIDERS)
                 ? $ai['provider'] : \Lizmap\Ai\Assistant::DEFAULT_PROVIDER,
             'model' => (string) ($ai['model'] ?? ''),

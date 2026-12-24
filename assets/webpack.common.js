@@ -38,6 +38,8 @@ export default {
         alert: './assets/src/alert.js',
         participation: './assets/src/participation.js',
         siteinfo: './assets/src/siteinfo.js',
+        story: './assets/src/story.js',
+        'story-editor': './assets/src/story-editor.js',
         view: './assets/src/legacy/view.js',
         'bottom-dock': './assets/src/legacy/bottom-dock.js',
         'map-projects': './assets/src/legacy/map-projects.js',

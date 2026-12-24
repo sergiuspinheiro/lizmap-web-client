@@ -4,6 +4,7 @@ use Lizmap\Alerts\AlertStore;
 use Lizmap\Participation\ParticipationStore;
 use Lizmap\Project\UnknownLizmapProjectException;
 use Lizmap\Server\Server;
+use Lizmap\Stories\StoryStore;
 use LizmapAdmin\LandingContent;
 
 /**
@@ -193,6 +194,9 @@ class defaultCtrl extends jController
         }
         if (ParticipationStore::isVisible()) {
             $rep->body->assign('participationUrl', jUrl::get('view~participation:index'));
+        }
+        if (StoryStore::hasStories()) {
+            $rep->body->assign('storiesUrl', jUrl::get('view~story:index'));
         }
 
         $lizUrls = array(

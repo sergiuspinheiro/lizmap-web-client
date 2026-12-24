@@ -90,6 +90,7 @@ class modulesCtrl extends jController
                 'siteInfo' => $form->getData('siteInfo') === 'on',
                 'alerts' => $form->getData('alerts') === 'on',
                 'participation' => $form->getData('participation') === 'on',
+                'stories' => $form->getData('stories') === 'on',
                 'aiAssistant' => $form->getData('aiAssistant') === 'on',
             ),
             'connectedOnly' => array(
@@ -99,6 +100,7 @@ class modulesCtrl extends jController
                 'siteInfo' => $form->getData('siteInfoConnected') === 'on',
                 'alerts' => $form->getData('alertsConnected') === 'on',
                 'participation' => $form->getData('participationConnected') === 'on',
+                'stories' => $form->getData('storiesConnected') === 'on',
             ),
             'hiddenIn' => array(
                 'catalog' => $form->getData('catalogHidden'),
@@ -107,6 +109,7 @@ class modulesCtrl extends jController
                 'siteInfo' => $form->getData('siteInfoHidden'),
                 'alerts' => $form->getData('alertsHidden'),
                 'participation' => $form->getData('participationHidden'),
+                'stories' => $form->getData('storiesHidden'),
                 'aiAssistant' => $form->getData('aiAssistantHidden'),
             ),
             'provider' => $form->getData('provider'),

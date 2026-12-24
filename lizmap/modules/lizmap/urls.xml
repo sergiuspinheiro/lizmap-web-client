@@ -19,6 +19,7 @@
     <url pathinfo="/search"      controller="search"/>
     <url pathinfo="/searchFts"   controller="searchFts"/>
     <url pathinfo="/siteinfo"    controller="siteinfo"/>
+    <url pathinfo="/story"       controller="story"/>
     <url pathinfo="/wmts"        controller="wmts"/>
 
     <url pathinfo="/service/getProjectConfig" action="service:getProjectConfig" optionalTrailingSlash="true"/>

@@ -26,6 +26,10 @@
         <label locale="admin~modules.participation.label"/>
         <help locale="admin~modules.participation.help"/>
     </checkbox>
+    <checkbox ref="stories" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.stories.label"/>
+        <help locale="admin~modules.stories.help"/>
+    </checkbox>
     <checkbox ref="aiAssistant" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.aiAssistant.label"/>
         <help locale="admin~modules.aiAssistant.help"/>
@@ -49,6 +53,9 @@
     <checkbox ref="participationConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
+    <checkbox ref="storiesConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
     <input ref="catalogHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
@@ -65,6 +72,9 @@
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="participationHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="storiesHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="aiAssistantHidden" type="string" maxlength="2000">
