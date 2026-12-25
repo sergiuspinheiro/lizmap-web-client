@@ -941,6 +941,145 @@ lizmap-layercompare .layercompare-external .input-group {
   background-color: #333;
 }
 
+/* 3D view */
+#mapmenu .nav-list > li.view3d .icon {
+  background-image: none;
+  background-color: white;
+  mask-image: url("../svg/view3d.svg");
+  mask-size: 18px 18px;
+  mask-position: center center;
+  mask-repeat: no-repeat;
+}
+
+#mini-dock .view3d h3 .icon {
+  background-image: none;
+  background-color: #000;
+  mask-image: url("../svg/view3d.svg");
+  mask-size: 18px 18px;
+  mask-position: center center;
+  mask-repeat: no-repeat;
+}
+
+#mapmenu .nav-list > li.view3d.active .icon,
+#mapmenu .nav-list > li.view3d a:hover .icon {
+  background-image: none;
+  background-color: #333;
+}
+
+#view3d-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 751;
+  background: #cfe3f1;
+}
+
+#view3d-scene canvas {
+  display: block;
+  touch-action: none;
+}
+
+/* These tools work on the map which is under the 3D view */
+.view3d-active #navbar,
+.view3d-active #overview-box {
+  display: none;
+}
+
+#content:not(.mobile) #mini-dock .view3d .menu-content {
+  max-height: 70vh;
+}
+
+lizmap-view3d {
+  display: block;
+  width: 300px;
+  max-width: 100%;
+  padding: 5px 10px;
+}
+
+lizmap-view3d fieldset {
+  margin: 0 0 6px;
+}
+
+lizmap-view3d label {
+  display: block;
+}
+
+lizmap-view3d p {
+  margin: 6px 0;
+}
+
+lizmap-view3d .view3d-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+lizmap-view3d .view3d-message {
+  color: #a33a00;
+}
+
+lizmap-view3d .view3d-source,
+lizmap-view3d .view3d-axis {
+  font-size: 0.85em;
+  color: #595959;
+}
+
+lizmap-view3d .view3d-values th {
+  padding-right: 10px;
+  font-weight: normal;
+  text-align: left;
+}
+
+lizmap-view3d .view3d-values td {
+  text-align: right;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+lizmap-view3d .view3d-profile svg {
+  display: block;
+  width: 100%;
+  height: 90px;
+  border: 1px solid #ccc;
+  background: white;
+  touch-action: none;
+}
+
+lizmap-view3d .view3d-profile path {
+  fill: none;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+lizmap-view3d .view3d-profile path.terrain {
+  stroke: #a65e00;
+}
+
+lizmap-view3d .view3d-profile path.surface {
+  stroke: #2b8fd6;
+}
+
+lizmap-view3d .view3d-profile path.cursor {
+  stroke: #333;
+  stroke-width: 1px;
+}
+
+lizmap-view3d .view3d-key {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin: 0 5px 0 0;
+  vertical-align: middle;
+}
+
+lizmap-view3d .view3d-key.terrain {
+  background: #a65e00;
+}
+
+lizmap-view3d .view3d-key.surface {
+  margin-left: 12px;
+  background: #2b8fd6;
+}
+
 /* DXF export */
 #mapmenu .nav-list > li.dxfexport .icon {
   background-position: -1039px 0;

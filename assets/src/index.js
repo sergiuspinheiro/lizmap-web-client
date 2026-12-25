@@ -140,6 +140,11 @@ const definedCustomElements = () => {
     // Tools of the geoportal read only when their dock is opened
     defineOnDockOpened([
         {
+            tag: 'lizmap-view3d',
+            dock: 'view3d',
+            load: () => import(/* webpackChunkName: 'view3d' */ './components/View3d.js'),
+        },
+        {
             tag: 'lizmap-layercompare',
             dock: 'layercompare',
             load: () => import(/* webpackChunkName: 'layer-compare' */ './components/LayerCompare.js'),

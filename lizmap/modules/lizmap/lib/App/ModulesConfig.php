@@ -20,6 +20,7 @@ namespace Lizmap\App;
 
 use Jelix\IniFile\IniModifier;
 use Lizmap\Routing\IsochroneService;
+use Lizmap\View3d\ElevationData;
 
 class ModulesConfig
 {
@@ -27,13 +28,13 @@ class ModulesConfig
     public const FILE = 'lizmapModules.ini.php';
 
     /** The optional modules */
-    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'viewSharing', 'guidedTour', 'aiAssistant');
+    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour', 'aiAssistant');
 
     /** The modules disabled until the administrator enables them */
-    public const DISABLED_BY_DEFAULT = array('neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'viewSharing', 'guidedTour');
+    public const DISABLED_BY_DEFAULT = array('neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour');
 
     /** The modules that can be kept for the connected users: the AI assistant has its own setting, allowAnonymous, and the views are only for them */
-    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'guidedTour');
+    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'guidedTour');
 
     /** The modules kept for the connected users until the administrator opens them: they list personal data */
     public const CONNECTED_ONLY_BY_DEFAULT = array('neighbours');
@@ -385,6 +386,14 @@ class ModulesConfig
     }
 
     /**
+     * The folder of the elevation data of the 3D view.
+     */
+    public function view3dFolder(): string
+    {
+        return (string) ($this->read()['view3d']['folder'] ?? '');
+    }
+
+    /**
      * Current values, for the form of the administration. The API key is not given.
      *
      * @return array the values
@@ -430,6 +439,7 @@ class ModulesConfig
             'requestsPerHour' => (string) $this->requestsPerHour(),
             'simultaneousRequests' => (string) $this->simultaneousRequests(),
             'requestsPerDay' => (string) $this->requestsPerDay(),
+            'view3dFolder' => $this->view3dFolder(),
             'isochronesProvider' => $isochrones['provider'],
             'isochronesUrl' => $isochrones['url'],
             'quotaSize' => (string) ($import['quotaSize'] ?? '20'),
@@ -444,7 +454,7 @@ class ModulesConfig
      *                    hiddenIn, groups and users by module, ai settings,
      *                    apiKey (empty to keep the current one), removeApiKey,
      *                    isochrones (provider, url, apiKey and removeApiKey),
-     *                    quotaSize and quotaLayers
+     *                    view3dFolder, quotaSize and quotaLayers
      *
      * @return string[] the errors, the settings are saved when there is none
      */
@@ -510,6 +520,10 @@ class ModulesConfig
         }
         if (preg_match('/[\s"]/', $isochrones['apiKey']) || strlen($isochrones['apiKey']) > 500) {
             $errors[] = 'isochronesApiKey';
+        }
+        $folder = trim((string) ($data['view3dFolder'] ?? ''));
+        if ($folder !== '' && (preg_match('/["\x00-\x1f]/', $folder) || (new ElevationData($folder))->info() === null)) {
+            $errors[] = 'view3dFolder';
         }
         $numbers = array(
             'maxFeatures' => array(1, 100000),
@@ -578,6 +592,7 @@ class ModulesConfig
         $ini->setValues($users, 'modulesUsers');
         $ini->setValues($ai, 'lizmapAi');
         $ini->setValues($isochrones, 'isochrones');
+        $ini->setValue('folder', $folder, 'view3d');
         $ini->setValues(array('quotaSize' => $values['quotaSize'], 'quotaLayers' => $values['quotaLayers']), 'catalogImport');
         $ini->save();
         unset(self::$cache[$this->path]);

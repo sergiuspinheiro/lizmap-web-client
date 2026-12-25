@@ -23,6 +23,12 @@ export default {
                 // "exports is not defined" runtime error in the lazy chunk.
                 test: /node_modules[\\/]@panoramax[\\/]web-viewer[\\/]build[\\/]cjs[\\/]/,
                 type: 'javascript/auto',
+            },
+            {
+                // Decoder of the point clouds: Giro3D reads it by its name
+                test: /laz-perf\.wasm$/,
+                type: 'asset/resource',
+                generator: { filename: 'laz-perf.wasm' },
             }
         ]
     },
