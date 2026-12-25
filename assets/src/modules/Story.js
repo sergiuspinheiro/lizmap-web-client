@@ -114,6 +114,44 @@ export function applyLayers(view, state) {
     }
 }
 
+/** Part of the width and of the height of a view which can be cut on each side */
+const MARGIN = 0.05;
+
+/**
+ * The current view of a map
+ * @param {object} mainLizmap - the main object of the map
+ * @returns {string} the view
+ */
+export function mapView(mainLizmap) {
+    const projection = mainLizmap.map.getView().getProjection();
+    return writeView(mainLizmap.transformExtent(mainLizmap.extent, projection, 'EPSG:4326'), mainLizmap.state);
+}
+
+/**
+ * Show a view in a map: its layers and its extent
+ * @param {object} mainLizmap - the main object of the map
+ * @param {string} view - the view, ignored when it is empty or not valid
+ * @param {number} [duration] - the duration of the move, in milliseconds
+ */
+export function showView(mainLizmap, view, duration = 0) {
+    const parsed = view ? parseView(view) : null;
+    if (!parsed) {
+        return;
+    }
+    applyLayers(parsed, mainLizmap.state);
+    const olView = mainLizmap.map.getView();
+    olView.cancelAnimations();
+    const extent = mainLizmap.transformExtent(parsed.extent, 'EPSG:4326', olView.getProjection());
+    // The conversion makes the extent larger: without this margin, the view
+    // could go to the scale below
+    const margins = [(extent[2] - extent[0]) * MARGIN, (extent[3] - extent[1]) * MARGIN];
+    extent[0] += margins[0];
+    extent[1] += margins[1];
+    extent[2] -= margins[0];
+    extent[3] -= margins[1];
+    olView.fit(extent, { duration });
+}
+
 /**
  * The entries of a symbology, without the unchecked ones
  * @param {object} symbology - the symbology of a layer or a group

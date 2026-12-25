@@ -5,16 +5,13 @@
  * @license MPL-2.0
  */
 
-import { applyLayers, parseView, writeView } from './Story.js';
+import { mapView, showView } from './Story.js';
 
 /** Time given to a map to start, in milliseconds */
 const START_TIMEOUT = 30000;
 
 /** Duration of the move from a view to another, in milliseconds */
 const MOVE_DURATION = 1100;
-
-/** Part of the width and of the height of a view which can be cut on each side */
-const MARGIN = 0.05;
 
 /** Number of maps kept open: a story going back and forth does not load them again */
 const MAX_MAPS = 3;
@@ -127,14 +124,7 @@ export default class StoryMaps {
      * @returns {?string} the view, null when no map is ready
      */
     currentView() {
-        if (!this._current) {
-            return null;
-        }
-        const projection = this._current.map.getView().getProjection();
-        return writeView(
-            this._current.transformExtent(this._current.extent, projection, 'EPSG:4326'),
-            this._current.state
-        );
+        return this._current ? mapView(this._current) : null;
     }
 
     _show(frame) {
@@ -146,24 +136,10 @@ export default class StoryMaps {
     }
 
     _apply(mainLizmap, view, animate) {
-        const parsed = view ? parseView(view) : null;
-        if (!parsed) {
-            return;
-        }
-        applyLayers(parsed, mainLizmap.state);
-        const olView = mainLizmap.map.getView();
-        olView.cancelAnimations();
-        const extent = mainLizmap.transformExtent(parsed.extent, 'EPSG:4326', olView.getProjection());
-        // The conversion makes the extent larger: without this margin, the view
-        // could go to the scale below
-        const margins = [(extent[2] - extent[0]) * MARGIN, (extent[3] - extent[1]) * MARGIN];
-        extent[0] += margins[0];
-        extent[1] += margins[1];
-        extent[2] -= margins[0];
-        extent[3] -= margins[1];
-        olView.fit(extent, {
-            duration: animate && !matchMedia('(prefers-reduced-motion: reduce)').matches ? MOVE_DURATION : 0,
-        });
+        showView(
+            mainLizmap, view,
+            animate && !matchMedia('(prefers-reduced-motion: reduce)').matches ? MOVE_DURATION : 0
+        );
     }
 
     _open(url, view) {

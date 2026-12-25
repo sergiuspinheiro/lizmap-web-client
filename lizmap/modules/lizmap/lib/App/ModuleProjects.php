@@ -20,6 +20,9 @@ class ModuleProjects
     /**
      * A project, if the current user can see it and if the module is enabled for it.
      *
+     * Whether the user can use the module is checked by the pages: the links sent to the
+     * authors, and the command line, work without it.
+     *
      * @param string $module     a module of ModulesConfig
      * @param string $repository
      * @param string $projectKey
@@ -28,7 +31,7 @@ class ModuleProjects
      */
     public static function get($module, $repository, $projectKey)
     {
-        if (!(new ModulesConfig())->isEnabledFor($module, $repository, $projectKey, true)) {
+        if (!(new ModulesConfig())->isEnabledIn($module, $repository, $projectKey)) {
             return null;
         }
 

@@ -313,6 +313,19 @@ class lizMapCtrl extends jController
                 'save' => jUrl::get('lizmap~mapview:save'),
                 'delete' => jUrl::get('lizmap~mapview:delete'),
             );
+            if ((new \Lizmap\App\ModulesConfig())->isEnabledFor('viewSharing', $repository, $project, true)) {
+                $lizUrls['mapViews'] += array(
+                    'shared' => jUrl::get('lizmap~mapview:shared'),
+                    'recipients' => jUrl::get('lizmap~mapview:recipients'),
+                    'share' => jUrl::get('lizmap~mapview:share'),
+                    'unshare' => jUrl::get('lizmap~mapview:unshare'),
+                    'login' => jAuth::getUserSession()->login,
+                );
+            }
+        }
+        // Tour of the map offered at the first use
+        if ((new \Lizmap\App\ModulesConfig())->isEnabledFor('guidedTour', $repository, $project, jAuth::isConnected())) {
+            $lizUrls['guidedTour'] = true;
         }
         // External services read through Lizmap when they do not allow requests from this site (CORS)
         if ((new \Lizmap\App\ModulesConfig())->isEnabledFor('catalog', null, null, jAuth::isConnected())) {

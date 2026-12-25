@@ -23,6 +23,8 @@ use Lizmap\Documents\DocumentContext;
 use Lizmap\Documents\DocumentStore;
 use Lizmap\Import\OgrConverter;
 use Lizmap\Request\OverlayRequest;
+use Lizmap\Routing\IsochroneException;
+use Lizmap\Routing\IsochroneService;
 
 class overlayCtrl extends jController
 {
@@ -37,6 +39,12 @@ class overlayCtrl extends jController
 
     /** Maximum number of analyses of a user by hour */
     protected const MAX_ANALYSES_PER_HOUR = 120;
+
+    /** Maximum number of features of a list of neighbours */
+    protected const MAX_NEIGHBOURS = 2000;
+
+    /** Maximum number of areas reached computed for a user (or address) by hour */
+    protected const MAX_ISOCHRONES_PER_HOUR = 60;
 
     /** Maximum number of exports by user (or address) and hour */
     protected const MAX_EXPORTS_PER_HOUR = 60;
@@ -66,6 +74,128 @@ class overlayCtrl extends jController
     }
 
     /**
+     * The features of a layer near a place: the neighbours of a parcel.
+     *
+     * Parameters (POST): repository, project, geometries (JSON list of GeoJSON
+     * geometries in EPSG:4326), distance (meters), layer (layer name) and
+     * whole (1 to measure from the whole parcel under the geometries).
+     *
+     * @return jResponseJson
+     */
+    public function neighbours()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $project = $this->requestProject();
+        if (is_array($project)) {
+            return $this->error($rep, $project['error'][0], $project['error'][1]);
+        }
+        if (!(new ModulesConfig())->isEnabledFor('neighbours', $project->getRepositoryKey(), $project->getKey(), jAuth::isConnected())) {
+            return $this->error($rep, 404, 'The list of neighbours is not enabled');
+        }
+        $distance = $this->param('distance', '');
+        if (!is_numeric($distance) || $distance < 0 || $distance > self::MAX_BUFFER) {
+            return $this->error($rep, 400, 'The distance must be between 0 and '.self::MAX_BUFFER.' m');
+        }
+        $layer = $project->findLayerByName((string) $this->param('layer'));
+        if (!$layer) {
+            return $this->error($rep, 400, 'Unknown layer');
+        }
+        $geometries = $this->requestGeometries();
+        if (isset($geometries['error'])) {
+            return $this->error($rep, $geometries['error'][0], $geometries['error'][1]);
+        }
+
+        // Release the PHP session lock during the query
+        session_write_close();
+        $request = new OverlayRequest($project, array(
+            'SERVICE' => 'WFS',
+            'VERSION' => '1.0.0',
+            'REQUEST' => 'GetFeature',
+            'TYPENAME' => str_replace(' ', '_', empty($layer->shortname) ? $layer->name : $layer->shortname),
+            'OUTPUTFORMAT' => 'GeoJSON',
+        ), lizmap::getServices());
+
+        try {
+            $result = $request->neighbours($geometries, (float) $distance, $this->param('whole') === '1', self::MAX_NEIGHBOURS);
+        } catch (\Exception $e) {
+            jLog::logEx($e, 'error');
+            $result = array('status' => 'error');
+        }
+        $rep->data = $result + array(
+            'map' => $project->getTitle(),
+            'title' => $layer->title ?? $layer->name,
+            'distance' => (float) $distance,
+        );
+
+        return $rep;
+    }
+
+    /**
+     * The areas reached from a place, computed by the routing service.
+     *
+     * Parameters (POST): repository, project, lon and lat (EPSG:4326), mode (walk,
+     * bicycle or car) and minutes (up to 4 numbers separated by commas).
+     *
+     * @return jResponseJson
+     */
+    public function isochrones()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $project = $this->requestProject();
+        if (is_array($project)) {
+            return $this->error($rep, $project['error'][0], $project['error'][1]);
+        }
+        $config = new ModulesConfig();
+        $service = new IsochroneService($config->isochronesConfig());
+        if (!$config->isEnabledFor('isochrones', $project->getRepositoryKey(), $project->getKey(), jAuth::isConnected()) || !$service->isConfigured()) {
+            return $this->error($rep, 404, 'The areas reached are not enabled');
+        }
+        $lon = $this->param('lon');
+        $lat = $this->param('lat');
+        if (!is_numeric($lon) || !is_numeric($lat) || abs((float) $lon) > 180 || abs((float) $lat) > 90) {
+            return $this->error($rep, 400, 'Invalid place');
+        }
+        $mode = (string) $this->param('mode');
+        if (!array_key_exists($mode, IsochroneService::MODES)) {
+            return $this->error($rep, 400, 'Unknown mode');
+        }
+        $minutes = IsochroneService::parseMinutes($this->param('minutes'));
+        if ($minutes === null) {
+            return $this->error($rep, 400, 'Give 1 to '.IsochroneService::MAX_AREAS.' numbers of minutes, up to '.IsochroneService::MAX_MINUTES);
+        }
+        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
+        if ((new RequestCounter(jApp::tempPath('isochronecounters/')))->count(
+            RequestCounter::userKey($login, (string) $this->request->getIP()),
+            self::MAX_ISOCHRONES_PER_HOUR,
+            PHP_INT_MAX,
+        ) !== null) {
+            $this->error($rep, 429, 'Too many requests, try again later');
+            $rep->data['reason'] = 'busy';
+
+            return $rep;
+        }
+
+        // Release the PHP session lock during the computation
+        session_write_close();
+
+        try {
+            $rep->data = array(
+                'areas' => $service->areas((float) $lon, (float) $lat, $mode, $minutes),
+                'attribution' => $service->attribution(),
+            );
+        } catch (IsochroneException $e) {
+            // The detail (address of the service) is only in the log
+            jLog::log('Areas reached: '.$e->getMessage(), 'lizmapadmin');
+            $this->error($rep, $e->getReason() === 'noroad' || $e->getReason() === 'limit' ? 422 : 502, 'The areas cannot be computed');
+            $rep->data['reason'] = $e->getReason();
+        }
+
+        return $rep;
+    }
+
+    /**
      * The analysis of the area by the AI assistant.
      *
      * Parameters (POST): the ones of analyse(), and q (question).
@@ -83,6 +213,9 @@ class overlayCtrl extends jController
         }
         if (!$assistant->isAllowed(jAuth::isConnected())) {
             return $this->error($rep, 401, 'User is not connected');
+        }
+        if (!$config->isEnabledFor('aiAssistant', null, null, jAuth::isConnected())) {
+            return $this->error($rep, 403, 'The AI assistant is not available to this user');
         }
         if (!$assistant->canSendFeatures()) {
             return $this->error($rep, 403, 'The features cannot be sent to the AI assistant');
@@ -438,17 +571,12 @@ class overlayCtrl extends jController
     }
 
     /**
-     * The overlay of the requested area and layers.
+     * The geometries of a request, after the count of the analyses of the user.
      *
-     * @return array the area and the layers, or error: [HTTP code, message]
+     * @return array the GeoJSON geometries, or error: [HTTP code, message]
      */
-    protected function overlay()
+    protected function requestGeometries()
     {
-        $project = $this->requestProject();
-        if (is_array($project)) {
-            return $project;
-        }
-
         $geometries = json_decode((string) $this->param('geometries', '[]'), true);
         if (!is_array($geometries) || count($geometries) === 0 || count($geometries) > 50) {
             return array('error' => array(400, 'Draw the area first'));
@@ -470,6 +598,26 @@ class overlayCtrl extends jController
         );
         if ($limit !== null) {
             return array('error' => array(429, 'Too many analyses, try again later'));
+        }
+
+        return $geometries;
+    }
+
+    /**
+     * The overlay of the requested area and layers.
+     *
+     * @return array the area and the layers, or error: [HTTP code, message]
+     */
+    protected function overlay()
+    {
+        $project = $this->requestProject();
+        if (is_array($project)) {
+            return $project;
+        }
+
+        $geometries = $this->requestGeometries();
+        if (isset($geometries['error'])) {
+            return $geometries;
         }
         $buffer = (float) $this->param('buffer', 0);
         if ($buffer < 0 || $buffer > self::MAX_BUFFER) {

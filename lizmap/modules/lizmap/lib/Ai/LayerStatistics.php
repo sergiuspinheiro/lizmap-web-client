@@ -158,6 +158,23 @@ class LayerStatistics
     }
 
     /**
+     * The values read of the text fields, without the ones which are cut.
+     *
+     * @return array<string, list<string>> the values, by field name
+     */
+    public function textValues()
+    {
+        $values = array();
+        foreach ($this->fields as $name => $field) {
+            $values[$name] = array_values(array_filter(array_map('strval', array_keys($field['values'])), function ($value) {
+                return mb_strlen($value) <= $this->maxValueLength;
+            }));
+        }
+
+        return $values;
+    }
+
+    /**
      * Count a text value.
      *
      * @param array  $field the field statistics

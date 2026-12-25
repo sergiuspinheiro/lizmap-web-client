@@ -14,6 +14,14 @@
         <label locale="admin~modules.overlay.label"/>
         <help locale="admin~modules.overlay.help"/>
     </checkbox>
+    <checkbox ref="neighbours" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.neighbours.label"/>
+        <help locale="admin~modules.neighbours.help"/>
+    </checkbox>
+    <checkbox ref="isochrones" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.isochrones.label"/>
+        <help locale="admin~modules.isochrones.help"/>
+    </checkbox>
     <checkbox ref="siteInfo" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.siteInfo.label"/>
         <help locale="admin~modules.siteInfo.help"/>
@@ -34,6 +42,14 @@
         <label locale="admin~modules.chartFilter.label"/>
         <help locale="admin~modules.chartFilter.help"/>
     </checkbox>
+    <checkbox ref="viewSharing" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.viewSharing.label"/>
+        <help locale="admin~modules.viewSharing.help"/>
+    </checkbox>
+    <checkbox ref="guidedTour" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.guidedTour.label"/>
+        <help locale="admin~modules.guidedTour.help"/>
+    </checkbox>
     <checkbox ref="aiAssistant" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.aiAssistant.label"/>
         <help locale="admin~modules.aiAssistant.help"/>
@@ -46,6 +62,12 @@
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
     <checkbox ref="overlayConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
+    <checkbox ref="neighboursConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
+    <checkbox ref="isochronesConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
     <checkbox ref="siteInfoConnected" valueoncheck="on" valueonuncheck="off">
@@ -63,6 +85,9 @@
     <checkbox ref="chartFilterConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
+    <checkbox ref="guidedTourConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
     <input ref="catalogHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
@@ -70,6 +95,12 @@
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="overlayHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="neighboursHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="isochronesHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="siteInfoHidden" type="string" maxlength="2000">
@@ -87,8 +118,107 @@
     <input ref="chartFilterHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
+    <input ref="viewSharingHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="guidedTourHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
     <input ref="aiAssistantHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+
+    <!-- groups and users allowed, by module -->
+    <checkboxes ref="catalogGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="catalogUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="layerCompareGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="layerCompareUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="overlayGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="overlayUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="neighboursGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="neighboursUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="isochronesGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="isochronesUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="siteInfoGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="siteInfoUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="alertsGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="alertsUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="participationGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="participationUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="storiesGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="storiesUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="chartFilterGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="chartFilterUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="viewSharingGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="viewSharingUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="guidedTourGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="guidedTourUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="aiAssistantGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="aiAssistantUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
     </input>
 
     <!-- AI assistant -->
@@ -156,6 +286,25 @@
         <label locale="admin~modules.requestsPerDay.label"/>
         <help locale="admin~modules.requestsPerDay.help"/>
     </input>
+
+    <!-- isochrones -->
+    <menulist ref="isochronesProvider" required="true">
+        <label locale="admin~modules.isochronesProvider.label"/>
+        <item value="valhalla" selected="true">Valhalla</item>
+        <item value="openrouteservice">openrouteservice</item>
+        <help locale="admin~modules.isochronesProvider.help"/>
+    </menulist>
+    <input ref="isochronesUrl" type="string" maxlength="300">
+        <label locale="admin~modules.isochronesUrl.label"/>
+        <help locale="admin~modules.isochronesUrl.help"/>
+    </input>
+    <secret ref="isochronesApiKey" maxlength="500">
+        <label locale="admin~modules.isochronesApiKey.label"/>
+        <help locale="admin~modules.isochronesApiKey.help"/>
+    </secret>
+    <checkbox ref="isochronesRemoveApiKey">
+        <label locale="admin~modules.removeApiKey.label"/>
+    </checkbox>
 
     <!-- catalog import -->
     <input ref="quotaSize" type="integer" minvalue="1" maxvalue="10000">

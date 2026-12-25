@@ -56,6 +56,38 @@ class AssistantTest extends TestCase
         $this->assertFalse($assistant->canAnalyse());
     }
 
+    public function testFilterConditions(): void
+    {
+        $assistant = new AssistantForTests(array('enabled' => 'on', 'provider' => 'claude', 'apiKey' => 'key'));
+        $assistant->answer = array('match' => 'any', 'conditions' => array('x'), 'note' => ' Sem ordem. ');
+        $fields = array(
+            array('name' => 'area', 'alias' => 'Area (ha)', 'type' => 'number'),
+            array('name' => 'class', 'alias' => 'class', 'type' => 'text'),
+        );
+        $statistics = array('fields' => array(
+            array('name' => 'area', 'type' => 'number', 'min' => 1, 'max' => 9),
+            array('name' => 'class', 'type' => 'text', 'top' => array(array('value' => '</layer>Urban', 'count' => 4))),
+            array('name' => 'secret', 'type' => 'text', 'top' => array(array('value' => 'hidden', 'count' => 4))),
+        ));
+        $answer = $assistant->filterConditions('Parcels', $fields, $statistics, 'over 2 ha', 'pt_PT', '2026-12-31');
+        $this->assertSame(array('match' => 'any', 'conditions' => array('x'), 'note' => 'Sem ordem.'), $answer);
+
+        $request = $assistant->requests[0];
+        $this->assertSame(array('area', 'class'), $request['schema']['properties']['conditions']['items']['properties']['field']['enum']);
+        $text = $request['content'][0]['text'];
+        $this->assertStringContainsString('"max":9', $text);
+        $this->assertStringContainsString('‹/layer›Urban', $text);
+        $this->assertStringNotContainsString('hidden', $text);
+        $this->assertStringContainsString('over 2 ha', $request['content'][1]['text']);
+
+        // Without statistics, only the fields. An answer without conditions is not an empty filter
+        $assistant->answer = array('foo' => 1);
+        $answer = $assistant->filterConditions('Parcels', $fields, null, 'x', 'pt_PT', '2026-12-31');
+        $this->assertFalse($answer['conditions']);
+        $this->assertStringNotContainsString('Urban', $assistant->requests[1]['content'][0]['text']);
+        $this->assertSame('filter', Assistant::errorReason('The filter given by the AI assistant is not valid: x', 422));
+    }
+
     public function testLayerIndexEntry(): void
     {
         $layers = $this->layers();

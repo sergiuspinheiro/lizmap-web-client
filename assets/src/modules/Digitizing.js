@@ -2599,6 +2599,14 @@ export class Digitizing {
     }
 
     /**
+     * Add geometries to the drawing and zoom to them
+     * @param {import('ol/geom/Geometry.js').default[]} geometries - the geometries, in the map projection
+     */
+    addGeometries(geometries) {
+        this._addImportedFeatures(geometries.map(geometry => new Feature({ geometry })));
+    }
+
+    /**
      * Convert a file to GeoJSON with GDAL/OGR on the server, for formats
      * that can't be read in the browser (DXF, GeoPackage, CSV, GML...)
      * @param {Blob} file - the file to import

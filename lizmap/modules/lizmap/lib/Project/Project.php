@@ -2451,6 +2451,9 @@ class Project
             'wmtsGetCapabilitiesUrl' => $wmtsGetCapabilitiesUrl,
             'wfsGetCapabilitiesUrl' => $wfsGetCapabilitiesUrl,
         ), $wmsInfo));
+        $modules = new \Lizmap\App\ModulesConfig();
+        $connected = $this->appContext->UserIsConnected();
+        $metadataTpl->assign('withTour', $modules->isEnabledFor('guidedTour', $this->getRepositoryKey(), $this->getKey(), $connected));
         $dockable[] = new \lizmapMapDockItem(
             'metadata',
             $this->appContext->getLocale('view~map.metadata.link.label'),
@@ -2459,8 +2462,6 @@ class Project
         );
 
         // Optional modules, enabled in the administration, for this project and user
-        $modules = new \Lizmap\App\ModulesConfig();
-        $connected = $this->appContext->UserIsConnected();
         if ($modules->isEnabledFor('catalog', $this->getRepositoryKey(), $this->getKey(), $connected)) {
             $catalogTpl = new \jTpl();
             $dockable[] = new \lizmapMapDockItem(
@@ -2787,6 +2788,9 @@ class Project
         if ($modules->isEnabledFor('overlay', $this->getRepositoryKey(), $this->getKey(), $connected) && $this->getWfsLayerIds()) {
             $assistant = new \Lizmap\Ai\Assistant($modules->aiConfig());
             $tpl = new \jTpl();
+            $tpl->assign('withNeighbours', $modules->isEnabledFor('neighbours', $this->getRepositoryKey(), $this->getKey(), $connected));
+            $tpl->assign('withIsochrones', $modules->isEnabledFor('isochrones', $this->getRepositoryKey(), $this->getKey(), $connected)
+                && (new \Lizmap\Routing\IsochroneService($modules->isochronesConfig()))->isConfigured());
             $tpl->assign('withAssistant', $assistant->isAllowed($connected) && $assistant->canSendFeatures() && $modules->isEnabledFor('aiAssistant', $this->getRepositoryKey(), $this->getKey(), $connected));
             $dockable[] = new \lizmapMapDockItem(
                 'overlay',
