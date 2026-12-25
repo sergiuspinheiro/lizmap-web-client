@@ -39,6 +39,7 @@ class ModulesConfigTest extends TestCase
         $this->assertFalse($config->isEnabled('neighbours'));
         $this->assertTrue($config->isConnectedOnly('neighbours'));
         $this->assertFalse($config->isConnectedOnly('overlay'));
+        $this->assertFalse($config->isEnabled('isochrones'));
         $this->assertFalse($config->isEnabled('siteInfo'));
         $this->assertFalse($config->isEnabled('alerts'));
         $this->assertFalse($config->isEnabled('participation'));
@@ -72,6 +73,32 @@ class ModulesConfigTest extends TestCase
         foreach (ModulesConfig::CONNECTED_ONLY_MODULES as $module) {
             $this->assertEquals('on', $values[$module.'Connected'] ?? null, $module);
         }
+    }
+
+    public function testIsochrones(): void
+    {
+        $save = function (array $isochrones) {
+            return $this->config()->save(array('provider' => 'ollama', 'isochrones' => $isochrones));
+        };
+        $this->assertEquals(array('provider' => 'valhalla', 'url' => '', 'apiKey' => ''), $this->config()->isochronesConfig());
+        $this->assertEquals(array(), $save(array('provider' => 'openrouteservice', 'url' => '', 'apiKey' => 'secret')));
+        $this->assertEquals(array('provider' => 'openrouteservice', 'url' => '', 'apiKey' => 'secret'), $this->config()->isochronesConfig());
+        $this->assertNotContains('secret', $this->config()->formValues());
+
+        // An empty key keeps the saved one, for the same service only
+        $save(array('provider' => 'openrouteservice', 'url' => 'https://api.openrouteservice.org/', 'apiKey' => ''));
+        $this->assertEquals('secret', $this->config()->isochronesConfig()['apiKey']);
+        $save(array('provider' => 'openrouteservice', 'url' => 'https://evil.example', 'apiKey' => ''));
+        $this->assertEquals('', $this->config()->isochronesConfig()['apiKey']);
+
+        $save(array('provider' => 'valhalla', 'url' => 'http://localhost:8002', 'apiKey' => 'k'));
+        $save(array('provider' => 'valhalla', 'url' => 'http://localhost:8002', 'apiKey' => '', 'removeApiKey' => true));
+        $this->assertEquals('', $this->config()->isochronesConfig()['apiKey']);
+
+        $this->assertEquals(
+            array('isochronesProvider', 'isochronesUrl', 'isochronesApiKey'),
+            $save(array('provider' => 'evil', 'url' => 'file:///etc/passwd', 'apiKey' => 'a b')),
+        );
     }
 
     public function testInvalidValues(): void

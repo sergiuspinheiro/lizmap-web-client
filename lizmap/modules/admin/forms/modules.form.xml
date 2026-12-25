@@ -18,6 +18,10 @@
         <label locale="admin~modules.neighbours.label"/>
         <help locale="admin~modules.neighbours.help"/>
     </checkbox>
+    <checkbox ref="isochrones" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.isochrones.label"/>
+        <help locale="admin~modules.isochrones.help"/>
+    </checkbox>
     <checkbox ref="siteInfo" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.siteInfo.label"/>
         <help locale="admin~modules.siteInfo.help"/>
@@ -63,6 +67,9 @@
     <checkbox ref="neighboursConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
+    <checkbox ref="isochronesConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
     <checkbox ref="siteInfoConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
@@ -91,6 +98,9 @@
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="neighboursHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="isochronesHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="siteInfoHidden" type="string" maxlength="2000">
@@ -183,6 +193,25 @@
         <label locale="admin~modules.requestsPerDay.label"/>
         <help locale="admin~modules.requestsPerDay.help"/>
     </input>
+
+    <!-- isochrones -->
+    <menulist ref="isochronesProvider" required="true">
+        <label locale="admin~modules.isochronesProvider.label"/>
+        <item value="valhalla" selected="true">Valhalla</item>
+        <item value="openrouteservice">openrouteservice</item>
+        <help locale="admin~modules.isochronesProvider.help"/>
+    </menulist>
+    <input ref="isochronesUrl" type="string" maxlength="300">
+        <label locale="admin~modules.isochronesUrl.label"/>
+        <help locale="admin~modules.isochronesUrl.help"/>
+    </input>
+    <secret ref="isochronesApiKey" maxlength="500">
+        <label locale="admin~modules.isochronesApiKey.label"/>
+        <help locale="admin~modules.isochronesApiKey.help"/>
+    </secret>
+    <checkbox ref="isochronesRemoveApiKey">
+        <label locale="admin~modules.removeApiKey.label"/>
+    </checkbox>
 
     <!-- catalog import -->
     <input ref="quotaSize" type="integer" minvalue="1" maxvalue="10000">

@@ -19,6 +19,7 @@
 namespace Lizmap\App;
 
 use Jelix\IniFile\IniModifier;
+use Lizmap\Routing\IsochroneService;
 
 class ModulesConfig
 {
@@ -26,13 +27,13 @@ class ModulesConfig
     public const FILE = 'lizmapModules.ini.php';
 
     /** The optional modules */
-    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'viewSharing', 'guidedTour', 'aiAssistant');
+    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'viewSharing', 'guidedTour', 'aiAssistant');
 
     /** The modules disabled until the administrator enables them */
-    public const DISABLED_BY_DEFAULT = array('neighbours', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'viewSharing', 'guidedTour');
+    public const DISABLED_BY_DEFAULT = array('neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'viewSharing', 'guidedTour');
 
     /** The modules that can be kept for the connected users: the AI assistant has its own setting, allowAnonymous, and the views are only for them */
-    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'guidedTour');
+    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'guidedTour');
 
     /** The modules kept for the connected users until the administrator opens them: they list personal data */
     public const CONNECTED_ONLY_BY_DEFAULT = array('neighbours');
@@ -300,6 +301,22 @@ class ModulesConfig
     }
 
     /**
+     * Configuration of the isochrones, for Lizmap\Routing\IsochroneService.
+     *
+     * @return array{provider: string, url: string, apiKey: string}
+     */
+    public function isochronesConfig(): array
+    {
+        $saved = $this->read()['isochrones'] ?? array();
+
+        return array(
+            'provider' => IsochroneService::providerOf($saved),
+            'url' => (string) ($saved['url'] ?? ''),
+            'apiKey' => (string) ($saved['apiKey'] ?? ''),
+        );
+    }
+
+    /**
      * Current values, for the form of the administration. The API key is not given.
      *
      * @return array the values
@@ -308,6 +325,7 @@ class ModulesConfig
     {
         $ai = $this->aiConfig();
         $import = $this->importConfig();
+        $isochrones = $this->isochronesConfig();
         $bool = static function ($value, $default) {
             return self::bool($value, $default) ? 'on' : 'off';
         };
@@ -341,6 +359,8 @@ class ModulesConfig
             'requestsPerHour' => (string) $this->requestsPerHour(),
             'simultaneousRequests' => (string) $this->simultaneousRequests(),
             'requestsPerDay' => (string) $this->requestsPerDay(),
+            'isochronesProvider' => $isochrones['provider'],
+            'isochronesUrl' => $isochrones['url'],
             'quotaSize' => (string) ($import['quotaSize'] ?? '20'),
             'quotaLayers' => (string) ($import['quotaLayers'] ?? '20'),
         );
@@ -351,6 +371,7 @@ class ModulesConfig
      *
      * @param array $data the form data: modules (bool by module), ai settings,
      *                    apiKey (empty to keep the current one), removeApiKey,
+     *                    isochrones (provider, url, apiKey and removeApiKey),
      *                    quotaSize and quotaLayers
      *
      * @return string[] the errors, the settings are saved when there is none
@@ -393,6 +414,20 @@ class ModulesConfig
         $apiKey = trim((string) ($data['apiKey'] ?? ''));
         if (preg_match('/[\s"]/', $apiKey) || strlen($apiKey) > 500) {
             $errors[] = 'apiKey';
+        }
+        $isochrones = array(
+            'provider' => (string) ($data['isochrones']['provider'] ?? IsochroneService::DEFAULT_PROVIDER),
+            'url' => trim((string) ($data['isochrones']['url'] ?? '')),
+            'apiKey' => trim((string) ($data['isochrones']['apiKey'] ?? '')),
+        );
+        if (!array_key_exists($isochrones['provider'], IsochroneService::PROVIDERS)) {
+            $errors[] = 'isochronesProvider';
+        }
+        if ($isochrones['url'] !== '' && (!filter_var($isochrones['url'], FILTER_VALIDATE_URL) || !preg_match('#^https?://[^"]+$#i', $isochrones['url']))) {
+            $errors[] = 'isochronesUrl';
+        }
+        if (preg_match('/[\s"]/', $isochrones['apiKey']) || strlen($isochrones['apiKey']) > 500) {
+            $errors[] = 'isochronesApiKey';
         }
         $numbers = array(
             'maxFeatures' => array(1, 100000),
@@ -439,6 +474,16 @@ class ModulesConfig
             'apiKey' => !empty($data['removeApiKey']) ? '' : ($apiKey !== '' ? $apiKey : $keptKey),
         );
 
+        // The same for the key of the isochrones
+        $savedIsochrones = $this->isochronesConfig();
+        if (!empty($data['isochrones']['removeApiKey'])) {
+            $isochrones['apiKey'] = '';
+        } elseif ($isochrones['apiKey'] === ''
+            && $isochrones['provider'] === $savedIsochrones['provider']
+            && IsochroneService::urlOf($isochrones) === IsochroneService::urlOf($savedIsochrones)) {
+            $isochrones['apiKey'] = $savedIsochrones['apiKey'];
+        }
+
         if (!is_file($this->path)) {
             file_put_contents($this->path, ";<?php die(''); ?>\n;for security reasons, don't remove or modify the first line\n");
             @chmod($this->path, 0640);
@@ -448,6 +493,7 @@ class ModulesConfig
         $ini->setValues($connectedOnly, 'modulesConnectedOnly');
         $ini->setValues($hiddenIn, 'modulesHiddenIn');
         $ini->setValues($ai, 'lizmapAi');
+        $ini->setValues($isochrones, 'isochrones');
         $ini->setValues(array('quotaSize' => $values['quotaSize'], 'quotaLayers' => $values['quotaLayers']), 'catalogImport');
         $ini->save();
         unset(self::$cache[$this->path]);

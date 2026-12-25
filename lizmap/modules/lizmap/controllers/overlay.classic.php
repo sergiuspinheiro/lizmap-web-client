@@ -23,6 +23,8 @@ use Lizmap\Documents\DocumentContext;
 use Lizmap\Documents\DocumentStore;
 use Lizmap\Import\OgrConverter;
 use Lizmap\Request\OverlayRequest;
+use Lizmap\Routing\IsochroneException;
+use Lizmap\Routing\IsochroneService;
 
 class overlayCtrl extends jController
 {
@@ -40,6 +42,9 @@ class overlayCtrl extends jController
 
     /** Maximum number of features of a list of neighbours */
     protected const MAX_NEIGHBOURS = 2000;
+
+    /** Maximum number of areas reached computed for a user (or address) by hour */
+    protected const MAX_ISOCHRONES_PER_HOUR = 60;
 
     /** Maximum number of exports by user (or address) and hour */
     protected const MAX_EXPORTS_PER_HOUR = 60;
@@ -122,6 +127,70 @@ class overlayCtrl extends jController
             'title' => $layer->title ?? $layer->name,
             'distance' => (float) $distance,
         );
+
+        return $rep;
+    }
+
+    /**
+     * The areas reached from a place, computed by the routing service.
+     *
+     * Parameters (POST): repository, project, lon and lat (EPSG:4326), mode (walk,
+     * bicycle or car) and minutes (up to 4 numbers separated by commas).
+     *
+     * @return jResponseJson
+     */
+    public function isochrones()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $project = $this->requestProject();
+        if (is_array($project)) {
+            return $this->error($rep, $project['error'][0], $project['error'][1]);
+        }
+        $config = new ModulesConfig();
+        $service = new IsochroneService($config->isochronesConfig());
+        if (!$config->isEnabledFor('isochrones', $project->getRepositoryKey(), $project->getKey(), jAuth::isConnected()) || !$service->isConfigured()) {
+            return $this->error($rep, 404, 'The areas reached are not enabled');
+        }
+        $lon = $this->param('lon');
+        $lat = $this->param('lat');
+        if (!is_numeric($lon) || !is_numeric($lat) || abs((float) $lon) > 180 || abs((float) $lat) > 90) {
+            return $this->error($rep, 400, 'Invalid place');
+        }
+        $mode = (string) $this->param('mode');
+        if (!array_key_exists($mode, IsochroneService::MODES)) {
+            return $this->error($rep, 400, 'Unknown mode');
+        }
+        $minutes = IsochroneService::parseMinutes($this->param('minutes'));
+        if ($minutes === null) {
+            return $this->error($rep, 400, 'Give 1 to '.IsochroneService::MAX_AREAS.' numbers of minutes, up to '.IsochroneService::MAX_MINUTES);
+        }
+        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
+        if ((new RequestCounter(jApp::tempPath('isochronecounters/')))->count(
+            RequestCounter::userKey($login, (string) $this->request->getIP()),
+            self::MAX_ISOCHRONES_PER_HOUR,
+            PHP_INT_MAX,
+        ) !== null) {
+            $this->error($rep, 429, 'Too many requests, try again later');
+            $rep->data['reason'] = 'busy';
+
+            return $rep;
+        }
+
+        // Release the PHP session lock during the computation
+        session_write_close();
+
+        try {
+            $rep->data = array(
+                'areas' => $service->areas((float) $lon, (float) $lat, $mode, $minutes),
+                'attribution' => $service->attribution(),
+            );
+        } catch (IsochroneException $e) {
+            // The detail (address of the service) is only in the log
+            jLog::log('Areas reached: '.$e->getMessage(), 'lizmapadmin');
+            $this->error($rep, $e->getReason() === 'noroad' || $e->getReason() === 'limit' ? 422 : 502, 'The areas cannot be computed');
+            $rep->data['reason'] = $e->getReason();
+        }
 
         return $rep;
     }

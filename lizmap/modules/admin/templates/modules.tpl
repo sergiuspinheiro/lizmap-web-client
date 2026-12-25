@@ -18,6 +18,7 @@
       <tr><th>{ctrl_label 'layerCompare'}</th><td>{ctrl_control 'layerCompare'}</td><td>{ctrl_control 'layerCompareConnected'}</td><td>{ctrl_control 'layerCompareHidden'}</td></tr>
       <tr><th>{ctrl_label 'overlay'}</th><td>{ctrl_control 'overlay'}</td><td>{ctrl_control 'overlayConnected'}</td><td>{ctrl_control 'overlayHidden'}</td></tr>
       <tr><th>{ctrl_label 'neighbours'}</th><td>{ctrl_control 'neighbours'}</td><td>{ctrl_control 'neighboursConnected'}</td><td>{ctrl_control 'neighboursHidden'}</td></tr>
+      <tr><th>{ctrl_label 'isochrones'}</th><td>{ctrl_control 'isochrones'}</td><td>{ctrl_control 'isochronesConnected'}</td><td>{ctrl_control 'isochronesHidden'}</td></tr>
       <tr><th>{ctrl_label 'siteInfo'}</th><td>{ctrl_control 'siteInfo'}</td><td>{ctrl_control 'siteInfoConnected'}</td><td>{ctrl_control 'siteInfoHidden'}</td></tr>
       <tr><th>{ctrl_label 'alerts'}</th><td>{ctrl_control 'alerts'}</td><td>{ctrl_control 'alertsConnected'}</td><td>{ctrl_control 'alertsHidden'}</td></tr>
       <tr><th>{ctrl_label 'participation'}</th><td>{ctrl_control 'participation'}</td><td>{ctrl_control 'participationConnected'}</td><td>{ctrl_control 'participationHidden'}</td></tr>
@@ -56,6 +57,24 @@
     {formcontrols array('allowAnonymous', 'sendStatistics', 'maxFeatures', 'sendFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay')}
       <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
     {/formcontrols}
+  </table>
+</div>
+
+<div>
+  <h2>{@admin~modules.section.isochrones@}</h2>
+  <p>{@admin~modules.section.isochrones.help@}</p>
+  <table class="table services-table">
+    {formcontrols array('isochronesProvider', 'isochronesUrl')}
+      <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
+    {/formcontrols}
+    <tr>
+      <th>{@admin~modules.isochronesApiKey.label@}</th>
+      <td>
+        <p>{if $hasIsochronesKey}<span class="badge text-bg-success">{@admin~modules.apiKey.saved@}</span>{else}<span class="badge text-bg-secondary">{@admin~modules.apiKey.none@}</span>{/if}</p>
+        <div class="mb-2">{ctrl_control 'isochronesApiKey'}</div>
+        <div class="mb-2">{ctrl_control 'isochronesRemoveApiKey'} {ctrl_label 'isochronesRemoveApiKey'}</div>
+      </td>
+    </tr>
   </table>
 </div>
 

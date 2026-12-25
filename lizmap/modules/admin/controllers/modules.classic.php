@@ -42,8 +42,10 @@ class modulesCtrl extends jController
             }
         }
         $form->setData('apiKey', '');
+        $form->setData('isochronesApiKey', '');
 
         $tpl = new jTpl();
+        $tpl->assign('hasIsochronesKey', $config->isochronesConfig()['apiKey'] !== '');
         $tpl->assign('form', $form);
         $tpl->assign('hasApiKey', $config->hasApiKey());
         // The models installed in Ollama, to choose one
@@ -88,6 +90,7 @@ class modulesCtrl extends jController
                 'layerCompare' => $form->getData('layerCompare') === 'on',
                 'overlay' => $form->getData('overlay') === 'on',
                 'neighbours' => $form->getData('neighbours') === 'on',
+                'isochrones' => $form->getData('isochrones') === 'on',
                 'siteInfo' => $form->getData('siteInfo') === 'on',
                 'alerts' => $form->getData('alerts') === 'on',
                 'participation' => $form->getData('participation') === 'on',
@@ -102,6 +105,7 @@ class modulesCtrl extends jController
                 'layerCompare' => $form->getData('layerCompareConnected') === 'on',
                 'overlay' => $form->getData('overlayConnected') === 'on',
                 'neighbours' => $form->getData('neighboursConnected') === 'on',
+                'isochrones' => $form->getData('isochronesConnected') === 'on',
                 'siteInfo' => $form->getData('siteInfoConnected') === 'on',
                 'alerts' => $form->getData('alertsConnected') === 'on',
                 'participation' => $form->getData('participationConnected') === 'on',
@@ -114,6 +118,7 @@ class modulesCtrl extends jController
                 'layerCompare' => $form->getData('layerCompareHidden'),
                 'overlay' => $form->getData('overlayHidden'),
                 'neighbours' => $form->getData('neighboursHidden'),
+                'isochrones' => $form->getData('isochronesHidden'),
                 'siteInfo' => $form->getData('siteInfoHidden'),
                 'alerts' => $form->getData('alertsHidden'),
                 'participation' => $form->getData('participationHidden'),
@@ -138,6 +143,12 @@ class modulesCtrl extends jController
             'requestsPerHour' => $form->getData('requestsPerHour'),
             'simultaneousRequests' => $form->getData('simultaneousRequests'),
             'requestsPerDay' => $form->getData('requestsPerDay'),
+            'isochrones' => array(
+                'provider' => $form->getData('isochronesProvider'),
+                'url' => $form->getData('isochronesUrl'),
+                'apiKey' => $form->getData('isochronesApiKey'),
+                'removeApiKey' => (bool) $form->getData('isochronesRemoveApiKey'),
+            ),
             'quotaSize' => $form->getData('quotaSize'),
             'quotaLayers' => $form->getData('quotaLayers'),
         ));
@@ -151,6 +162,7 @@ class modulesCtrl extends jController
         }
 
         $form->setData('apiKey', '');
+        $form->setData('isochronesApiKey', '');
         jForms::destroy('admin~modules');
         jMessage::add(jLocale::get('admin~modules.saved'));
 

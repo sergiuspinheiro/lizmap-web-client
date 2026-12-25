@@ -2789,6 +2789,8 @@ class Project
             $assistant = new \Lizmap\Ai\Assistant($modules->aiConfig());
             $tpl = new \jTpl();
             $tpl->assign('withNeighbours', $modules->isEnabledFor('neighbours', $this->getRepositoryKey(), $this->getKey(), $connected));
+            $tpl->assign('withIsochrones', $modules->isEnabledFor('isochrones', $this->getRepositoryKey(), $this->getKey(), $connected)
+                && (new \Lizmap\Routing\IsochroneService($modules->isochronesConfig()))->isConfigured());
             $tpl->assign('withAssistant', $assistant->isAllowed($connected) && $assistant->canSendFeatures() && $modules->isEnabledFor('aiAssistant', $this->getRepositoryKey(), $this->getKey(), $connected));
             $dockable[] = new \lizmapMapDockItem(
                 'overlay',

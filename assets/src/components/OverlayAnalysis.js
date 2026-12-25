@@ -17,6 +17,7 @@ import WKT from 'ol/format/WKT.js';
 import { Utils } from '../modules/Utils.js';
 import { toCsv } from '../modules/utils/Csv.js';
 import './NeighbourList.js';
+import './Isochrones.js';
 import { getPrintLayersParameters } from '../modules/PrintLayers.js';
 import { Circle as CircleStyle, Fill, Stroke, Style } from 'ol/style.js';
 
@@ -91,12 +92,14 @@ export default class OverlayAnalysis extends HTMLElement {
                 this._areaLayer.setVisible(this._showArea);
                 this._featuresLayer.setVisible(true);
                 this._neighbours?.setVisible(true);
+                this._isochrones?.setVisible(true);
             } else {
                 digitizing.toolSelected = 'deactivate';
                 digitizing.toggleVisibility(false);
                 this._areaLayer.setVisible(false);
                 this._featuresLayer.setVisible(false);
                 this._neighbours?.setVisible(false);
+                this._isochrones?.setVisible(false);
             }
         };
         lizMap.events.on({
@@ -350,11 +353,12 @@ export default class OverlayAnalysis extends HTMLElement {
         this._areaLayer.getSource().clear();
         this._clearShown();
         this._neighbours?.clear();
+        this._isochrones?.clear();
         mainLizmap.digitizing.eraseAll?.();
         this._geometries = 0;
         this._runKey = null;
-        // The list of neighbours stays open: another place is often drawn after
-        this._sections = new Set(['area', 'themes', ...(this._sections.has('neighbours') ? ['neighbours'] : [])]);
+        // These tools stay open: another place is often drawn after
+        this._sections = new Set(['area', 'themes', ...['neighbours', 'isochrones'].filter(id => this._sections.has(id))]);
         this._render();
     }
 
@@ -1008,9 +1012,35 @@ export default class OverlayAnalysis extends HTMLElement {
                     <lizmap-neighbour-list url=${this.getAttribute('neighbours-url')} .layers=${this._leaves(this._tree).filter(leaf => leaf.geometryType)}
                         .drawnGeometries=${() => { this._ensureContext(); return this._drawnGeometries(); }}></lizmap-neighbour-list>`)}
             </div>` : ''}
+            ${this.hasAttribute('isochrones-url') ? html`<div class="accordion overlay-sections">
+                ${this._sectionTemplate('isochrones', lizDict['isochrones.title'], 'icon-time', '', html`
+                    <lizmap-isochrones url=${this.getAttribute('isochrones-url')}
+                        .analyseArea=${(geometry) => this._analyseArea(geometry)}
+                        .drawnGeometries=${() => { this._ensureContext(); return this._drawnGeometries(); }}></lizmap-isochrones>`)}
+            </div>` : ''}
         </div>`, this);
-        // Its list depends on the drawing
+        // They depend on the drawing
         this._neighbours?.refresh();
+        this._isochrones?.refresh();
+    }
+
+    /**
+     * Analyse an area in place of the drawing
+     * @param {import('ol/geom/Geometry.js').default} geometry - the area, in the map projection
+     */
+    _analyseArea(geometry) {
+        this._ensureContext();
+        mainLizmap.digitizing.eraseAll();
+        this._buffer = 0;
+        mainLizmap.digitizing.addGeometries([geometry]);
+        this.run();
+    }
+
+    /**
+     * @returns {import('./Isochrones.js').default|null} the areas reached, if they are enabled
+     */
+    get _isochrones() {
+        return this.querySelector('lizmap-isochrones');
     }
 
     /**
