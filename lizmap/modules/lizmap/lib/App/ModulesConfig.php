@@ -117,8 +117,22 @@ class ModulesConfig
     }
 
     /**
-     * Is a module shown in a map: enabled, not hidden in this project, and
-     * the user is connected when the module is kept for the connected users.
+     * Is a module enabled and not hidden in a project, whoever the user is.
+     *
+     * @param string      $module     one of MODULES
+     * @param null|string $repository the repository key, null to skip the check of the project
+     * @param null|string $project    the project key
+     */
+    public function isEnabledIn($module, $repository, $project): bool
+    {
+        return $this->isEnabled($module)
+            && ($repository === null || !in_array($repository.'/'.$project, $this->hiddenIn($module), true));
+    }
+
+    /**
+     * Is a module shown in a map to the current user: enabled, not hidden in
+     * this project, and the user is connected when the module is kept for the
+     * connected users, and one of the users allowed when they are chosen.
      *
      * @param string      $module     one of MODULES
      * @param null|string $repository the repository key, null to skip the check of the project
@@ -127,17 +141,71 @@ class ModulesConfig
      */
     public function isEnabledFor($module, $repository, $project, $connected): bool
     {
-        if (!$this->isEnabled($module)) {
+        if (!$this->isEnabledIn($module, $repository, $project)) {
             return false;
         }
         if (!$connected && $this->isConnectedOnly($module)) {
             return false;
         }
-        if ($repository !== null && in_array($repository.'/'.$project, $this->hiddenIn($module), true)) {
-            return false;
+
+        return $this->isCurrentUserAllowed($module);
+    }
+
+    /**
+     * The groups and the users who can use a module: everybody when both are empty.
+     *
+     * @param string $module one of MODULES
+     *
+     * @return array{groups: string[], users: string[]} the ids of the groups and the logins
+     */
+    public function allowed($module): array
+    {
+        return array(
+            'groups' => self::splitList($this->read()['modulesGroups'][$module] ?? ''),
+            'users' => self::splitList($this->read()['modulesUsers'][$module] ?? ''),
+        );
+    }
+
+    /**
+     * Is the current user one of the users allowed to use a module. A group
+     * which does not exist any more gives access to nobody.
+     *
+     * @param string $module one of MODULES
+     */
+    protected function isCurrentUserAllowed($module): bool
+    {
+        $allowed = $this->allowed($module);
+        if (!$allowed['groups'] && !$allowed['users']) {
+            return true;
+        }
+        $user = $this->currentUser();
+
+        return $user !== null
+            && (in_array($user['login'], $allowed['users'], true) || array_intersect($user['groups'], $allowed['groups']) !== array());
+    }
+
+    /**
+     * @return null|array{login: string, groups: string[]} the current user, null when they are not connected
+     */
+    protected function currentUser(): ?array
+    {
+        if (!\jAuth::isConnected()) {
+            return null;
         }
 
-        return true;
+        return array('login' => (string) \jAuth::getUserSession()->login, 'groups' => \jAcl2DbUserGroup::getGroups());
+    }
+
+    /**
+     * @param mixed $value values separated by commas, semicolons or new lines
+     *
+     * @return string[] the values, without the empty ones and the duplicates
+     */
+    public static function splitList($value): array
+    {
+        $items = array_map('trim', preg_split('/[,;\r\n]+/', (string) $value) ?: array());
+
+        return array_values(array_unique(array_filter($items, static function ($item) { return $item !== ''; })));
     }
 
     /**
@@ -334,6 +402,9 @@ class ModulesConfig
         foreach (self::MODULES as $module) {
             $modules[$module] = $this->isEnabled($module) ? 'on' : 'off';
             $modules[$module.'Hidden'] = implode(', ', $this->hiddenIn($module));
+            $allowed = $this->allowed($module);
+            $modules[$module.'Groups'] = $allowed['groups'];
+            $modules[$module.'Users'] = implode(', ', $allowed['users']);
         }
         foreach (self::CONNECTED_ONLY_MODULES as $module) {
             $modules[$module.'Connected'] = $this->isConnectedOnly($module) ? 'on' : 'off';
@@ -369,7 +440,8 @@ class ModulesConfig
     /**
      * Check and save the settings of the administration.
      *
-     * @param array $data the form data: modules (bool by module), ai settings,
+     * @param array $data the form data: modules (bool by module), connectedOnly,
+     *                    hiddenIn, groups and users by module, ai settings,
      *                    apiKey (empty to keep the current one), removeApiKey,
      *                    isochrones (provider, url, apiKey and removeApiKey),
      *                    quotaSize and quotaLayers
@@ -382,6 +454,8 @@ class ModulesConfig
         $modules = array();
         $connectedOnly = array();
         $hiddenIn = array();
+        $groups = array();
+        $users = array();
         foreach (self::MODULES as $module) {
             $modules[$module] = !empty($data['modules'][$module]) ? 'on' : 'off';
             if (in_array($module, self::CONNECTED_ONLY_MODULES, true)) {
@@ -392,6 +466,14 @@ class ModulesConfig
                 $errors[] = $module.'Hidden';
             } else {
                 $hiddenIn[$module] = implode(',', $projects);
+            }
+            $groups[$module] = implode(',', (array) ($data['groups'][$module] ?? array()));
+            if (!preg_match('/^[\w.,-]*$/u', $groups[$module])) {
+                $errors[] = $module.'Groups';
+            }
+            $users[$module] = implode(',', self::splitList($data['users'][$module] ?? ''));
+            if (preg_match('/["\x00-\x1f]/', $users[$module])) {
+                $errors[] = $module.'Users';
             }
         }
 
@@ -492,6 +574,8 @@ class ModulesConfig
         $ini->setValues($modules, 'modules');
         $ini->setValues($connectedOnly, 'modulesConnectedOnly');
         $ini->setValues($hiddenIn, 'modulesHiddenIn');
+        $ini->setValues($groups, 'modulesGroups');
+        $ini->setValues($users, 'modulesUsers');
         $ini->setValues($ai, 'lizmapAi');
         $ini->setValues($isochrones, 'isochrones');
         $ini->setValues(array('quotaSize' => $values['quotaSize'], 'quotaLayers' => $values['quotaLayers']), 'catalogImport');

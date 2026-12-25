@@ -29,6 +29,7 @@ class modulesCtrl extends jController
      */
     public function index()
     {
+        jClasses::inc('admin~listModuleGroupDatasource');
         /** @var jResponseHtml $rep */
         $rep = $this->getResponse('html');
 
@@ -45,6 +46,20 @@ class modulesCtrl extends jController
         $form->setData('isochronesApiKey', '');
 
         $tpl = new jTpl();
+        $groups = new listModuleGroupDatasource('');
+        $rows = array();
+        foreach (ModulesConfig::MODULES as $module) {
+            $names = array_merge(
+                array_map(array($groups, 'getLabel'), array_filter((array) $form->getData($module.'Groups'))),
+                ModulesConfig::splitList($form->getData($module.'Users')),
+            );
+            $rows[] = array(
+                'name' => $module,
+                'allowed' => implode(', ', $names),
+                'connected' => in_array($module, ModulesConfig::CONNECTED_ONLY_MODULES, true),
+            );
+        }
+        $tpl->assign('modules', $rows);
         $tpl->assign('hasIsochronesKey', $config->isochronesConfig()['apiKey'] !== '');
         $tpl->assign('form', $form);
         $tpl->assign('hasApiKey', $config->hasApiKey());
@@ -84,50 +99,20 @@ class modulesCtrl extends jController
             return $rep;
         }
 
-        $errors = (new ModulesConfig())->save(array(
-            'modules' => array(
-                'catalog' => $form->getData('catalog') === 'on',
-                'layerCompare' => $form->getData('layerCompare') === 'on',
-                'overlay' => $form->getData('overlay') === 'on',
-                'neighbours' => $form->getData('neighbours') === 'on',
-                'isochrones' => $form->getData('isochrones') === 'on',
-                'siteInfo' => $form->getData('siteInfo') === 'on',
-                'alerts' => $form->getData('alerts') === 'on',
-                'participation' => $form->getData('participation') === 'on',
-                'stories' => $form->getData('stories') === 'on',
-                'chartFilter' => $form->getData('chartFilter') === 'on',
-                'viewSharing' => $form->getData('viewSharing') === 'on',
-                'guidedTour' => $form->getData('guidedTour') === 'on',
-                'aiAssistant' => $form->getData('aiAssistant') === 'on',
-            ),
-            'connectedOnly' => array(
-                'catalog' => $form->getData('catalogConnected') === 'on',
-                'layerCompare' => $form->getData('layerCompareConnected') === 'on',
-                'overlay' => $form->getData('overlayConnected') === 'on',
-                'neighbours' => $form->getData('neighboursConnected') === 'on',
-                'isochrones' => $form->getData('isochronesConnected') === 'on',
-                'siteInfo' => $form->getData('siteInfoConnected') === 'on',
-                'alerts' => $form->getData('alertsConnected') === 'on',
-                'participation' => $form->getData('participationConnected') === 'on',
-                'stories' => $form->getData('storiesConnected') === 'on',
-                'chartFilter' => $form->getData('chartFilterConnected') === 'on',
-                'guidedTour' => $form->getData('guidedTourConnected') === 'on',
-            ),
-            'hiddenIn' => array(
-                'catalog' => $form->getData('catalogHidden'),
-                'layerCompare' => $form->getData('layerCompareHidden'),
-                'overlay' => $form->getData('overlayHidden'),
-                'neighbours' => $form->getData('neighboursHidden'),
-                'isochrones' => $form->getData('isochronesHidden'),
-                'siteInfo' => $form->getData('siteInfoHidden'),
-                'alerts' => $form->getData('alertsHidden'),
-                'participation' => $form->getData('participationHidden'),
-                'stories' => $form->getData('storiesHidden'),
-                'chartFilter' => $form->getData('chartFilterHidden'),
-                'viewSharing' => $form->getData('viewSharingHidden'),
-                'guidedTour' => $form->getData('guidedTourHidden'),
-                'aiAssistant' => $form->getData('aiAssistantHidden'),
-            ),
+        $modules = array();
+        $users = array();
+        foreach (ModulesConfig::MODULES as $module) {
+            $modules['modules'][$module] = $form->getData($module) === 'on';
+            $modules['hiddenIn'][$module] = $form->getData($module.'Hidden');
+            $modules['groups'][$module] = array_filter((array) $form->getData($module.'Groups'));
+            $modules['users'][$module] = $form->getData($module.'Users');
+            $users = array_merge($users, ModulesConfig::splitList($modules['users'][$module]));
+        }
+        foreach (ModulesConfig::CONNECTED_ONLY_MODULES as $module) {
+            $modules['connectedOnly'][$module] = $form->getData($module.'Connected') === 'on';
+        }
+
+        $errors = (new ModulesConfig())->save($modules + array(
             'provider' => $form->getData('provider'),
             'model' => $form->getData('model'),
             'searchModel' => $form->getData('searchModel'),
@@ -165,6 +150,16 @@ class modulesCtrl extends jController
         $form->setData('isochronesApiKey', '');
         jForms::destroy('admin~modules');
         jMessage::add(jLocale::get('admin~modules.saved'));
+        // Saved all the same: with LDAP or SAML, a user is created at the first connection
+        $unknown = array_filter(array_unique($users), static function ($login) {
+            /** @var null|false|object $user */
+            $user = jAuth::getUser($login);
+
+            return !$user;
+        });
+        if ($unknown) {
+            jMessage::add(jLocale::get('admin~modules.users.unknown', array(implode(', ', $unknown))), 'warning');
+        }
 
         return $rep;
     }

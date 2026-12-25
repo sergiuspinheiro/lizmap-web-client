@@ -128,6 +128,99 @@
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
 
+    <!-- groups and users allowed, by module -->
+    <checkboxes ref="catalogGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="catalogUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="layerCompareGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="layerCompareUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="overlayGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="overlayUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="neighboursGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="neighboursUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="isochronesGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="isochronesUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="siteInfoGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="siteInfoUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="alertsGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="alertsUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="participationGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="participationUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="storiesGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="storiesUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="chartFilterGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="chartFilterUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="viewSharingGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="viewSharingUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="guidedTourGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="guidedTourUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="aiAssistantGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="aiAssistantUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+
     <!-- AI assistant -->
     <menulist ref="provider" required="true">
         <label locale="admin~modules.provider.label"/>

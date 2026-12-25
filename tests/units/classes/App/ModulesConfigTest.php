@@ -5,6 +5,19 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 
 /**
+ * Configuration read by a user chosen by the test.
+ */
+class ModulesConfigForTests extends ModulesConfig
+{
+    public $user;
+
+    protected function currentUser(): ?array
+    {
+        return $this->user;
+    }
+}
+
+/**
  * @internal
  */
 #[CoversNothing]
@@ -24,7 +37,7 @@ class ModulesConfigTest extends TestCase
 
     protected function config()
     {
-        return new ModulesConfig($this->file, (object) array(
+        return new ModulesConfigForTests($this->file, (object) array(
             'lizmapAi' => array('enabled' => 'on', 'provider' => 'ollama', 'model' => 'gemma3:4b'),
             'catalogImport' => array('quotaSize' => '30'),
         ));
@@ -63,12 +76,16 @@ class ModulesConfigTest extends TestCase
             'modules' => array_fill_keys(ModulesConfig::MODULES, true),
             'connectedOnly' => array_fill_keys(ModulesConfig::CONNECTED_ONLY_MODULES, true),
             'hiddenIn' => array_fill_keys(ModulesConfig::MODULES, 'repo/map'),
+            'groups' => array_fill_keys(ModulesConfig::MODULES, array('gis')),
+            'users' => array_fill_keys(ModulesConfig::MODULES, 'ana'),
         )));
         // Without its values, the form would disable the module when it is saved
         $values = $this->config()->formValues();
         foreach (ModulesConfig::MODULES as $module) {
             $this->assertEquals('on', $values[$module] ?? null, $module);
             $this->assertEquals('repo/map', $values[$module.'Hidden'] ?? null, $module);
+            $this->assertEquals(array('gis'), $values[$module.'Groups'] ?? null, $module);
+            $this->assertEquals('ana', $values[$module.'Users'] ?? null, $module);
         }
         foreach (ModulesConfig::CONNECTED_ONLY_MODULES as $module) {
             $this->assertEquals('on', $values[$module.'Connected'] ?? null, $module);
@@ -188,6 +205,55 @@ class ModulesConfigTest extends TestCase
         // Without a project, only the user is checked
         $this->assertTrue($config->isEnabledFor('layerCompare', null, null, false));
         $this->assertEquals('publico/turismo, publico/praias', $config->formValues()['aiAssistantHidden']);
+    }
+
+    public function testAllowedGroupsAndUsers(): void
+    {
+        $save = function (array $groups, string $users) {
+            return $this->config()->save(array(
+                'provider' => 'ollama',
+                'modules' => array('overlay' => true, 'catalog' => true),
+                'hiddenIn' => array('overlay' => 'pdm/hidden'),
+                'groups' => array('overlay' => $groups),
+                'users' => array('overlay' => $users),
+            ));
+        };
+        $enabledFor = function (?array $user, string $module = 'overlay', string $project = 'obidos') {
+            $config = $this->config();
+            $config->user = $user;
+
+            return $config->isEnabledFor($module, 'pdm', $project, $user !== null);
+        };
+        $ana = array('login' => 'ana', 'groups' => array('__priv_ana', 'gis'));
+        $carla = array('login' => 'carla', 'groups' => array('__priv_carla', 'others'));
+
+        $this->assertEquals(array(), $save(array('gis', 'deleted'), "maria@example.org, DOMAIN\\rui;\nJosé Sá, 'x"));
+        $this->assertEquals(
+            array('groups' => array('gis', 'deleted'), 'users' => array('maria@example.org', 'DOMAIN\rui', 'José Sá', "'x")),
+            $this->config()->allowed('overlay'),
+        );
+        $this->assertTrue($enabledFor($ana));
+        $this->assertFalse($enabledFor($carla));
+        $this->assertFalse($enabledFor(null));
+        foreach (array('maria@example.org', 'DOMAIN\rui', 'José Sá') as $login) {
+            $this->assertTrue($enabledFor(array('login' => $login, 'groups' => array())), $login);
+        }
+        // A login which has the name of a group
+        $this->assertFalse($enabledFor(array('login' => 'gis', 'groups' => array())));
+        // The other rules still apply, and the other modules are open
+        $this->assertFalse($enabledFor($ana, 'overlay', 'hidden'));
+        $this->assertTrue($enabledFor($carla, 'catalog'));
+        // Whoever the user is
+        $this->assertTrue($this->config()->isEnabledIn('overlay', 'pdm', 'obidos'));
+        $this->assertFalse($this->config()->isEnabledIn('overlay', 'pdm', 'hidden'));
+
+        $this->assertEquals(array(), $save(array('deleted'), ''));
+        $this->assertFalse($enabledFor($ana));
+        $this->assertEquals(array(), $save(array(), ' , '));
+        $this->assertTrue($enabledFor($carla));
+        $this->assertTrue($enabledFor(null));
+
+        $this->assertEquals(array('overlayGroups', 'overlayUsers'), $save(array('a"b'), 'x"y'));
     }
 
     public function testKeyNotSentToAnotherProviderOrUrl(): void

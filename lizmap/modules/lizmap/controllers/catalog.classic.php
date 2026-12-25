@@ -262,7 +262,7 @@ class catalogCtrl extends jController
         $rep = $this->getResponse('json');
         $assistant = $this->getAssistant();
         $rep->data = array(
-            'enabled' => $assistant->isAllowed(jAuth::isConnected()),
+            'enabled' => $assistant->isAllowed(jAuth::isConnected()) && $this->canUseAssistant(),
             'analysis' => $assistant->canAnalyse(),
         );
 
@@ -575,6 +575,14 @@ class catalogCtrl extends jController
     }
 
     /**
+     * Is the current user one of the users allowed to use the assistant.
+     */
+    protected function canUseAssistant(): bool
+    {
+        return (new ModulesConfig())->isEnabledFor('aiAssistant', null, null, jAuth::isConnected());
+    }
+
+    /**
      * Check the user can use the assistant, and count the request.
      *
      * @param Assistant $assistant
@@ -588,6 +596,9 @@ class catalogCtrl extends jController
         }
         if (!$assistant->isAllowed(jAuth::isConnected())) {
             return array(401, 'User is not connected');
+        }
+        if (!$this->canUseAssistant()) {
+            return array(403, 'The AI assistant is not available to this user');
         }
         if (!$this->request->isPostMethod()) {
             return array(405, 'POST is required');
@@ -749,6 +760,9 @@ class catalogCtrl extends jController
         }
         if (!$assistant->isAllowed(jAuth::isConnected())) {
             return $this->error($rep, 401, 'User is not connected');
+        }
+        if (!$this->canUseAssistant()) {
+            return $this->error($rep, 403, 'The AI assistant is not available to this user');
         }
         if (!$this->request->isPostMethod()) {
             return $this->error($rep, 405, 'POST is required');

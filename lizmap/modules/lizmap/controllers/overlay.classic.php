@@ -214,6 +214,9 @@ class overlayCtrl extends jController
         if (!$assistant->isAllowed(jAuth::isConnected())) {
             return $this->error($rep, 401, 'User is not connected');
         }
+        if (!$config->isEnabledFor('aiAssistant', null, null, jAuth::isConnected())) {
+            return $this->error($rep, 403, 'The AI assistant is not available to this user');
+        }
         if (!$assistant->canSendFeatures()) {
             return $this->error($rep, 403, 'The features cannot be sent to the AI assistant');
         }
