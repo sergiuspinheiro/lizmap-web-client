@@ -46,6 +46,8 @@ lizmap/var/uploads/*
 !lizmap/var/uploads/.empty
 lizmap/var/documents/*
 !lizmap/var/documents/.empty
+lizmap/var/location-plans/*
+!lizmap/var/location-plans/.empty
 lizmap/www/cache/images/*
 !lizmap/www/cache/images/.empty
 lizmap/www/live/images/home/*

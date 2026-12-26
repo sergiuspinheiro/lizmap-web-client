@@ -72,6 +72,42 @@ class OverlayRequestTest extends TestCase
         $this->assertStringContainsString("\"1''\"", $cnx->sql);
     }
 
+    public function testAreaInCrs()
+    {
+        $connection = static function ($empty) {
+            return new class($empty) {
+                public $sql = '';
+
+                public function __construct(protected $empty) {}
+
+                public function quote($text)
+                {
+                    return "'".str_replace("'", "''", $text)."'";
+                }
+
+                public function query($sql)
+                {
+                    $this->sql = $sql;
+
+                    return new class($this->empty) {
+                        public function __construct(protected $empty) {}
+
+                        public function fetch()
+                        {
+                            return (object) array('wkt' => 'WKT', 'lizmap_empty' => $this->empty, 'xmin' => '1', 'ymin' => '2', 'xmax' => '3', 'ymax' => '4.5');
+                        }
+                    };
+                }
+            };
+        };
+        $cnx = $connection('f');
+        $this->assertEquals(array('wkt' => 'WKT', 'extent' => array(1.0, 2.0, 3.0, 4.5)), OverlayRequest::areaInCrs($cnx, "{'}", 3763));
+        $this->assertStringContainsString("ST_GeomFromGeoJSON('{''}')", $cnx->sql);
+        $this->assertStringContainsString(', 3763)', $cnx->sql);
+        // A point has no polygon
+        $this->assertEquals('', OverlayRequest::areaInCrs($connection('t'), '{}', 3763)['wkt']);
+    }
+
     public function testCountPositions()
     {
         $this->assertEquals(1, OverlayRequest::countPositions(array(array('type' => 'Point', 'coordinates' => array(-9.2, 39.3)))));

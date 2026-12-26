@@ -26,6 +26,10 @@
         <label locale="admin~modules.siteInfo.label"/>
         <help locale="admin~modules.siteInfo.help"/>
     </checkbox>
+    <checkbox ref="locationPlan" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.locationPlan.label"/>
+        <help locale="admin~modules.locationPlan.help"/>
+    </checkbox>
     <checkbox ref="alerts" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.alerts.label"/>
         <help locale="admin~modules.alerts.help"/>
@@ -77,6 +81,9 @@
     <checkbox ref="siteInfoConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
+    <checkbox ref="locationPlanConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
     <checkbox ref="alertsConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
@@ -111,6 +118,9 @@
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="siteInfoHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="locationPlanHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="alertsHidden" type="string" maxlength="2000">
@@ -179,6 +189,13 @@
         <datasource class="admin~listModuleGroupDatasource"/>
     </checkboxes>
     <input ref="siteInfoUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="locationPlanGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="locationPlanUsers" type="string" maxlength="2000">
         <label locale="admin~modules.users.label"/>
     </input>
     <checkboxes ref="alertsGroups">
@@ -309,6 +326,17 @@
         <label locale="admin~modules.view3dFolder.label"/>
         <help locale="admin~modules.view3dFolder.help"/>
         <alert type="invalid" locale="admin~modules.view3dFolder.invalid"/>
+    </input>
+
+    <!-- location plan -->
+    <input ref="locationPlanParcels" type="string" maxlength="200">
+        <label locale="admin~modules.locationPlanParcels.label"/>
+        <help locale="admin~modules.locationPlanParcels.help"/>
+    </input>
+    <input ref="locationPlanCrs" type="string" maxlength="20">
+        <label locale="admin~modules.locationPlanCrs.label"/>
+        <help locale="admin~modules.locationPlanCrs.help"/>
+        <alert type="invalid" locale="admin~modules.locationPlanCrs.invalid"/>
     </input>
 
     <!-- isochrones -->

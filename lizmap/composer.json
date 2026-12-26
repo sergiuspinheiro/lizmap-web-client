@@ -15,7 +15,9 @@
     "guzzlehttp/guzzle": "^8.0.0",
     "kevinrob/guzzle-cache-middleware": "^8.0",
     "psr/log": "^3.0.2",
-    "anthropic-ai/sdk": "^1.8"
+    "anthropic-ai/sdk": "^1.8",
+    "setasign/fpdi": "^2.6",
+    "setasign/tfpdf": "^1.33"
   },
   "minimum-stability": "stable",
   "config": {

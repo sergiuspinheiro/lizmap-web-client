@@ -4,6 +4,7 @@
     <url pathinfo="/alert"       controller="alert"/>
     <url pathinfo="/catalog"     controller="catalog"/>
     <url pathinfo="/convert"     controller="convert"/>
+    <url pathinfo="/locationplan" controller="locationplan"/>
     <url pathinfo="/mapview"     controller="mapview"/>
     <url pathinfo="/userimport"  controller="userimport"/>
     <url pathinfo="/datatables"  controller="datatables"/>
