@@ -159,7 +159,7 @@ export default class Popup {
         const lineTolerance = this._lineTolerance;
         const polygonTolerance = this._polygonTolerance;
 
-        if (!this.active || lizMap.editionPending || this._digitizing.toolSelected != 'deactivate' || this._digitizing.isEdited || this._digitizing.isErasing) {
+        if (!this.active || lizMap.editionPending || this._digitizing.toolSelected != 'deactivate' || this._digitizing.isEdited || this._digitizing.isErasing || this._digitizing.isFilling) {
             return;
         }
 

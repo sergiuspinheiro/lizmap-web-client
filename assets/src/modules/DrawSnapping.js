@@ -126,6 +126,32 @@ export default class DrawSnapping {
             return tracePath(this._traceFeatures, start, end, tolerance);
         };
 
+        // Fill tool of the drawings: the lines are the features of the checked layers.
+        // When a layer of the project or an external layer is used, the features are only
+        // the ones loaded in the extent of the last refresh.
+        this._loadedExtent = null;
+        this._digitizing.fillLines = () => {
+            if (!this._active) {
+                return null;
+            }
+            const usesLayers = this._layerIds.some(
+                id => id !== DRAWINGS_ID && this._checked.has(id) && this._isVisible(id)
+            );
+            return {
+                features: this._traceFeatures,
+                extent: usesLayers ? this._loadedExtent : null,
+            };
+        };
+
+        // The fill tool uses the features of the snapping: activate it with the tool
+        mainEventDispatcher.addListener((event) => {
+            if (event.isFilling && !this._active) {
+                this.active = true;
+            }
+            this._dispatch();
+        }, 'digitizing.fill');
+        mainEventDispatcher.addListener(() => this._dispatch(), 'digitizing.fillTolerance');
+
         // Keep the snap interaction the last one, so it is applied before the draw ones
         this._onInteractionAdded = (event) => {
             if (!this._active || event.element === this._interaction) {
@@ -449,6 +475,7 @@ export default class DrawSnapping {
             maxFeatures: this._maxFeatures,
             rootMapGroup: this._rootMapGroup,
         };
+        this._loadedExtent = options.extent;
         const layerIds = this._layerIds.filter(
             id => id !== DRAWINGS_ID && this._checked.has(id) && this._isVisible(id)
         );
@@ -497,6 +524,8 @@ export default class DrawSnapping {
             this._indicatorLayer.setVisible(true);
             this.refresh();
         } else {
+            // the fill tool needs the snapping
+            this._digitizing.isFilling = false;
             this._map.removeInteraction(this._interaction);
             this._pointsLayer.setVisible(false);
             this._indicatorLayer.setVisible(false);
@@ -508,6 +537,32 @@ export default class DrawSnapping {
             this._refreshable = false;
         }
         this._dispatch();
+    }
+
+    /**
+     * The fill tool of the drawings, shown in the snapping panel
+     * @type {{active: boolean, toggle: Function, tolerance: number, unit: string}}
+     */
+    get fill() {
+        const digitizing = this._digitizing;
+        return {
+            get active() {
+                return digitizing.isFilling;
+            },
+            toggle: () => digitizing.toggleFill(),
+            get tolerance() {
+                return digitizing.fillTolerance;
+            },
+            set tolerance(value) {
+                digitizing.fillTolerance = value;
+            },
+            get unit() {
+                return digitizing.fillToleranceUnit;
+            },
+            set unit(value) {
+                digitizing.fillToleranceUnit = value;
+            },
+        };
     }
 
     get refreshable() {

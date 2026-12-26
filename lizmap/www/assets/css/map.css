@@ -4518,6 +4518,45 @@ lizmap-message button {
     flex: 0 0 auto;
 }
 
+/* Fill tool of the drawings: button and closing tolerance */
+.snap-panel .snap-fill {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.snap-panel .snap-fill > .btn {
+    width: 34px;
+    height: 34px;
+    box-sizing: border-box;
+    padding: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.snap-panel .snap-fill > .btn svg {
+    width: 22px;
+    height: 22px;
+}
+
+.snap-panel .snap-fill-tolerance {
+    width: auto;
+    flex-wrap: nowrap;
+}
+
+.snap-panel .snap-fill-tolerance .form-control {
+    width: 4.5em;
+    flex: 0 0 auto;
+}
+
+.snap-panel .snap-fill-tolerance .form-select {
+    width: auto;
+    flex: 0 0 auto;
+}
+
 /* Modes: the icons are coloured, a light background shows the active ones */
 .snap-panel .snap-modes > .btn.snap-mode {
     border-color: var(--bs-border-color, #dee2e6);
