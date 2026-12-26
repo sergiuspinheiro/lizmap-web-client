@@ -518,3 +518,15 @@ only screen and (                   height <= 640px) {
     width: 100%;
   }
 }
+
+/* Phone held sideways: the tools are on the right, a panel at the bottom would hide the map */
+@media (height <= 500px) and (orientation: landscape) {
+  #content.mobile #mini-dock {
+    left: auto;
+    width: 55%;
+  }
+
+  #content.mobile #mini-dock div.menu-content {
+    max-height: calc(100vh - 112px);
+  }
+}

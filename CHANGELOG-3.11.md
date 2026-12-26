@@ -33,4 +33,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Changed
 
+* Small screens: on a phone, the pages "What applies here?", alerts by email and public participation have the map between the search and the answer, and scroll to the answer when a place is chosen; the panels of the map leave a part of the map visible; the links of the home page to these pages have their own line; the administration of the modules has one field under the other
+* Embedded maps: a page with a map in an iframe does not scroll to the map any more when it loads or moves
+
 ### Backend

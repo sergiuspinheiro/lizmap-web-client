@@ -13,8 +13,16 @@ const VIEW_SIZE = 0.004;
 
 /** The parts of Lizmap hidden: the page has its own search, only the map and its zoom are kept */
 const MAP_STYLE = '#menuToggle, #mapmenu, #dock, #sub-dock, #right-dock, #bottom-dock, #mini-dock, #headermenu, #header, #nominatim-search,'
-    + ' #lizmap-search, #lizmap-search-close, #overview-box { display: none !important; }'
+    + ' #lizmap-search, #lizmap-search-close, #overview-box, #navbar .pan, #navbar .zoom { display: none !important; }'
     + ' #map-content, #map, #newOlMap { left: 0 !important; margin-left: 0 !important; }';
+
+/**
+ * Does the visitor ask for no animation
+ * @returns {boolean} true without animation
+ */
+function prefersReducedMotion() {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 /**
  * Choose a place, by search, position, click on an embedded map or address of the page.
@@ -26,7 +34,7 @@ export default class PlacePicker {
     /**
      * Listen to the elements of the page
      * @param {object} elements - The elements: `iframe` of the map, `form` and `input` of the search, `locate` button and `places` found.
-     *  Without `form`, the page only shows the map
+     *  Without `form`, the page only shows the map. `answer` is the optional part of the page about the place chosen
      * @param {object} options - The options
      * @param {object} options.params - The repository and the project of the map
      * @param {Array<{service: string, url: string}>} options.searches - The search services of the map
@@ -45,6 +53,8 @@ export default class PlacePicker {
         /** Transforms an extent, with the projections known by the embedded Lizmap */
         this._transformExtent = null;
         this._place = null;
+        /** The place is chosen by the visitor, not read when the page opens */
+        this._ready = false;
         this._radius = 0;
 
         this._connectMap(200);
@@ -58,6 +68,7 @@ export default class PlacePicker {
         elements.locate.addEventListener('click', () => this._locate());
         window.addEventListener('hashchange', () => this._readHash());
         this._readHash();
+        this._ready = true;
     }
 
     /**
@@ -90,6 +101,20 @@ export default class PlacePicker {
         render(nothing, this._elements.places);
         this._showOnMap();
         this._options.onChoose(place);
+        if (this._ready) {
+            this._showAnswer();
+        }
+    }
+
+    /** On a small screen, the answer is under the map and can be out of sight */
+    _showAnswer() {
+        const { answer, iframe, input } = this._elements;
+        if (!answer || answer.getBoundingClientRect().top < iframe.getBoundingClientRect().bottom) {
+            return;
+        }
+        // Closes the keyboard
+        input.blur();
+        answer.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }
 
     _showOnMap() {
@@ -109,7 +134,7 @@ export default class PlacePicker {
         const view = this._map.getView();
         view.fit(
             this._transformExtent(extent, 'EPSG:4326', view.getProjection()),
-            { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600 },
+            { duration: prefersReducedMotion() ? 0 : 600 },
         );
     }
 

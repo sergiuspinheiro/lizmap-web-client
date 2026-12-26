@@ -112,4 +112,5 @@ new PlacePicker({
     input: document.getElementById('siteinfo-query'),
     locate: document.getElementById('siteinfo-locate'),
     places: document.getElementById('siteinfo-places'),
+    answer: document.querySelector('.siteinfo-answer'),
 }, { params, searches, bbox, proj, texts, onChoose: check });

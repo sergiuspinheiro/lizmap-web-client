@@ -13,9 +13,11 @@
       <p class="siteinfo-hint">{@view~default.siteinfo.map.hint@}</p>
     </form>
     <div id="siteinfo-places"></div>
+  </section>
+  <iframe id="siteinfo-map" src="{$embedUrl|eschtml}" title="{@view~default.siteinfo.map.title@}"></iframe>
+  <section class="siteinfo-panel siteinfo-answer">
     <div id="siteinfo-result" aria-live="polite"></div>
     <p class="siteinfo-warning">{@view~default.siteinfo.warning@}</p>
     <p><a id="siteinfo-full" href="{$mapUrl|eschtml}">{@view~default.siteinfo.map.full@}</a></p>
   </section>
-  <iframe id="siteinfo-map" src="{$embedUrl|eschtml}" title="{@view~default.siteinfo.map.title@}"></iframe>
 </main>

@@ -13,6 +13,9 @@
       <p class="siteinfo-hint">{@view~default.siteinfo.map.hint@}</p>
     </form>
     <div id="siteinfo-places"></div>
+  </section>
+  <iframe id="siteinfo-map" src="{$embedUrl|eschtml}" title="{@view~default.siteinfo.map.title@}"></iframe>
+  <section class="siteinfo-panel siteinfo-answer">
     <p id="alert-place" aria-live="polite"></p>
     <form id="alert-form" class="alert-form">
       <fieldset>
@@ -36,5 +39,4 @@
       <p id="alert-status" role="status"></p>
     </form>
   </section>
-  <iframe id="siteinfo-map" src="{$embedUrl|eschtml}" title="{@view~default.siteinfo.map.title@}"></iframe>
 </main>

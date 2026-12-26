@@ -934,6 +934,9 @@ export default class Permalink {
         if (mainLizmap.initialConfig.options.automatic_permalink) {
             if (this._shortLinkPermalink) {
                 history.replaceState(null, '', window.location.pathname + window.location.search +'#map_status');
+            } else if (window.self !== window.top) {
+                // In an iframe, a navigation to a fragment scrolls the page containing the map
+                history.replaceState(null, '', '#' + hash);
             } else {
                 this._ignoreHashChange = true;
                 window.location.hash = hash;

@@ -9,7 +9,7 @@
 <div>
   <h2>{@admin~modules.section.modules@}</h2>
   <p>{@admin~modules.section.modules.help@}</p>
-  <table class="table services-table">
+  <table class="table services-table modules-table">
     <thead>
       <tr><th>{@admin~modules.enabled.label@}</th><th>{@admin~modules.connectedOnly.label@}</th><th>{@admin~modules.access.label@}</th><th>{@admin~modules.hiddenIn.label@}</th></tr>
     </thead>
@@ -18,14 +18,14 @@
       <tr>
         <td>{ctrl_control $module['name']}</td>
         <td>{if $module['connected']}{ctrl_control $module['name'].'Connected'}{elseif $module['name'] == 'aiAssistant'}<span class="form-text">{@admin~modules.connectedOnly.ai@}</span>{else}<span class="form-text">{@admin~modules.connectedOnly.always@}</span>{/if}</td>
-        <td><details class="module-access">
+        <td data-label="{@admin~modules.access.label@}"><details class="module-access">
           <summary>{if $module['allowed'] !== ''}{$module['allowed']|eschtml}{else}{@admin~modules.access.everybody@}{/if}</summary>
           <div class="fw-bold mt-2">{@admin~modules.groups.label@}</div>
           {ctrl_control $module['name'].'Groups'}
           <div class="fw-bold mt-2">{ctrl_label $module['name'].'Users'}</div>
           {ctrl_control $module['name'].'Users'}
         </details></td>
-        <td>{ctrl_control $module['name'].'Hidden'}</td>
+        <td data-label="{@admin~modules.hiddenIn.label@}">{ctrl_control $module['name'].'Hidden'}</td>
       </tr>
     {/foreach}
     </tbody>
