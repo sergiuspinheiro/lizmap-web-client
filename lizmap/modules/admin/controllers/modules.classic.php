@@ -13,10 +13,18 @@
  * @license Mozilla Public License : http://www.mozilla.org/MPL/
  */
 
+use Lizmap\App\ModuleCheck;
+use Lizmap\App\ModuleProjects;
 use Lizmap\App\ModulesConfig;
 
 class modulesCtrl extends jController
 {
+    /** The modules with an example of their result, in www/assets/images/modules */
+    protected const EXAMPLES = array('layerCompare', 'neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'guidedTour', 'aiAssistant');
+
+    /** The page where the content of a module is written, for the ones which have one */
+    protected const PAGES = array('alerts' => 'view~alert:manage', 'participation' => 'view~participation:index', 'stories' => 'view~story:index');
+
     public $pluginParams = array(
         '*' => array('jacl2.right' => 'lizmap.admin.services.view'),
         'save' => array('jacl2.right' => 'lizmap.admin.services.update'),
@@ -32,6 +40,7 @@ class modulesCtrl extends jController
         jClasses::inc('admin~listModuleGroupDatasource');
         /** @var jResponseHtml $rep */
         $rep = $this->getResponse('html');
+        $rep->addCSSLink(jApp::urlBasePath().'assets/css/guide.css');
 
         $config = new ModulesConfig();
         // Keep the form with its errors after a failed save
@@ -55,6 +64,7 @@ class modulesCtrl extends jController
             );
             $rows[] = array(
                 'name' => $module,
+                'label' => jLocale::get('admin~modules.'.$module.'.label'),
                 'allowed' => implode(', ', $names),
                 'connected' => in_array($module, ModulesConfig::CONNECTED_ONLY_MODULES, true),
             );
@@ -73,6 +83,82 @@ class modulesCtrl extends jController
         $rep->body->assign('selectedMenuItem', 'lizmap_modules');
 
         return $rep;
+    }
+
+    /**
+     * The guide of a module: what it gives, how to set it up, and the check of a map.
+     *
+     * Parameters: name (of the module), and map (repository/project) to check it.
+     *
+     * @return jResponseHtml
+     */
+    public function guide()
+    {
+        $config = new ModulesConfig();
+        $current = (string) $this->param('name');
+        if (!in_array($current, ModulesConfig::MODULES, true)) {
+            $current = 'siteInfo';
+        }
+
+        $modules = array();
+        foreach (ModulesConfig::MODULES as $module) {
+            $missing = ModuleCheck::missingSettings($module, $config);
+            $modules[$module] = array(
+                'label' => jLocale::get('admin~modules.'.$module.'.label'),
+                'state' => !$config->isEnabled($module) ? 'off' : ($missing ? 'incomplete' : 'on'),
+                'missing' => array_map(static fn ($name) => jLocale::get('admin~modules_guide.missing.'.$name), $missing),
+            );
+        }
+
+        $tpl = new jTpl();
+        $tpl->assign('modules', $modules);
+        $tpl->assign('current', $current);
+        $tpl->assign('example', in_array($current, self::EXAMPLES, true)
+            ? jApp::urlBasePath().'assets/images/modules/'.$current.'.webp' : '');
+        $tpl->assign('page', isset(self::PAGES[$current]) && $config->isEnabledFor($current, null, null, jAuth::isConnected())
+            ? jUrl::get(self::PAGES[$current]) : '');
+        $this->assignCheck($tpl, $current, $config);
+
+        /** @var jResponseHtml $rep */
+        $rep = $this->getResponse('html');
+        $rep->title = jLocale::get('admin~modules_guide.title');
+        $rep->addCSSLink(jApp::urlBasePath().'assets/css/guide.css');
+        $rep->body->assign('MAIN', $tpl->fetch('admin~modules_guide'));
+        $rep->body->assign('selectedMenuItem', 'lizmap_modules');
+
+        return $rep;
+    }
+
+    /**
+     * The check of a map in the guide.
+     *
+     * @param jTpl          $tpl
+     * @param string        $module
+     * @param ModulesConfig $config
+     */
+    protected function assignCheck($tpl, $module, $config)
+    {
+        $withCheck = in_array($module, ModuleCheck::MODULES, true);
+        $map = $withCheck && is_string($this->param('map')) ? $this->param('map') : '';
+        $maps = $withCheck ? ModuleProjects::titles() : array();
+        $tpl->assign('withCheck', $withCheck);
+        $tpl->assign('maps', $maps);
+        $tpl->assign('map', $map);
+        $tpl->assign('check', null);
+        if (!isset($maps[$map])) {
+            return;
+        }
+
+        list($repository, $projectKey) = explode('/', $map, 2);
+        $check = ModuleCheck::project($module, lizmap::getProject($repository.'~'.$projectKey), $config);
+        foreach ($check['notes'] as &$note) {
+            $note['text'] = jLocale::get('admin~modules_guide.note.'.$note['key'], array($note['value']));
+        }
+        $params = array('repository' => $repository, 'project' => $projectKey);
+        $tpl->assign('check', $check);
+        $tpl->assign('mapUrl', jUrl::get('view~map:index', $params));
+        $tpl->assign('pageUrl', $module === 'siteInfo' && $config->isEnabledFor('siteInfo', $repository, $projectKey, jAuth::isConnected())
+            ? jUrl::get('view~siteinfo:index', $params) : '');
     }
 
     /**

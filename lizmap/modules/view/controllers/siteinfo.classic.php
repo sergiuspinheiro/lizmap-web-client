@@ -97,6 +97,9 @@ class siteinfoCtrl extends jController
         $tpl->assign('withSearch', count($searches) > 0);
         $tpl->assign('embedUrl', jUrl::get('view~embed:index', $params));
         $tpl->assign('mapUrl', jUrl::get('view~map:index', $params));
+        // For the administrators: which layers are checked, and what the other ones need
+        $tpl->assign('guideUrl', jAcl2::check('lizmap.admin.services.view')
+            ? jUrl::get('admin~modules:guide', array('name' => 'siteInfo', 'map' => $repository.'/'.$projectKey)) : '');
         $rep->body->assign('MAIN', $tpl->fetch('view~siteinfo'));
 
         return $rep;

@@ -1,9 +1,20 @@
 <main class="alert-page siteinfo-panel">
   <p><a href="{jurl 'view~default:index'}">{@view~default.home.menu@}</a></p>
   <h1>{@view~default.alerts.manage@}</h1>
+  <p>{@view~default.alerts.manage.lead@}</p>
   {if $isOpen}<p class="alert-message">{@view~default.alerts.manage.open@} <a href="{jurl 'view~alert:index'}">{@view~default.alerts.manage.page@}</a></p>
-  {else}<p class="siteinfo-unchecked">{@view~default.alerts.manage.closed@}</p>{/if}
-  {if !$hasSender}<p class="siteinfo-error">{@view~default.alerts.manage.nosender@}</p>{/if}
+  {/if}
+  {if !$isOpen || !$hasRun}
+  <div class="guide-help">
+    <strong>{@view~default.alerts.manage.todo@}</strong>
+    <ul class="guide-todo">
+      <li{if count($sources)} class="guide-done"{/if}>{@view~default.alerts.manage.todo.source@}</li>
+      <li{if $privacy !== ''} class="guide-done"{/if}>{@view~default.alerts.manage.todo.privacy@}</li>
+      <li{if $hasSender} class="guide-done"{/if}>{@view~default.alerts.manage.todo.sender@}</li>
+      <li{if $hasRun} class="guide-done"{/if}>{@view~default.alerts.manage.todo.command@}</li>
+    </ul>
+  </div>
+  {/if}
   <p>{@view~default.alerts.manage.count@} <strong>{$count}</strong></p>
 
   <h2>{@view~default.alerts.manage.sources@}</h2>
@@ -29,6 +40,7 @@
       </select>
       <button type="submit" class="siteinfo-secondary">{@view~default.alerts.manage.choose@}</button>
     </div>
+    <p class="siteinfo-hint">{@view~default.alerts.manage.map.help@}</p>
   </form>
   {if $map && count($layers)}
   <form method="post" action="{jurl 'view~alert:save'}" class="siteinfo-card">
@@ -38,7 +50,8 @@
       {foreach $layers as $layer}<option value="{$layer['name']|eschtml}">{$layer['title']|eschtml}</option>{/foreach}
     </select>
     <label for="alert-label">{@view~default.alerts.manage.label@}</label>
-    <input id="alert-label" name="label" maxlength="200" required>
+    <input id="alert-label" name="label" maxlength="200" aria-describedby="alert-label-help" required>
+    <p id="alert-label-help" class="siteinfo-hint">{@view~default.alerts.manage.label.help@}</p>
     <button type="submit" name="do" value="add">{@view~default.alerts.manage.add@}</button>
   </form>
   {elseif $map}
@@ -50,6 +63,10 @@
     <label for="alert-privacy">{@view~default.alerts.manage.privacy@}</label>
     <textarea id="alert-privacy" name="privacy" rows="8" maxlength="5000">{$privacy|eschtml}</textarea>
     <p class="siteinfo-hint">{@view~default.alerts.manage.privacy.help@}</p>
+    <details class="guide-help"><summary>{@view~default.privacy.example@}</summary>
+      <blockquote>{@view~default.alerts.privacy.example@}</blockquote>
+      <p class="siteinfo-hint">{@view~default.privacy.example.help@}</p>
+    </details>
     <button type="submit" name="do" value="privacy">{@view~default.alerts.manage.save@}</button>
   </form>
 

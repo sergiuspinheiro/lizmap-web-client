@@ -2,7 +2,13 @@
   <p><a href="{jurl 'view~default:index'}">{@view~default.home.menu@}</a></p>
   <h1>{@view~default.participation.title@}</h1>
   <p>{@view~default.participation.lead@}</p>
-  {if $canManage}<p><a class="participation-button" href="{jurl 'view~participation:edit'}">{@view~default.participation.new@}</a></p>{/if}
+  {if $canManage}
+  <details class="guide-help"{if !count($items)} open{/if}><summary>{@view~default.participation.help.title@}</summary>
+    <ol>{locale_items 'view~default.participation.help.steps'}</ol>
+  </details>
+  {if !count($items)}<p>{@view~default.participation.help.empty@}</p>{/if}
+  <p><a class="participation-button" href="{jurl 'view~participation:edit'}">{@view~default.participation.new@}</a></p>
+  {/if}
   {foreach $items as $item}
   <div class="siteinfo-card">
     <h2><a href="{jurl 'view~participation:show', array('id' => $item['id'])}">{$item['title']|eschtml}</a></h2>
