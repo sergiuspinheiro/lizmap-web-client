@@ -3782,6 +3782,56 @@ lizmap-paste-stored-geom > button {
   color: #0094D6;
 }
 
+#lizmap-search.unified .items,
+#lizmap-search.unified .items ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#lizmap-search.unified .items {
+  min-width: 260px;
+  padding: 0 12px 10px;
+}
+
+#lizmap-search.unified .items > li + li {
+  margin-top: 8px;
+}
+
+/* The results are shown while typing: the search box must stay visible */
+#content.mobile #lizmap-search.unified {
+  top: 52px;
+  bottom: auto;
+  max-height: 45%;
+}
+
+#lizmap-search .search-place {
+  display: block;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: white;
+  font-size: 0.9em;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+
+#lizmap-search .search-place:hover,
+#lizmap-search .search-place:focus-visible {
+  background-color: grey;
+}
+
+#lizmap-search .search-place .highlight {
+  color: inherit;
+  font-weight: bold;
+}
+
+#lizmap-search .search-message {
+  padding: 4px 0;
+  font-size: 0.9em;
+}
+
 /* Selection */
 
 .selectiontool-export button:disabled{

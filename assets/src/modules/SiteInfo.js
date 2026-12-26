@@ -5,6 +5,14 @@
  * @license MPL-2.0
  */
 
+import proj4 from 'proj4';
+
+/** PT-TM06/ETRS89 (EPSG:3763), the projection of the official maps of mainland Portugal */
+const PT_TM06 = '+proj=tmerc +lat_0=39.66825833333333 +lon_0=-8.133108333333334 +k=1 +x_0=0 +y_0=0 +ellps=GRS80 +units=m +no_defs';
+
+/** The limits of mainland Portugal in PT-TM06, in meters: xmin, ymin, xmax, ymax */
+const PT_TM06_EXTENT = [-130000, -302000, 165000, 280000];
+
 /** Number of attributes shown before the "More details" part of a result */
 export const MAIN_ATTRIBUTES = 5;
 
@@ -22,13 +30,70 @@ function validPlace(lon, lat) {
 }
 
 /**
+ * Read a latitude and a longitude having their hemisphere, in degrees or in
+ * degrees, minutes and seconds. West is W or O, the letter used in Portuguese.
+ * @param {string} text - The text typed, for example `39°21'43"N 9°9'25"W` or `39.36N, 9.15W`
+ * @returns {number[]|null} The longitude and the latitude, null when the text is something else
+ */
+function parseHemispheres(text) {
+    const angle = String.raw`(\d{1,3}(?:[.,]\d+)?)\s*(?:[°º]\s*|\s)?(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:['′’]\s*|\s)?)?(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:"|″|”|''|′′)?\s*)?`;
+    const match = text.trim().match(new RegExp(`^${angle}([NS])\\s*[,;]?\\s*${angle}([EWOL])$`, 'i'));
+    if (!match) {
+        return null;
+    }
+    const degrees = ([value, minutes, seconds, hemisphere]) => {
+        const [d, m, s] = [value, minutes, seconds].map(part => Number((part || '0').replace(',', '.')));
+        return m < 60 && s < 60 ? (d + m / 60 + s / 3600) * (/[SWO]/i.test(hemisphere) ? -1 : 1) : NaN;
+    };
+    return validPlace(degrees(match.slice(5, 9)), degrees(match.slice(1, 5)));
+}
+
+/**
+ * Read coordinates in PT-TM06/ETRS89 (EPSG:3763): X (or M) then Y (or P), in
+ * meters. Without these letters, both must have at least 4 digits, so that a
+ * number and a street are not taken for coordinates.
+ * @param {string} text - The text typed, for example `-87654.32, -34567.1` or `X: -87 654,32 Y: -34 567,1`
+ * @returns {number[]|null} The longitude and the latitude, null when the text is something else
+ */
+export function parseTm06(text) {
+    const number = String.raw`[+-]?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d+)?`;
+    const dotted = String.raw`[+-]?\d{4,6}(?:\.\d+)?`;
+    const plain = String.raw`[+-]?\d{4,6}(?:[.,]\d+)?`;
+    const unit = String.raw`\s*(?:m\b)?`;
+    // The minus of the texts copied from a document
+    const typed = text.trim().replace(/[−–]/g, '-').replace(/^(?:PT-?TM06|EPSG:3763)[\s:]*/i, '');
+    const match = typed.match(new RegExp(`^[XM]\\s*[:=]?\\s*(${number})${unit}\\s*[,;]?\\s*[YP]\\s*[:=]?\\s*(${number})${unit}$`, 'i'))
+        || typed.match(new RegExp(`^(${dotted})${unit}\\s*,\\s*(${dotted})${unit}$`))
+        || typed.match(new RegExp(`^(${plain})${unit}\\s*[;\\s]\\s*(${plain})${unit}$`))
+        || typed.match(new RegExp(`^(${number})${unit}\\s*;\\s*(${number})${unit}$`));
+    if (!match) {
+        return null;
+    }
+    const [x, y] = [match[1], match[2]].map(value => Number(value.replace(/[ \u00a0\u202f]/g, '').replace(',', '.')));
+    const [xmin, ymin, xmax, ymax] = PT_TM06_EXTENT;
+    if (x < xmin || x > xmax || y < ymin || y > ymax) {
+        return null;
+    }
+    return validPlace(...proj4(PT_TM06).inverse([x, y]));
+}
+
+/**
  * Read coordinates typed by the visitor: latitude then longitude, as given by
- * the phones and the web maps. The decimal separator can be a comma when the
- * numbers are separated by a space or a semicolon.
+ * the phones and the web maps, or PT-TM06. The decimal separator can be a comma
+ * when the numbers are separated by a space or a semicolon.
  * @param {string} text - The text typed, for example `39.36, -9.15` or `39,36 -9,15`
  * @returns {number[]|null} The longitude and the latitude, null when the text is not coordinates
  */
 export function parseCoordinates(text) {
+    return parseDegrees(text) || parseHemispheres(text) || parseTm06(text);
+}
+
+/**
+ * Read a latitude and a longitude in decimal degrees
+ * @param {string} text - The text typed
+ * @returns {number[]|null} The longitude and the latitude, null when the text is something else
+ */
+function parseDegrees(text) {
     const number = String.raw`[+-]?\d{1,3}(?:[.,]\d+)?`;
     const dotted = String.raw`[+-]?\d{1,3}(?:\.\d+)?`;
     const match = text.trim().match(new RegExp(`^(${dotted})\\s*,\\s*(${dotted})$`))

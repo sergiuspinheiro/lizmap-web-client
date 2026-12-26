@@ -26,6 +26,10 @@
         <label locale="admin~modules.siteInfo.label"/>
         <help locale="admin~modules.siteInfo.help"/>
     </checkbox>
+    <checkbox ref="placeSearch" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.placeSearch.label"/>
+        <help locale="admin~modules.placeSearch.help"/>
+    </checkbox>
     <checkbox ref="locationPlan" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.locationPlan.label"/>
         <help locale="admin~modules.locationPlan.help"/>
@@ -81,6 +85,9 @@
     <checkbox ref="siteInfoConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
+    <checkbox ref="placeSearchConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
     <checkbox ref="locationPlanConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
@@ -118,6 +125,9 @@
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="siteInfoHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="placeSearchHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="locationPlanHidden" type="string" maxlength="2000">
@@ -191,10 +201,17 @@
     <input ref="siteInfoUsers" type="string" maxlength="2000">
         <label locale="admin~modules.users.label"/>
     </input>
+    <checkboxes ref="placeSearchGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
     <checkboxes ref="locationPlanGroups">
         <label locale="admin~modules.groups.label"/>
         <datasource class="admin~listModuleGroupDatasource"/>
     </checkboxes>
+    <input ref="placeSearchUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
     <input ref="locationPlanUsers" type="string" maxlength="2000">
         <label locale="admin~modules.users.label"/>
     </input>
@@ -327,6 +344,30 @@
         <help locale="admin~modules.view3dFolder.help"/>
         <alert type="invalid" locale="admin~modules.view3dFolder.invalid"/>
     </input>
+
+    <!-- search box of the map -->
+    <input ref="placeSearchParcels" type="string" maxlength="200">
+        <label locale="admin~modules.placeSearchParcels.label"/>
+        <help locale="admin~modules.placeSearchParcels.help"/>
+    </input>
+    <input ref="placeSearchParcelsFields" type="string" maxlength="500">
+        <label locale="admin~modules.placeSearchParcelsFields.label"/>
+        <help locale="admin~modules.placeSearchParcelsFields.help"/>
+        <alert type="invalid" locale="admin~modules.placeSearchParcelsFields.invalid"/>
+    </input>
+    <input ref="placeSearchAddresses" type="string" maxlength="200">
+        <label locale="admin~modules.placeSearchAddresses.label"/>
+        <help locale="admin~modules.placeSearchAddresses.help"/>
+    </input>
+    <input ref="placeSearchAddressesFields" type="string" maxlength="500">
+        <label locale="admin~modules.placeSearchAddressesFields.label"/>
+        <help locale="admin~modules.placeSearchAddressesFields.help"/>
+        <alert type="invalid" locale="admin~modules.placeSearchAddressesFields.invalid"/>
+    </input>
+    <checkbox ref="placeSearchCadastre" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.placeSearchCadastre.label"/>
+        <help locale="admin~modules.placeSearchCadastre.help"/>
+    </checkbox>
 
     <!-- location plan -->
     <input ref="locationPlanParcels" type="string" maxlength="200">

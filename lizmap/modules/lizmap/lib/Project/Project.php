@@ -1998,6 +1998,14 @@ class Project
                 'url' => $this->appContext->getUrl('lizmap~search:get'),
             );
         }
+        // Search of parcels, addresses and coordinates, set in the administration
+        if ((new \Lizmap\App\ModulesConfig())->isEnabledFor('placeSearch', $this->repository->getKey(), $this->getKey(), $this->appContext->UserIsConnected())) {
+            $configJson->options->searches[] = (object) array(
+                'type' => 'PlaceSearch',
+                'service' => 'lizmapPlaceSearch',
+                'url' => $this->appContext->getUrl('lizmap~placesearch:get'),
+            );
+        }
         // Events to get additional searches
         $searchServices = $this->appContext->eventNotify(
             'searchServiceItem',

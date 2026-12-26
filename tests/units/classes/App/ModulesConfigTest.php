@@ -318,4 +318,22 @@ class ModulesConfigTest extends TestCase
         }
         $this->assertEquals(array('locationPlanParcels'), $config->save(array('provider' => 'ollama', 'locationPlanParcels' => 'a"b')));
     }
+
+    public function testPlaceSearch(): void
+    {
+        $config = $this->config();
+        $this->assertFalse($config->isEnabledFor('placeSearch', 'pdm', 'obidos', true));
+        $this->assertEquals(array('parcels' => '', 'parcelsFields' => array(), 'addresses' => '', 'addressesFields' => array(), 'cadastre' => true), $config->placeSearchConfig());
+
+        $settings = array('parcels' => ' Cadastro predial ', 'parcelsFields' => 'artigo, seccao,freguesia', 'cadastre' => false);
+        $this->assertEquals(array(), $config->save(array('provider' => 'ollama', 'modules' => array('placeSearch' => true), 'placeSearch' => $settings)));
+        $this->assertTrue($config->isEnabledFor('placeSearch', 'pdm', 'obidos', false));
+        $this->assertEquals(array('parcels' => 'Cadastro predial', 'parcelsFields' => array('artigo', 'seccao', 'freguesia'), 'addresses' => '', 'addressesFields' => array(), 'cadastre' => false), $config->placeSearchConfig());
+        $this->assertEquals('artigo, seccao, freguesia', $config->formValues()['placeSearchParcelsFields']);
+
+        // A layer and its fields go together
+        $this->assertEquals(array('placeSearchParcelsFields'), $config->save(array('provider' => 'ollama', 'placeSearch' => array('parcels' => 'Cadastro'))));
+        $this->assertEquals(array('placeSearchAddressesFields'), $config->save(array('provider' => 'ollama', 'placeSearch' => array('addressesFields' => 'rua'))));
+        $this->assertEquals(array('placeSearchParcels'), $config->save(array('provider' => 'ollama', 'placeSearch' => array('parcels' => 'a"b', 'parcelsFields' => 'artigo'))));
+    }
 }
