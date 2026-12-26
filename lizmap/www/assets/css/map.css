@@ -941,6 +941,76 @@ lizmap-layercompare .layercompare-external .input-group {
   background-color: #333;
 }
 
+/* Location plan */
+#mapmenu .nav-list > li.locationplan .icon {
+  background-image: none;
+  background-color: white;
+  mask-image: url("../svg/locationplan.svg");
+  mask-size: 18px 18px;
+  mask-position: center center;
+  mask-repeat: no-repeat;
+}
+
+#mini-dock .locationplan h3 .icon {
+  background-image: none;
+  background-color: #000;
+  mask-image: url("../svg/locationplan.svg");
+  mask-size: 18px 18px;
+  mask-position: center center;
+  mask-repeat: no-repeat;
+}
+
+#mapmenu .nav-list > li.locationplan.active .icon,
+#mapmenu .nav-list > li.locationplan a:hover .icon {
+  background-image: none;
+  background-color: #333;
+}
+
+#content:not(.mobile) #mini-dock .locationplan .menu-content {
+  max-height: 75vh;
+  overflow-y: auto;
+}
+
+lizmap-location-plan {
+  display: block;
+  width: 300px;
+  max-width: 100%;
+  padding: 5px 10px;
+}
+
+lizmap-location-plan form label {
+  display: block;
+  margin: 0 0 6px;
+}
+
+lizmap-location-plan p {
+  margin: 0 0 6px;
+}
+
+lizmap-location-plan .locationplan-note {
+  font-size: 0.85rem;
+  color: #595f64;
+}
+
+lizmap-location-plan .locationplan-buttons {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+lizmap-location-plan .locationplan-error {
+  color: #b02a37;
+}
+
+lizmap-location-plan .locationplan-result {
+  border-top: 1px solid var(--bs-border-color, #dee2e6);
+  padding-top: 6px;
+}
+
+lizmap-location-plan .locationplan-download {
+  margin-bottom: 6px;
+}
+
 /* 3D view */
 #mapmenu .nav-list > li.view3d .icon {
   background-image: none;

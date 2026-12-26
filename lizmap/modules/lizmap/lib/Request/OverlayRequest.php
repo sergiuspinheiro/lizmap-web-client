@@ -102,6 +102,30 @@ class OverlayRequest extends WFSRequest
     }
 
     /**
+     * An area in another CRS, to print it.
+     *
+     * @param \jDbConnection $cnx      a connection to a PostGIS database
+     * @param string         $geometry the area as GeoJSON in EPSG:4326, from area()
+     * @param int            $srid     the CRS
+     *
+     * @return array{wkt: string, extent: list<float>} its polygons in WKT, empty for a point, and its extent
+     */
+    public static function areaInCrs($cnx, $geometry, $srid)
+    {
+        $sql = 'SELECT ST_AsText(ST_CollectionExtract(geom, 3), 2) AS wkt, ST_IsEmpty(ST_CollectionExtract(geom, 3)) AS lizmap_empty,'
+            .' ST_XMin(geom) AS xmin, ST_YMin(geom) AS ymin, ST_XMax(geom) AS xmax, ST_YMax(geom) AS ymax'
+            .' FROM (SELECT ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON('.$cnx->quote($geometry).'), 4326), '.(int) $srid.') AS geom) AS a';
+        $record = self::withTimeout($cnx, static function () use ($cnx, $sql) {
+            return $cnx->query($sql)->fetch();
+        });
+
+        return array(
+            'wkt' => in_array($record->lizmap_empty, array(true, 't', 1, '1'), true) ? '' : $record->wkt,
+            'extent' => array((float) $record->xmin, (float) $record->ymin, (float) $record->xmax, (float) $record->ymax),
+        );
+    }
+
+    /**
      * The extent used to preselect the features, a bit larger than the area.
      *
      * The extent of a point is a polygon without area, which PostGIS does not

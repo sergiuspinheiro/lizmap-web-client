@@ -14,6 +14,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Added
 
+* Location plan with the constraints: from a parcel clicked or drawn, one numbered PDF with print layouts of the project at a fixed scale and the report of the polygon layers covering the parcel. Enabled in the administration, for the projects with print layouts whose name starts with `planta_`
 * 3D view: the map over the terrain or the surface, with the buildings and their heights, the LiDAR points, the elevation of a place and profiles. Enabled in the administration, with elevation data prepared by `lizmap/scripts/view3d-prepare.py` from terrain and surface models, buildings and point clouds, e.g. the ones of the Portuguese DGT
 * Administration of the modules: choose the groups and the users who can use each module
 * Areas reached in X minutes: in the overlay analysis, from a place, the areas reached on foot, by bicycle or by car, and what the layers have in them. Enabled in the administration, with a routing service: Valhalla on your server or openrouteservice

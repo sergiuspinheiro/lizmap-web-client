@@ -300,4 +300,22 @@ class ModulesConfigTest extends TestCase
         $config = new ModulesConfig($this->file, (object) array('lizmapAi' => array('provider' => 'claude')));
         $this->assertEquals('off', $config->formValues()['sendStatistics']);
     }
+
+    public function testLocationPlan(): void
+    {
+        $config = $this->config();
+        $this->assertFalse($config->isEnabledFor('locationPlan', 'pdm', 'obidos', true));
+        $this->assertEquals(array('parcels' => '', 'crs' => 'EPSG:3763'), $config->locationPlanConfig());
+
+        $this->assertEquals(array(), $config->save(array('provider' => 'ollama', 'modules' => array('locationPlan' => true), 'locationPlanParcels' => ' Cadastro predial ', 'locationPlanCrs' => 'epsg:5015')));
+        $this->assertTrue($config->isEnabledFor('locationPlan', 'pdm', 'obidos', false));
+        $this->assertEquals(array('parcels' => 'Cadastro predial', 'crs' => 'EPSG:5015'), $config->locationPlanConfig());
+        $this->assertEquals('Cadastro predial', $config->formValues()['locationPlanParcels']);
+
+        // A scale is not true in degrees nor in the projection of the web maps
+        foreach (array('EPSG:4326', 'EPSG:3857', '3763', 'EPSG:1);') as $crs) {
+            $this->assertEquals(array('locationPlanCrs'), $config->save(array('provider' => 'ollama', 'locationPlanCrs' => $crs)));
+        }
+        $this->assertEquals(array('locationPlanParcels'), $config->save(array('provider' => 'ollama', 'locationPlanParcels' => 'a"b')));
+    }
 }

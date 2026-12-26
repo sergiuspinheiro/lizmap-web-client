@@ -28,16 +28,19 @@ class ModulesConfig
     public const FILE = 'lizmapModules.ini.php';
 
     /** The optional modules */
-    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour', 'aiAssistant');
+    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour', 'aiAssistant');
 
     /** The modules disabled until the administrator enables them */
-    public const DISABLED_BY_DEFAULT = array('neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour');
+    public const DISABLED_BY_DEFAULT = array('neighbours', 'isochrones', 'siteInfo', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour');
 
     /** The modules that can be kept for the connected users: the AI assistant has its own setting, allowAnonymous, and the views are only for them */
-    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'guidedTour');
+    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'guidedTour');
 
     /** The modules kept for the connected users until the administrator opens them: they list personal data */
     public const CONNECTED_ONLY_BY_DEFAULT = array('neighbours');
+
+    /** CRS of the location plans: PT-TM06/ETRS89, the one of the official maps of mainland Portugal */
+    public const DEFAULT_LOCATION_PLAN_CRS = 'EPSG:3763';
 
     /** Settings of the AI assistant editable in the administration */
     public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay');
@@ -394,6 +397,21 @@ class ModulesConfig
     }
 
     /**
+     * Settings of the location plans.
+     *
+     * @return array{parcels: string, crs: string} the name of the layer of the parcels, and the CRS of the plans, in meters
+     */
+    public function locationPlanConfig(): array
+    {
+        $saved = $this->read()['locationPlan'] ?? array();
+
+        return array(
+            'parcels' => (string) ($saved['parcels'] ?? ''),
+            'crs' => (string) (($saved['crs'] ?? '') ?: self::DEFAULT_LOCATION_PLAN_CRS),
+        );
+    }
+
+    /**
      * Current values, for the form of the administration. The API key is not given.
      *
      * @return array the values
@@ -403,6 +421,7 @@ class ModulesConfig
         $ai = $this->aiConfig();
         $import = $this->importConfig();
         $isochrones = $this->isochronesConfig();
+        $locationPlan = $this->locationPlanConfig();
         $bool = static function ($value, $default) {
             return self::bool($value, $default) ? 'on' : 'off';
         };
@@ -440,6 +459,8 @@ class ModulesConfig
             'simultaneousRequests' => (string) $this->simultaneousRequests(),
             'requestsPerDay' => (string) $this->requestsPerDay(),
             'view3dFolder' => $this->view3dFolder(),
+            'locationPlanParcels' => $locationPlan['parcels'],
+            'locationPlanCrs' => $locationPlan['crs'],
             'isochronesProvider' => $isochrones['provider'],
             'isochronesUrl' => $isochrones['url'],
             'quotaSize' => (string) ($import['quotaSize'] ?? '20'),
@@ -454,7 +475,8 @@ class ModulesConfig
      *                    hiddenIn, groups and users by module, ai settings,
      *                    apiKey (empty to keep the current one), removeApiKey,
      *                    isochrones (provider, url, apiKey and removeApiKey),
-     *                    view3dFolder, quotaSize and quotaLayers
+     *                    view3dFolder, locationPlanParcels, locationPlanCrs,
+     *                    quotaSize and quotaLayers
      *
      * @return string[] the errors, the settings are saved when there is none
      */
@@ -525,6 +547,17 @@ class ModulesConfig
         if ($folder !== '' && (preg_match('/["\x00-\x1f]/', $folder) || (new ElevationData($folder))->info() === null)) {
             $errors[] = 'view3dFolder';
         }
+        $locationPlan = array(
+            'parcels' => trim((string) ($data['locationPlanParcels'] ?? '')),
+            'crs' => strtoupper(trim((string) ($data['locationPlanCrs'] ?? ''))),
+        );
+        if (mb_strlen($locationPlan['parcels']) > 200 || preg_match('/["\x00-\x1f]/', $locationPlan['parcels'])) {
+            $errors[] = 'locationPlanParcels';
+        }
+        // Not in degrees nor in the projection of the web maps, where a scale is not the one on the ground
+        if ($locationPlan['crs'] !== '' && (!preg_match('/^EPSG:\d{4,6}$/', $locationPlan['crs']) || in_array($locationPlan['crs'], array('EPSG:4326', 'EPSG:4258', 'EPSG:3857'), true))) {
+            $errors[] = 'locationPlanCrs';
+        }
         $numbers = array(
             'maxFeatures' => array(1, 100000),
             'maxRows' => array(1, 2000),
@@ -593,6 +626,7 @@ class ModulesConfig
         $ini->setValues($ai, 'lizmapAi');
         $ini->setValues($isochrones, 'isochrones');
         $ini->setValue('folder', $folder, 'view3d');
+        $ini->setValues($locationPlan, 'locationPlan');
         $ini->setValues(array('quotaSize' => $values['quotaSize'], 'quotaLayers' => $values['quotaLayers']), 'catalogImport');
         $ini->save();
         unset(self::$cache[$this->path]);

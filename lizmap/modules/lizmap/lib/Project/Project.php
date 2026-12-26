@@ -2616,6 +2616,25 @@ class Project
             );
         }
 
+        // Location plan: the sheets are print layouts of the project
+        if ($modules->isEnabledFor('locationPlan', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected())
+            && $this->getWfsLayerIds()
+            && \Lizmap\LocationPlan\PlanSheet::fromTemplates($this->getUpdatedConfig()->printTemplates ?? array())) {
+            $parcels = $modules->locationPlanConfig()['parcels'];
+            $params = array('repository' => $this->getRepositoryKey(), 'project' => $this->getKey());
+            $tpl = new \jTpl();
+            $tpl->assign('withParcels', $parcels !== '' && $this->findLayerByName($parcels) !== null);
+            $tpl->assign('startUrl', \jUrl::get('lizmap~locationplan:start', $params));
+            $tpl->assign('sheetUrl', \jUrl::get('lizmap~locationplan:sheet', $params));
+            $tpl->assign('documentUrl', \jUrl::get('lizmap~locationplan:document', $params));
+            $dockable[] = new \lizmapMapDockItem(
+                'locationplan',
+                $this->appContext->getLocale('view~map.locationplan.title'),
+                $tpl->fetch('view~map_locationplan'),
+                5
+            );
+        }
+
         // 3D view, with the elevation data set in the administration
         if ($modules->isEnabledFor('view3d', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected())) {
             $elevation = (new \Lizmap\View3d\ElevationData($modules->view3dFolder()))->info();

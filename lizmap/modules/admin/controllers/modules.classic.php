@@ -129,6 +129,8 @@ class modulesCtrl extends jController
             'simultaneousRequests' => $form->getData('simultaneousRequests'),
             'requestsPerDay' => $form->getData('requestsPerDay'),
             'view3dFolder' => $form->getData('view3dFolder'),
+            'locationPlanParcels' => $form->getData('locationPlanParcels'),
+            'locationPlanCrs' => $form->getData('locationPlanCrs'),
             'isochrones' => array(
                 'provider' => $form->getData('isochronesProvider'),
                 'url' => $form->getData('isochronesUrl'),
@@ -140,7 +142,7 @@ class modulesCtrl extends jController
         ));
         if ($errors) {
             foreach ($errors as $control) {
-                $form->setErrorOn($control, jLocale::get($control === 'view3dFolder' ? 'admin~modules.view3dFolder.invalid' : 'admin~modules.error.invalid'));
+                $form->setErrorOn($control, jLocale::get(in_array($control, array('view3dFolder', 'locationPlanCrs'), true) ? 'admin~modules.'.$control.'.invalid' : 'admin~modules.error.invalid'));
             }
             $rep->params['errors'] = '1';
 

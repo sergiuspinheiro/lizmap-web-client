@@ -1,0 +1,211 @@
+<?php
+
+/**
+ * The location plans being made, kept for an hour in the temporary folder,
+ * and the register of the ones issued, with their number.
+ *
+ * The register never has the name of the applicant nor the purpose: they are
+ * only in the document, and in the temporary folder until it is cleaned.
+ *
+ * @author    3liz
+ * @copyright 2026 3liz
+ *
+ * @see      http://3liz.com
+ *
+ * @license Mozilla Public License : http://www.mozilla.org/MPL/
+ */
+
+namespace Lizmap\LocationPlan;
+
+class PlanStore
+{
+    /** Time after which a plan is deleted from the temporary folder, in seconds */
+    public const LIFETIME = 3600;
+
+    /** @var string folder of the plans being made */
+    protected $tempDir;
+
+    /** @var string folder of the register */
+    protected $registerDir;
+
+    /**
+     * @param string $tempDir     folder of the plans being made
+     * @param string $registerDir folder of the register
+     */
+    public function __construct($tempDir, $registerDir)
+    {
+        $this->tempDir = rtrim($tempDir, '/').'/';
+        $this->registerDir = rtrim($registerDir, '/').'/';
+    }
+
+    /**
+     * Keep a new plan and give it the next number of the year. A number is
+     * never given twice, even when the plan is not finished.
+     *
+     * @param string $owner the session of the user: nobody else can read the plan
+     * @param array  $plan  the data of the plan
+     *
+     * @return array{id: string, number: string} the id of the plan and its number, e.g. 2026/00012
+     */
+    public function create($owner, array $plan): array
+    {
+        $this->cleanup();
+        $year = date('Y');
+        $count = $this->withLock(function () use ($year) {
+            $file = $this->registerDir.'counter-'.$year;
+            $count = (int) @file_get_contents($file) + 1;
+            // Written before the number is used
+            if (file_put_contents($file, (string) $count) === false) {
+                throw new \RuntimeException('The number of the location plan cannot be saved in '.$this->registerDir);
+            }
+
+            return $count;
+        });
+        $number = sprintf('%s/%05d', $year, $count);
+        $id = bin2hex(random_bytes(16));
+        self::makeDir($this->tempDir.$id);
+        $plan = array('owner' => hash('sha256', (string) $owner), 'number' => $number) + $plan;
+        if (file_put_contents($this->tempDir.$id.'/plan.json', (string) json_encode($plan)) === false) {
+            throw new \RuntimeException('The location plan cannot be saved in '.$this->tempDir);
+        }
+
+        return array('id' => $id, 'number' => $number);
+    }
+
+    /**
+     * @param string $id    the id of a plan
+     * @param string $owner the session of the user
+     *
+     * @return null|array the data of the plan, null when it is unknown or belongs to somebody else
+     */
+    public function read($id, $owner)
+    {
+        if (!preg_match('/^[0-9a-f]{32}$/', (string) $id) || (string) $owner === '') {
+            return null;
+        }
+        $plan = json_decode((string) @file_get_contents($this->tempDir.$id.'/plan.json'), true);
+        if (!is_array($plan) || !hash_equals((string) $plan['owner'], hash('sha256', (string) $owner))) {
+            return null;
+        }
+
+        return $plan;
+    }
+
+    /**
+     * The file of a sheet of a plan.
+     *
+     * @param string $id    the id of a plan already read
+     * @param int    $index the index of the sheet
+     */
+    public function sheetPath($id, $index): string
+    {
+        return $this->tempDir.$id.'/sheet-'.(int) $index.'.pdf';
+    }
+
+    /**
+     * Save a file of a plan, never seen half written.
+     *
+     * @param string $path    the file
+     * @param string $content its content
+     */
+    public function save($path, $content): void
+    {
+        if (file_put_contents($path.'.tmp', $content) === false || !rename($path.'.tmp', $path)) {
+            throw new \RuntimeException('The location plan cannot be saved in '.$path);
+        }
+    }
+
+    /**
+     * The document of a plan: made and registered the first time, then the same file.
+     *
+     * @param string   $id    the id of a plan already read
+     * @param array    $entry the line of the register, by column
+     * @param callable $make  gives the content of the document
+     *
+     * @return string the path of the document
+     */
+    public function document($id, array $entry, callable $make): string
+    {
+        $path = $this->tempDir.$id.'/document.pdf';
+        if (is_file($path)) {
+            return $path;
+        }
+        $content = $make();
+
+        return $this->withLock(function () use ($path, $content, $entry) {
+            if (!is_file($path)) {
+                $this->save($path, $content);
+                $this->register($entry + array('sha256' => hash('sha256', $content)));
+            }
+
+            return $path;
+        });
+    }
+
+    /**
+     * Add a line to the register of the year, a CSV file.
+     *
+     * @param array $entry the line, by column
+     */
+    protected function register(array $entry): void
+    {
+        $file = $this->registerDir.'register-'.date('Y').'.csv';
+        $isNew = !is_file($file);
+        $handle = @fopen($file, 'a');
+        if ($handle === false) {
+            throw new \RuntimeException('The register of the location plans cannot be written in '.$this->registerDir);
+        }
+        if ($isNew) {
+            fputcsv($handle, array_keys($entry), ';', '"', '');
+        }
+        fputcsv($handle, array_map(static function ($value) {
+            // A spreadsheet would run a text starting like a formula
+            return is_string($value) && preg_match('/^[=+\-@\t\r]/', $value) ? "'".$value : $value;
+        }, $entry), ';', '"', '');
+        fclose($handle);
+    }
+
+    /**
+     * @param callable $work done by one request at a time
+     *
+     * @return mixed what it gives
+     */
+    protected function withLock(callable $work)
+    {
+        self::makeDir($this->registerDir);
+        $lock = @fopen($this->registerDir.'lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX)) {
+            throw new \RuntimeException('The register of the location plans cannot be written in '.$this->registerDir);
+        }
+
+        try {
+            return $work();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /**
+     * @param string $dir
+     */
+    protected static function makeDir($dir): void
+    {
+        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
+            throw new \RuntimeException('The folder '.$dir.' cannot be created');
+        }
+    }
+
+    /**
+     * Delete the plans older than LIFETIME.
+     */
+    protected function cleanup(): void
+    {
+        foreach (glob($this->tempDir.'*/plan.json') ?: array() as $file) {
+            if (filemtime($file) < time() - self::LIFETIME) {
+                array_map('unlink', glob(dirname($file).'/*') ?: array());
+                @rmdir(dirname($file));
+            }
+        }
+    }
+}

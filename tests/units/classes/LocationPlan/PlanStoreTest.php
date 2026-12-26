@@ -1,0 +1,96 @@
+<?php
+
+use Lizmap\LocationPlan\PlanStore;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+class PlanStoreTest extends TestCase
+{
+    /** @var string */
+    protected $dir;
+
+    /** @var PlanStore */
+    protected $store;
+
+    protected function setUp(): void
+    {
+        $this->dir = sys_get_temp_dir().'/lizmap-plans-'.bin2hex(random_bytes(6));
+        $this->store = new PlanStore($this->dir.'/temp', $this->dir.'/register/');
+    }
+
+    protected function tearDown(): void
+    {
+        jFile::removeDir($this->dir);
+    }
+
+    public function testNumbers(): void
+    {
+        $year = date('Y');
+        $first = $this->store->create('ana', array('map' => 'PDM'));
+        $second = $this->store->create('ana', array());
+        $this->assertEquals($year.'/00001', $first['number']);
+        $this->assertEquals($year.'/00002', $second['number']);
+
+        // The number goes on when the temporary folder is emptied
+        jFile::removeDir($this->dir.'/temp');
+        $this->assertEquals($year.'/00003', $this->store->create('ana', array())['number']);
+    }
+
+    public function testRead(): void
+    {
+        $id = $this->store->create('ana', array('map' => 'PDM', 'number' => 'forged'))['id'];
+        $plan = $this->store->read($id, 'ana');
+        $this->assertEquals('PDM', $plan['map']);
+        $this->assertEquals(date('Y').'/00001', $plan['number']);
+        $this->assertStringNotContainsString('ana', (string) file_get_contents($this->dir.'/temp/'.$id.'/plan.json'));
+
+        $this->assertNull($this->store->read($id, 'rui'));
+        $this->assertNull($this->store->read($id, ''));
+        $this->assertNull($this->store->read(str_repeat('0', 32), 'ana'));
+        $this->assertNull($this->store->read('../temp/'.$id, 'ana'));
+    }
+
+    public function testDocument(): void
+    {
+        $created = $this->store->create('ana', array());
+        $calls = 0;
+        $make = static function () use (&$calls) {
+            return '%PDF '.++$calls;
+        };
+        $entry = array('number' => $created['number'], 'project' => '=1+1', 'x' => -88250.5);
+        $path = $this->store->document($created['id'], $entry, $make);
+        // Asked again: same file, no other line in the register
+        $this->assertEquals($path, $this->store->document($created['id'], $entry, $make));
+        $this->assertStringEqualsFile($path, '%PDF 1');
+
+        $lines = file($this->dir.'/register/register-'.date('Y').'.csv', FILE_IGNORE_NEW_LINES);
+        $this->assertEquals(array(
+            'number;project;x;sha256',
+            // A formula is not run by a spreadsheet
+            $created['number'].";'=1+1;-88250.5;".hash('sha256', '%PDF 1'),
+        ), $lines);
+    }
+
+    public function testOldPlansDeleted(): void
+    {
+        $old = $this->store->create('ana', array())['id'];
+        $this->store->save($this->store->sheetPath($old, 0), '%PDF');
+        $recent = $this->store->create('ana', array())['id'];
+        touch($this->dir.'/temp/'.$old.'/plan.json', time() - PlanStore::LIFETIME - 10);
+        $this->store->create('ana', array());
+        $this->assertDirectoryDoesNotExist($this->dir.'/temp/'.$old);
+        $this->assertNotNull($this->store->read($recent, 'ana'));
+    }
+
+    public function testRegisterNotWritable(): void
+    {
+        mkdir($this->dir);
+        touch($this->dir.'/register');
+        $this->expectException(RuntimeException::class);
+        $this->store->create('ana', array());
+    }
+}
