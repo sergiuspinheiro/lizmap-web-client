@@ -41,7 +41,7 @@ class osmCtrl extends jController
             'format' => 'json',
         );
         $bbox = $this->param('bbox');
-        if (preg_match('/\d+(\.\d+)?,\d+(\.\d+)?,\d+(\.\d+)?,\d+(\.\d+)?/', $bbox)) {
+        if (preg_match('/^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){3}$/', (string) $bbox)) {
             $params['viewbox'] = $bbox;
             $params['bounded'] = 1;
         }
