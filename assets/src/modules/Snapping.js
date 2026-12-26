@@ -14,6 +14,7 @@ import {
     EXTERNAL_PREFIX, externalSnapLayers, externalSnapFeatures,
     readSnapSettings, saveSnapSettings,
     EDITION_DRAWINGS_ID, drawingSnapFeatures,
+    LAYER_FILTER_EVENTS, watchImportStyles,
 } from './SnapTargets.js';
 
 /**
@@ -186,6 +187,16 @@ export default class Snapping {
                 }, this._refreshDelay);
             }
         }
+
+        // Filter, legend categories or classes of an imported file changed:
+        // only the features drawn on the map are snap targets, reload them
+        this._watchedImports = new WeakSet();
+        this._onLayerFilterChanged = () => {
+            if (this._config !== undefined) {
+                this._setSnapLayersRefreshable();
+            }
+        }
+        this._rootMapGroup.addListener(this._onLayerFilterChanged, LAYER_FILTER_EVENTS);
 
         // The drawings changed: reload them when the snapping uses them
         this._onDrawingsChanged = () => {
@@ -599,7 +610,10 @@ export default class Snapping {
             projection: mapProjection,
             extent: mapExtent ? [mapExtent.left, mapExtent.bottom, mapExtent.right, mapExtent.top] : null,
             maxFeatures: this._maxFeatures,
+            rootMapGroup: this._rootMapGroup,
         };
+        const resolution = this._lizmap3.map.getResolution();
+        watchImportStyles(this._externalLayers(), this._watchedImports, this._onLayerFilterChanged);
 
         const requests = currentSnapLayers.map(layerId =>
             (layerId === EDITION_DRAWINGS_ID
@@ -608,7 +622,7 @@ export default class Snapping {
                 : layerId.startsWith(EXTERNAL_PREFIX)
                 // the features of the loaded files and external services are already on the map
                     ? Promise.resolve(externalSnapFeatures(
-                        this._externalLayers().find(l => l.id === layerId)?.state, options.extent
+                        this._externalLayers().find(l => l.id === layerId)?.state, options.extent, {resolution}
                     ))
                     : fetchSnapFeatures(this._lizmap3, layerId, options)
             ).then(features => {

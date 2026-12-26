@@ -1,0 +1,469 @@
+<?php
+
+/**
+ * Participations: list, page to participate, page of an author, management and moderation.
+ *
+ * @author    3liz
+ * @copyright 2026 3liz
+ *
+ * @see      http://3liz.com
+ *
+ * @license Mozilla Public License : http://www.mozilla.org/MPL/
+ */
+
+use Lizmap\App\ModuleProjects;
+use Lizmap\App\SameOrigin;
+use Lizmap\Participation\Contribution;
+use Lizmap\Participation\ParticipationStore;
+use Lizmap\Request\SiteInfo;
+
+class participationCtrl extends jController
+{
+    /** The texts used by the script of the page */
+    protected const TEXTS = array(
+        'siteinfo.search.none', 'siteinfo.search.choose', 'siteinfo.search.error', 'siteinfo.locate.error', 'siteinfo.place',
+        'participation.noplace', 'participation.sending', 'participation.sent', 'participation.follow.link',
+        'participation.invalid', 'participation.limit', 'participation.error', 'participation.published',
+        'participation.none', 'participation.answer', 'participation.edited', 'participation.show', 'participation.more',
+        'participation.list.error',
+    );
+
+    /**
+     * The participations.
+     *
+     * @return jResponseHtml|jResponseRedirect
+     */
+    public function index()
+    {
+        if (!ParticipationStore::isVisible()) {
+            return $this->refuse('view~default.participation.closed');
+        }
+        $items = array();
+        $canManage = ParticipationStore::canManage();
+        foreach ($canManage ? ParticipationStore::all() : ParticipationStore::visible() as $participation) {
+            $items[] = array(
+                'id' => $participation->id,
+                'title' => $participation->title,
+                'period' => $this->period($participation),
+                'pending' => $canManage ? ParticipationStore::contributionDao()->countByStatus($participation->id, Contribution::PENDING) : 0,
+            );
+        }
+        $rep = $this->page(jLocale::get('view~default.participation.title'));
+        $tpl = new jTpl();
+        $tpl->assign('items', $items);
+        $tpl->assign('canManage', $canManage);
+        $rep->body->assign('MAIN', $tpl->fetch('view~participations'));
+
+        return $rep;
+    }
+
+    /**
+     * The page to participate and to read the contributions published. Parameter: id.
+     *
+     * @return jResponseHtml|jResponseRedirect
+     */
+    public function show()
+    {
+        $participation = null;
+        if (ParticipationStore::isEnabled()) {
+            ParticipationStore::ensureInstalled();
+            $participation = ParticipationStore::get($this->intParam('id'));
+        }
+        $canManage = ParticipationStore::canManage();
+        $project = $participation ? ParticipationStore::project($participation) : null;
+        if (!$project || (!(int) $participation->published && !$canManage)) {
+            return $this->refuse('view~default.participation.closed');
+        }
+        $params = array('repository' => $participation->repository, 'project' => $participation->project);
+        $searches = SiteInfo::searches($project->getUpdatedConfig()->options);
+
+        $texts = array();
+        foreach (self::TEXTS as $key) {
+            $texts[preg_replace('/^(siteinfo|participation)\./', '', $key)] = jLocale::get('view~default.'.$key);
+        }
+        $id = array('id' => $participation->id);
+        $rep = $this->page($participation->title);
+        $rep->addJSLink(jApp::urlBasePath().'assets/js/participation.js', array('defer' => ''));
+        $rep->addJsVariable('lizmapParticipation', array(
+            'id' => (int) $participation->id,
+            'contributeUrl' => jUrl::get('lizmap~participation:contribute'),
+            'publishedUrl' => jUrl::get('lizmap~participation:published', $id),
+            'params' => $params,
+            'searches' => $searches,
+            'bbox' => $project->getBbox(),
+            'proj' => $project->getProj(),
+            'texts' => $texts,
+        ));
+
+        $tpl = new jTpl();
+        $tpl->assign('participation', $participation);
+        $tpl->assign('intro', $this->paragraphs($participation->intro));
+        $tpl->assign('period', $this->period($participation));
+        $tpl->assign('isOpen', Contribution::period($participation, date('Y-m-d')) === 'open');
+        $tpl->assign('categories', Contribution::categories($participation->categories));
+        $tpl->assign('maxText', Contribution::MAX_TEXT);
+        $tpl->assign('privacy', $this->paragraphs($participation->privacy));
+        $tpl->assign('withSearch', count($searches) > 0);
+        $tpl->assign('embedUrl', jUrl::get('view~embed:index', $params));
+        $tpl->assign('mapUrl', jUrl::get('view~map:index', $params));
+        $tpl->assign('canManage', $canManage);
+        $rep->body->assign('MAIN', $tpl->fetch('view~participation'));
+
+        return $rep;
+    }
+
+    /**
+     * The page where an author follows a contribution, and can delete it.
+     *
+     * Parameters: token, and with POST: do=delete.
+     *
+     * @return jResponseHtml
+     */
+    public function follow()
+    {
+        ParticipationStore::ensureInstalled();
+        $contribution = ParticipationStore::byToken($this->param('token'));
+        $deleted = false;
+        if ($contribution && $this->request->isPostMethod() && $this->param('do') === 'delete'
+            && !SameOrigin::isCrossSiteRequest($this->request)) {
+            ParticipationStore::contributionDao()->deleteByToken($contribution->token);
+            $contribution = null;
+            $deleted = true;
+        }
+
+        $rep = $this->page(jLocale::get('view~default.participation.follow'));
+        $rep->addHeadContent('<meta name="robots" content="noindex">');
+        // The address of the page gives access to the contribution
+        $rep->addHeadContent('<meta name="referrer" content="no-referrer">');
+        $rep->addHttpHeader('Cache-Control', 'no-store');
+        $tpl = new jTpl();
+        $tpl->assign('deleted', $deleted);
+        $tpl->assign('contribution', $contribution);
+        if ($contribution) {
+            $tpl->assign('participation', ParticipationStore::get($contribution->participation));
+            $tpl->assign('status', jLocale::get('view~default.participation.status.'.$contribution->status));
+            $tpl->assign('edited', $contribution->status === Contribution::APPROVED && Contribution::isEdited($contribution)
+                ? $contribution->publishedText : '');
+        }
+        $rep->body->assign('MAIN', $tpl->fetch('view~participation_follow'));
+
+        return $rep;
+    }
+
+    /**
+     * The form of a participation. Parameter: id, none for a new one.
+     *
+     * @return jResponseHtml|jResponseRedirect
+     */
+    public function edit()
+    {
+        if (!$this->canManage()) {
+            return $this->refuse('view~default.repository.access.denied');
+        }
+        $participation = ParticipationStore::get($this->intParam('id'));
+
+        return $this->editPage($participation, $participation ? $this->values($participation) : array(
+            'title' => '', 'intro' => '', 'categories' => '', 'privacy' => '', 'opens' => '', 'closes' => '', 'published' => false, 'map' => '',
+        ));
+    }
+
+    /**
+     * Save a participation. Parameters (POST): id, title, intro, categories, privacy, opens, closes, published and map.
+     *
+     * @return jResponseHtml|jResponseRedirect the form again when the values are not valid
+     */
+    public function save()
+    {
+        if (!$this->canManage(true)) {
+            return $this->refuse('view~default.repository.access.denied');
+        }
+        $participation = ParticipationStore::get($this->intParam('id'));
+        $values = array('published' => $this->param('published') === '1');
+        foreach (array('title', 'intro', 'categories', 'privacy', 'opens', 'closes', 'map') as $name) {
+            $value = $this->param($name);
+            $values[$name] = is_string($value) ? $value : '';
+        }
+        $id = ParticipationStore::save($participation, $values);
+        if ($id === null) {
+            return $this->editPage($participation, $values, jLocale::get('view~default.participation.edit.invalid'));
+        }
+        if ($values['published'] && Contribution::text($values['privacy']) === '') {
+            return $this->editPage(
+                ParticipationStore::get($id),
+                array('published' => false) + $values,
+                jLocale::get('view~default.participation.edit.noprivacy'),
+            );
+        }
+
+        return $this->redirect('view~participation:moderate', array('id' => $id));
+    }
+
+    /**
+     * Delete a participation with its contributions. Parameters (POST): id and confirm=1.
+     *
+     * @return jResponseRedirect
+     */
+    public function delete()
+    {
+        if (!$this->canManage(true)) {
+            return $this->refuse('view~default.repository.access.denied');
+        }
+        if ($this->param('confirm') === '1') {
+            ParticipationStore::delete($this->intParam('id'));
+        }
+
+        return $this->redirect('view~participation:index');
+    }
+
+    /**
+     * The moderation of a participation. Parameters: id, status and page.
+     *
+     * @return jResponseHtml|jResponseRedirect
+     */
+    public function moderate()
+    {
+        $participation = $this->canManage() ? ParticipationStore::get($this->intParam('id')) : null;
+        if (!$participation) {
+            return $this->refuse('view~default.repository.access.denied');
+        }
+        $dao = ParticipationStore::contributionDao();
+        $current = $this->status();
+        $tabs = array();
+        foreach (Contribution::STATUSES as $status) {
+            $tabs[] = array(
+                'status' => $status,
+                'label' => jLocale::get('view~default.participation.tab.'.$status),
+                'count' => $dao->countByStatus($participation->id, $status),
+                'current' => $status === $current,
+            );
+        }
+        $count = $dao->countByStatus($participation->id, $current);
+        $pages = max(1, (int) ceil($count / ParticipationStore::PAGE));
+        // The last contribution of the last page was perhaps just moderated
+        $page = min(max(1, (int) $this->intParam('page', 1)), $pages);
+
+        $contributions = array();
+        $params = array('repository' => $participation->repository, 'project' => $participation->project);
+        foreach ($dao->findPage($participation->id, $current, ($page - 1) * ParticipationStore::PAGE, ParticipationStore::PAGE) as $record) {
+            $contributions[] = array(
+                'id' => $record->id,
+                'date' => substr($record->created, 0, 16),
+                'category' => $record->category,
+                'text' => $record->text,
+                'edited' => Contribution::isEdited($record),
+                'publishedText' => $record->publishedText ?? $record->text,
+                'answer' => $record->answer,
+                'moderator' => $record->moderator,
+                'moderated' => substr((string) $record->moderated, 0, 16),
+                'mapUrl' => jUrl::get('view~map:index', $params).$this->hash($record),
+            );
+        }
+
+        $rep = $this->page($participation->title);
+        $tpl = new jTpl();
+        $tpl->assign('participation', $participation);
+        $tpl->assign('period', $this->period($participation));
+        $tpl->assign('tabs', $tabs);
+        $tpl->assign('status', $current);
+        $tpl->assign('contributions', $contributions);
+        $tpl->assign('page', $page);
+        $tpl->assign('pages', $pages);
+        $tpl->assign('maxText', Contribution::MAX_TEXT);
+        $rep->body->assign('MAIN', $tpl->fetch('view~participation_moderate'));
+
+        return $rep;
+    }
+
+    /**
+     * Decide about a contribution.
+     *
+     * Parameters (POST): id, text, answer, do (approved, rejected, pending or delete),
+     * and to come back to the same page: participation, status and page.
+     *
+     * @return jResponseRedirect
+     */
+    public function decide()
+    {
+        if (!$this->canManage(true)) {
+            return $this->refuse('view~default.repository.access.denied');
+        }
+        $do = (string) $this->param('do');
+        if ($do === 'delete') {
+            ParticipationStore::contributionDao()->delete($this->intParam('id'));
+        } elseif (!ParticipationStore::moderate($this->intParam('id'), $do, $this->param('text'), $this->param('answer'))) {
+            jMessage::add(jLocale::get('view~default.participation.moderate.invalid'), 'error');
+        }
+
+        return $this->redirect('view~participation:moderate', array(
+            'id' => $this->intParam('participation'),
+            'status' => $this->status(),
+            'page' => $this->intParam('page', 1),
+        ));
+    }
+
+    /**
+     * All the contributions in a file, for the managers. Parameters: id and format (csv or geojson).
+     *
+     * @return jResponseBinary|jResponseRedirect
+     */
+    public function export()
+    {
+        $participation = $this->canManage() ? ParticipationStore::get($this->intParam('id')) : null;
+        if (!$participation) {
+            return $this->refuse('view~default.repository.access.denied');
+        }
+        $records = ParticipationStore::contributionDao()->findByParticipation($participation->id);
+        $isGeojson = $this->param('format') === 'geojson';
+
+        /** @var jResponseBinary $rep */
+        $rep = $this->getResponse('binary');
+        $rep->doDownload = true;
+        $rep->content = $isGeojson
+            ? json_encode(Contribution::geojson($records, array(Contribution::class, 'exported')), JSON_UNESCAPED_UNICODE)
+            : Contribution::csv($records);
+        $rep->mimeType = $isGeojson ? 'application/geo+json' : 'text/csv; charset=UTF-8';
+        $rep->outputFileName = 'participation-'.$participation->id.($isGeojson ? '.geojson' : '.csv');
+        $rep->addHttpHeader('Cache-Control', 'no-store');
+
+        return $rep;
+    }
+
+    /**
+     * @param bool $post is the action changing something
+     */
+    protected function canManage($post = false): bool
+    {
+        if (!ParticipationStore::isEnabled() || !ParticipationStore::canManage()
+            || ($post && (!$this->request->isPostMethod() || SameOrigin::isCrossSiteRequest($this->request)))) {
+            return false;
+        }
+        ParticipationStore::ensureInstalled();
+
+        return true;
+    }
+
+    /**
+     * The state of the contributions shown in the moderation.
+     */
+    protected function status(): string
+    {
+        $status = $this->param('status');
+
+        return in_array($status, Contribution::STATUSES, true) ? $status : Contribution::PENDING;
+    }
+
+    /**
+     * @param object $participation
+     *
+     * @return array the values of its form
+     */
+    protected function values($participation): array
+    {
+        return array(
+            'title' => $participation->title,
+            'intro' => $participation->intro,
+            'categories' => $participation->categories,
+            'privacy' => $participation->privacy,
+            'opens' => $participation->opens,
+            'closes' => $participation->closes,
+            'published' => (bool) (int) $participation->published,
+            'map' => $participation->repository.'/'.$participation->project,
+        );
+    }
+
+    /**
+     * @param null|object $participation
+     * @param array       $values
+     * @param string      $error
+     *
+     * @return jResponseHtml
+     */
+    protected function editPage($participation, $values, $error = '')
+    {
+        $maps = ModuleProjects::titles();
+        if ($participation) {
+            // Kept, even if this manager cannot see it
+            $map = $participation->repository.'/'.$participation->project;
+            $maps += array($map => $map);
+        }
+        $title = $participation ? $participation->title : jLocale::get('view~default.participation.new');
+        $rep = $this->page($title);
+        $tpl = new jTpl();
+        $tpl->assign('title', $title);
+        $tpl->assign('id', $participation ? $participation->id : '');
+        $tpl->assign('values', $values);
+        $tpl->assign('maps', $maps);
+        $tpl->assign('error', $error);
+        $rep->body->assign('MAIN', $tpl->fetch('view~participation_edit'));
+
+        return $rep;
+    }
+
+    /**
+     * When a participation is open, in words.
+     *
+     * @param object $participation
+     */
+    protected function period($participation): string
+    {
+        $period = Contribution::period($participation, date('Y-m-d'));
+        $day = $period === 'before' ? $participation->opens : $participation->closes;
+        if ($period === 'open' && !$day) {
+            $period = 'always';
+        }
+
+        return jLocale::get('view~default.participation.period.'.$period, array((string) $day));
+    }
+
+    /**
+     * The view around a contribution, as the hash of a Lizmap permalink.
+     *
+     * @param object $record
+     */
+    protected function hash($record): string
+    {
+        return '#'.implode(',', array_map(static fn ($value) => sprintf('%.6F', $value), array(
+            $record->lon - 0.002, $record->lat - 0.002, $record->lon + 0.002, $record->lat + 0.002,
+        )));
+    }
+
+    /**
+     * @param string $text
+     *
+     * @return string[]
+     */
+    protected function paragraphs($text): array
+    {
+        return preg_split('/\s*\R\s*/', (string) $text, -1, PREG_SPLIT_NO_EMPTY) ?: array();
+    }
+
+    /**
+     * @param string $title
+     *
+     * @return simpleHtmlResponse
+     */
+    protected function page($title)
+    {
+        /** @var simpleHtmlResponse $rep */
+        $rep = $this->getResponse('htmlsimple');
+        $rep->title = $title.' - '.lizmap::getServices()->appName;
+        $rep->addHeadContent('<meta name="viewport" content="width=device-width, initial-scale=1">');
+        foreach (array('siteinfo', 'alert', 'participation') as $css) {
+            $rep->addCSSLink(jApp::urlBasePath().'assets/css/'.$css.'.css');
+        }
+
+        return $rep;
+    }
+
+    /**
+     * @param string $message the locale key of the message
+     *
+     * @return jResponseRedirect
+     */
+    protected function refuse($message)
+    {
+        jMessage::add(jLocale::get($message), 'error');
+
+        return $this->redirect('view~default:index');
+    }
+}

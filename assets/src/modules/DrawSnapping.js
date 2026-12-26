@@ -10,6 +10,7 @@ import {
     SnapModes, snapCandidateLayers, fetchSnapFeatures, computeSnapPoints,
     readSnapSettings, saveSnapSettings, tracePath,
     EXTERNAL_PREFIX, externalSnapLayers, externalSnapFeatures,
+    LAYER_FILTER_EVENTS, watchImportStyles,
 } from './SnapTargets.js';
 import MultiSnap from './interaction/MultiSnap.js';
 
@@ -178,6 +179,24 @@ export default class DrawSnapping {
         }, ['layer.visibility.changed', 'group.visibility.changed',
             'ext-group.added', 'ext-group.removed', 'ext-group.visibility.changed',
             'ol-layer.added', 'ol-layer.removed', 'ol-layer.visibility.changed', 'ol-layer.wmsTitle.changed']);
+
+        // Filter, legend categories or classes of an imported file changed: only the
+        // features drawn on the map are snap targets, reload them
+        this._filterRefreshTimeout = null;
+        this._watchedImports = new WeakSet();
+        this._onLayerFilterChanged = () => {
+            if (!this._active) {
+                return;
+            }
+            clearTimeout(this._filterRefreshTimeout);
+            this._filterRefreshTimeout = setTimeout(() => {
+                this._filterRefreshTimeout = null;
+                if (this._active) {
+                    this.refresh();
+                }
+            }, 300);
+        };
+        this._rootMapGroup.addListener(this._onLayerFilterChanged, LAYER_FILTER_EVENTS);
 
         // Drawings changed
         const drawingsChanged = () => {
@@ -454,15 +473,20 @@ export default class DrawSnapping {
             projection: view.getProjection().getCode(),
             extent: view.calculateExtent(this._map.getSize()),
             maxFeatures: this._maxFeatures,
+            rootMapGroup: this._rootMapGroup,
         };
         this._loadedExtent = options.extent;
         const layerIds = this._layerIds.filter(
             id => id !== DRAWINGS_ID && this._checked.has(id) && this._isVisible(id)
         );
-        // Loaded files and external services: the features are already on the map
-        for (const external of this._externalLayers()) {
+        // Loaded files and external services: the features drawn are already on the map
+        const externals = this._externalLayers();
+        watchImportStyles(externals, this._watchedImports, this._onLayerFilterChanged);
+        for (const external of externals) {
             if (layerIds.includes(external.id)) {
-                this._wfsFeatures[external.id] = externalSnapFeatures(external.state, options.extent);
+                this._wfsFeatures[external.id] = externalSnapFeatures(external.state, options.extent, {
+                    resolution: view.getResolution(),
+                });
             }
         }
         const requests = layerIds.filter(id => !id.startsWith(EXTERNAL_PREFIX)).map(layerId =>

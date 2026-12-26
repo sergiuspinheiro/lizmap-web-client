@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dao xmlns="http://jelix.org/ns/dao/1.0">
+    <datasources>
+        <primarytable name="lizmap_alert_subscription" realname="lizmap_alert_subscription" primarykey="id" />
+    </datasources>
+    <record>
+        <property name="id" fieldname="id" datatype="serial" required="true"/>
+        <property name="email" fieldname="email" datatype="text" required="true"/>
+        <property name="lon" fieldname="lon" datatype="double" required="true"/>
+        <property name="lat" fieldname="lat" datatype="double" required="true"/>
+        <property name="radius" fieldname="radius" datatype="integer" required="true"/>
+        <property name="sources" fieldname="sources" datatype="text" required="true"/>
+        <property name="locale" fieldname="locale" datatype="text" required="true"/>
+        <property name="token" fieldname="token" datatype="text" required="true"/>
+        <property name="confirmed" fieldname="confirmed" datatype="integer" required="true"/>
+        <property name="created" fieldname="created" datatype="datetime" required="true"/>
+        <property name="expires" fieldname="expires" datatype="datetime" required="true"/>
+        <property name="pending" fieldname="pending" datatype="text"/>
+    </record>
+    <factory>
+        <method name="getByToken" type="selectfirst">
+            <parameter name="token" />
+            <conditions>
+                <eq property="token" expr="$token" />
+            </conditions>
+        </method>
+        <method name="findConfirmed" type="select">
+            <conditions>
+                <eq property="confirmed" value="1" />
+            </conditions>
+            <order>
+                <orderitem property="id" way="asc" />
+            </order>
+        </method>
+        <method name="countConfirmed" type="count">
+            <conditions>
+                <eq property="confirmed" value="1" />
+            </conditions>
+        </method>
+        <method name="countByEmail" type="count">
+            <parameter name="email" />
+            <parameter name="confirmed" />
+            <conditions>
+                <eq property="email" expr="$email" />
+                <eq property="confirmed" expr="$confirmed" />
+            </conditions>
+        </method>
+        <method name="deleteExpired" type="delete">
+            <parameter name="now" />
+            <conditions>
+                <lt property="expires" expr="$now" />
+            </conditions>
+        </method>
+        <method name="setPending" type="update">
+            <parameter name="id" />
+            <parameter name="pending" />
+            <values>
+                <value property="pending" expr="$pending" />
+            </values>
+            <conditions>
+                <eq property="id" expr="$id" />
+            </conditions>
+        </method>
+        <method name="confirm" type="update">
+            <parameter name="token" />
+            <parameter name="expires" />
+            <values>
+                <value property="confirmed" value="1" />
+                <value property="expires" expr="$expires" />
+            </values>
+            <conditions>
+                <eq property="token" expr="$token" />
+                <eq property="confirmed" value="0" />
+            </conditions>
+        </method>
+        <method name="deleteByToken" type="delete">
+            <parameter name="token" />
+            <conditions>
+                <eq property="token" expr="$token" />
+            </conditions>
+        </method>
+    </factory>
+</dao>

@@ -197,4 +197,16 @@ describe('Config', function () {
         expect(initialConfig.options.short_link_permalink).to.be.eq(true)
     })
 
+    it('Map without charts', function () {
+        const capabilities = JSON.parse(readFileSync('./tests/js-units/data/montpellier-capabilities.json', 'utf8'));
+        const config = JSON.parse(readFileSync('./tests/js-units/data/montpellier-config.json', 'utf8'));
+        // PHP gives empty arrays instead of empty objects
+        config.datavizLayers = { layers: [], dataviz: [], locale: 'pt_PT' };
+
+        const initialConfig = new Config(config, capabilities);
+
+        expect(initialConfig.hasDatavizConfig).to.be.false
+        expect(initialConfig.datavizOptions).to.be.null
+    })
+
 })

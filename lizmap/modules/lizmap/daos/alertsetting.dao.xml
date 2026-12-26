@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dao xmlns="http://jelix.org/ns/dao/1.0">
+    <datasources>
+        <primarytable name="lizmap_alert_setting" realname="lizmap_alert_setting" primarykey="name" />
+    </datasources>
+    <record>
+        <property name="name" fieldname="name" datatype="text" required="true"/>
+        <property name="value" fieldname="value" datatype="text" required="true"/>
+    </record>
+</dao>

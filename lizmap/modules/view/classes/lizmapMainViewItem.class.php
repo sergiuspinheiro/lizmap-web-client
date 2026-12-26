@@ -27,6 +27,9 @@ class lizmapMainViewItem
     public $wmtsGetCapabilitiesUrl = '';
     public $wfsGetCapabilitiesUrl = '';
 
+    /** @var string the "What applies here?" page of the map, empty when it is not enabled */
+    public $siteInfoUrl = '';
+
     public $childItems = array();
 
     /**

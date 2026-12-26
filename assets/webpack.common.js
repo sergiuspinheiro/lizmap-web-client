@@ -23,6 +23,12 @@ export default {
                 // "exports is not defined" runtime error in the lazy chunk.
                 test: /node_modules[\\/]@panoramax[\\/]web-viewer[\\/]build[\\/]cjs[\\/]/,
                 type: 'javascript/auto',
+            },
+            {
+                // Decoder of the point clouds: Giro3D reads it by its name
+                test: /laz-perf\.wasm$/,
+                type: 'asset/resource',
+                generator: { filename: 'laz-perf.wasm' },
             }
         ]
     },
@@ -35,6 +41,11 @@ export default {
         atlas: './assets/src/legacy/atlas.js',
         'switcher-layers-actions': './assets/src/legacy/switcher-layers-actions.js',
         timemanager: './assets/src/legacy/timemanager.js',
+        alert: './assets/src/alert.js',
+        participation: './assets/src/participation.js',
+        siteinfo: './assets/src/siteinfo.js',
+        story: './assets/src/story.js',
+        'story-editor': './assets/src/story-editor.js',
         view: './assets/src/legacy/view.js',
         'bottom-dock': './assets/src/legacy/bottom-dock.js',
         'map-projects': './assets/src/legacy/map-projects.js',

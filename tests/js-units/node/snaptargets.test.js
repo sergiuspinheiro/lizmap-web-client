@@ -1,5 +1,13 @@
 import { expect } from 'chai';
-import { computeSnapPoints, snapCandidateLayers, SnapModes, tracePath } from 'assets/src/modules/SnapTargets.js';
+import {
+    computeSnapPoints, snapCandidateLayers, SnapModes, tracePath,
+    snapLayerFilter, externalSnapFeatures, isFeatureDrawn,
+} from 'assets/src/modules/SnapTargets.js';
+import { Feature } from 'ol';
+import { Point } from 'ol/geom.js';
+import { Vector as VectorSource } from 'ol/source.js';
+import { Vector as VectorLayer } from 'ol/layer.js';
+import { Style } from 'ol/style.js';
 
 const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry: geometry });
 
@@ -105,5 +113,47 @@ describe('SnapTargets tracing', function () {
     it('Nothing when the points are not on the same line', function () {
         expect(tracePath([line, square], [0, 0], [100, 0], 0.1)).to.deep.equal([]);
         expect(tracePath([line], [0, 5], [20, 10], 0.1)).to.deep.equal([]);
+    });
+});
+
+describe('SnapTargets: only the features drawn on the map', function () {
+    it('snapLayerFilter combines the layer filters and the checked legend categories', function () {
+        expect(snapLayerFilter({}, 'roads', null)).to.be.null;
+        expect(snapLayerFilter({ request_params: { filter: 'roads:"id" > 2' } }, 'roads', null))
+            .to.equal('"id" > 2');
+        const itemState = {
+            expressionFilter: '"type" = \'a\'',
+            symbology: { expressionFilter: '( "class" = \'PAREDES\' )' },
+        };
+        expect(snapLayerFilter({ request_params: { exp_filter: '"type" = \'a\'' } }, 'roads', itemState))
+            .to.equal('( "type" = \'a\' ) AND ( ( "class" = \'PAREDES\' ) )');
+        expect(snapLayerFilter({}, 'roads', { expressionFilter: null, symbology: {} })).to.be.null;
+    });
+
+    it('externalSnapFeatures leaves out the features hidden by the style', function () {
+        const source = new VectorSource();
+        source.addFeatures([
+            new Feature({ geometry: new Point([0, 0]), Layer: 'PAREDES' }),
+            new Feature({ geometry: new Point([1, 1]), Layer: 'MUROS' }),
+            new Feature({ geometry: new Point([2, 2]), Layer: 'PTZ' }),
+        ]);
+        const style = new Style();
+        const olLayer = new VectorLayer({
+            source,
+            style: feature => (feature.get('Layer') === 'PAREDES' ? style : undefined),
+        });
+        const features = externalSnapFeatures({ olLayer }, null);
+        expect(features).to.have.length(1);
+        expect(features[0].properties.Layer).to.equal('PAREDES');
+        expect(externalSnapFeatures({ olLayer: new VectorLayer({ source }) }, null)).to.have.length(3);
+    });
+
+    it('isFeatureDrawn reads the style of the feature first', function () {
+        const feature = new Feature({ geometry: new Point([0, 0]) });
+        const hidden = new VectorLayer({ style: () => [] });
+        expect(isFeatureDrawn(feature, hidden)).to.be.false;
+        feature.setStyle(new Style());
+        expect(isFeatureDrawn(feature, hidden)).to.be.true;
+        expect(isFeatureDrawn(new Feature(), null)).to.be.true;
     });
 });

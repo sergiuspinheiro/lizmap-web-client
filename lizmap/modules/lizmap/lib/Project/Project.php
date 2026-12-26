@@ -1759,6 +1759,12 @@ class Project
             $config['dataviz']['theme'] = $theme;
         }
 
+        // A click on a chart filters its layer, when enabled in the administration
+        $modules = new \Lizmap\App\ModulesConfig();
+        if ($modules->isEnabledFor('chartFilter', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected())) {
+            $config['dataviz']['filter_on_click'] = true;
+        }
+
         // Tell that all the plots must only be displayed in the popup
         if ($countPlotOnlyChild === count($config['layers'])) {
             $config['dataviz']['location'] = 'only-popup';
@@ -2445,6 +2451,9 @@ class Project
             'wmtsGetCapabilitiesUrl' => $wmtsGetCapabilitiesUrl,
             'wfsGetCapabilitiesUrl' => $wfsGetCapabilitiesUrl,
         ), $wmsInfo));
+        $modules = new \Lizmap\App\ModulesConfig();
+        $connected = $this->appContext->UserIsConnected();
+        $metadataTpl->assign('withTour', $modules->isEnabledFor('guidedTour', $this->getRepositoryKey(), $this->getKey(), $connected));
         $dockable[] = new \lizmapMapDockItem(
             'metadata',
             $this->appContext->getLocale('view~map.metadata.link.label'),
@@ -2453,8 +2462,6 @@ class Project
         );
 
         // Optional modules, enabled in the administration, for this project and user
-        $modules = new \Lizmap\App\ModulesConfig();
-        $connected = $this->appContext->UserIsConnected();
         if ($modules->isEnabledFor('catalog', $this->getRepositoryKey(), $this->getKey(), $connected)) {
             $catalogTpl = new \jTpl();
             $dockable[] = new \lizmapMapDockItem(
@@ -2607,6 +2614,24 @@ class Project
                 $tpl->fetch('view~map_layercompare'),
                 5
             );
+        }
+
+        // 3D view, with the elevation data set in the administration
+        if ($modules->isEnabledFor('view3d', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected())) {
+            $elevation = (new \Lizmap\View3d\ElevationData($modules->view3dFolder()))->info();
+            if ($elevation) {
+                $params = array('repository' => $this->getRepositoryKey(), 'project' => $this->getKey());
+                $tpl = new \jTpl();
+                $tpl->assign('data', json_encode($elevation));
+                $tpl->assign('fileUrl', \jUrl::get('lizmap~view3d:file', $params));
+                $tpl->assign('buildingsUrl', \jUrl::get('lizmap~view3d:buildings', $params));
+                $dockable[] = new \lizmapMapDockItem(
+                    'view3d',
+                    $this->appContext->getLocale('view~map.view3d.title'),
+                    $tpl->fetch('view~map_view3d'),
+                    5
+                );
+            }
         }
 
         if ($this->hasTooltipLayers()) {
@@ -2781,6 +2806,9 @@ class Project
         if ($modules->isEnabledFor('overlay', $this->getRepositoryKey(), $this->getKey(), $connected) && $this->getWfsLayerIds()) {
             $assistant = new \Lizmap\Ai\Assistant($modules->aiConfig());
             $tpl = new \jTpl();
+            $tpl->assign('withNeighbours', $modules->isEnabledFor('neighbours', $this->getRepositoryKey(), $this->getKey(), $connected));
+            $tpl->assign('withIsochrones', $modules->isEnabledFor('isochrones', $this->getRepositoryKey(), $this->getKey(), $connected)
+                && (new \Lizmap\Routing\IsochroneService($modules->isochronesConfig()))->isConfigured());
             $tpl->assign('withAssistant', $assistant->isAllowed($connected) && $assistant->canSendFeatures() && $modules->isEnabledFor('aiAssistant', $this->getRepositoryKey(), $this->getKey(), $connected));
             $dockable[] = new \lizmapMapDockItem(
                 'overlay',

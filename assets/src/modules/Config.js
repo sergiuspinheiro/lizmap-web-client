@@ -150,9 +150,9 @@ export class Config {
 
         // check datavizConfig
         if ((!theConfig.datavizLayers.hasOwnProperty('layers')
-            || Object.getOwnPropertyNames(theConfig.datavizLayers.layers).length == 0)
+            || Object.keys(theConfig.datavizLayers.layers).length == 0)
             && (!theConfig.datavizLayers.hasOwnProperty('dataviz')
-            || Object.getOwnPropertyNames(theConfig.datavizLayers.dataviz).length == 0)) {
+            || Object.keys(theConfig.datavizLayers.dataviz).length == 0)) {
             this._hasDatavizConfig = false;
         }
     }

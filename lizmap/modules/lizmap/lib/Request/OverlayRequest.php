@@ -102,6 +102,72 @@ class OverlayRequest extends WFSRequest
     }
 
     /**
+     * The extent used to preselect the features, a bit larger than the area.
+     *
+     * The extent of a point is a polygon without area, which PostGIS does not
+     * intersect with anything, and the sides of an extent are not the same
+     * lines once in the CRS of the layer: without a margin, features covering
+     * the area would be missed. The area itself is then used to keep the features.
+     *
+     * @param list<float> $extent the extent of the area, in degrees
+     *
+     * @return list<float>
+     */
+    public static function searchExtent(array $extent)
+    {
+        list($xmin, $ymin, $xmax, $ymax) = $extent;
+        $margin = max(0.00001, ($xmax - $xmin) / 100, ($ymax - $ymin) / 100);
+
+        return array($xmin - $margin, $ymin - $margin, $xmax + $margin, $ymax + $margin);
+    }
+
+    /**
+     * Read the layer of the request (TYPENAME parameter), if the user can read it.
+     *
+     * @return string ok, forbidden or unsupported (not a PostgreSQL layer)
+     */
+    protected function openLayer()
+    {
+        if ($this->checkingTypename() !== 200) {
+            return 'forbidden';
+        }
+        $lizmapLayer = $this->project->findLayerByTypeName($this->requestedTypename());
+        if (!$lizmapLayer) {
+            return 'forbidden';
+        }
+        $qgisLayer = $this->project->getLayer($lizmapLayer->id);
+        if (!$qgisLayer instanceof \qgisVectorLayer || $qgisLayer->getProvider() !== 'postgres') {
+            return 'unsupported';
+        }
+        $this->qgisLayer = $qgisLayer;
+        $this->datasource = $qgisLayer->getDatasourceParameters();
+        if (empty($this->datasource->geocol) || $this->datasource->table[0] === '(') {
+            return 'unsupported';
+        }
+
+        return 'ok';
+    }
+
+    /**
+     * The fields of the layer published in WFS, with their alias.
+     *
+     * @return list<array{name: string, alias: string}>
+     */
+    protected function publishedFields()
+    {
+        $dbFields = $this->qgisLayer->getDbFieldList();
+        $aliases = $this->qgisLayer->getAliasFields();
+        $fields = array();
+        foreach ($this->qgisLayer->getWfsFields() as $field) {
+            if (array_key_exists($field, $dbFields) && $field !== $this->datasource->geocol) {
+                $fields[] = array('name' => $field, 'alias' => (string) (($aliases[$field] ?? '') ?: $field));
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
      * The features of the layer (TYPENAME parameter) intersecting the area.
      *
      * @param array{geometry: string, area: float, extent: list<float>} $area        the area, from area()
@@ -112,40 +178,18 @@ class OverlayRequest extends WFSRequest
      */
     public function intersect(array $area, $maxFeatures = 500)
     {
-        if ($this->checkingTypename() !== 200) {
-            return array('status' => 'forbidden');
+        $status = $this->openLayer();
+        if ($status !== 'ok') {
+            return array('status' => $status);
         }
-        $lizmapLayer = $this->project->findLayerByTypeName($this->requestedTypename());
-        if (!$lizmapLayer) {
-            return array('status' => 'forbidden');
-        }
-        $qgisLayer = $this->project->getLayer($lizmapLayer->id);
-        if (!$qgisLayer instanceof \qgisVectorLayer || $qgisLayer->getProvider() !== 'postgres') {
-            return array('status' => 'unsupported');
-        }
-        $this->qgisLayer = $qgisLayer;
-        $this->datasource = $qgisLayer->getDatasourceParameters();
-        if (empty($this->datasource->geocol) || $this->datasource->table[0] === '(') {
-            return array('status' => 'unsupported');
-        }
+        $qgisLayer = $this->qgisLayer;
         $cnx = $qgisLayer->getDatasourceConnection();
-        $params = $this->parameters();
-        $params['bbox'] = implode(',', $area['extent']);
-        $params['srsname'] = 'EPSG:4326';
-        $where = $this->getWhereClause($cnx, $params);
+        $where = $this->extentWhere($cnx, $area['extent']);
         if ($where === false) {
             return array('status' => 'unsupported');
         }
 
-        // The fields published in WFS, with their alias
-        $dbFields = $qgisLayer->getDbFieldList();
-        $aliases = $qgisLayer->getAliasFields();
-        $fields = array();
-        foreach ($qgisLayer->getWfsFields() as $field) {
-            if (array_key_exists($field, $dbFields) && $field !== $this->datasource->geocol) {
-                $fields[] = array('name' => $field, 'alias' => (string) (($aliases[$field] ?? '') ?: $field));
-            }
-        }
+        $fields = $this->publishedFields();
 
         $srid = (int) $qgisLayer->getSrid();
         $geocol = $cnx->encloseName($this->datasource->geocol);
@@ -205,6 +249,138 @@ class OverlayRequest extends WFSRequest
             'features' => $features,
             'truncated' => $truncated,
         );
+    }
+
+    /**
+     * The features of the layer (TYPENAME parameter) near a place: the neighbours of a parcel.
+     *
+     * The features under the geometries drawn are the starting ones: the feature
+     * of a point, or the ones sharing half of their area with a polygon drawn.
+     * A parcel drawn over the cadastre slightly crosses its neighbours, which
+     * must stay in the list.
+     *
+     * @param list<array> $geometries  GeoJSON geometries in EPSG:4326
+     * @param float       $distance    the maximum distance, in meters
+     * @param bool        $whole       measure from the whole starting features, not only from the geometries drawn
+     * @param int         $maxFeatures maximum number of features
+     *
+     * @return array{status: string, fields?: list<array{name: string, alias: string}>, features?: list<array>, truncated?: bool, origin?: array}
+     *                                                                                                                                            the features from the nearest one, with their distance in meters and if they are a starting one (own)
+     */
+    public function neighbours(array $geometries, $distance, $whole = true, $maxFeatures = 2000)
+    {
+        $status = $this->openLayer();
+        if ($status !== 'ok') {
+            return array('status' => $status);
+        }
+        $cnx = $this->qgisLayer->getDatasourceConnection();
+        $srid = (int) $this->qgisLayer->getSrid();
+        $distance = max(0, (float) $distance);
+        $drawnArea = self::area($cnx, $geometries, 0);
+        if ($drawnArea === null) {
+            return array('status' => 'error');
+        }
+        $geocol = $cnx->encloseName($this->datasource->geocol);
+        $geom = 'CASE WHEN ST_IsValid('.$geocol.') THEN '.$geocol.' ELSE ST_MakeValid('.$geocol.') END';
+        $drawnSql = '(SELECT ST_Transform(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(j), 4326)), '.$srid.') AS g'
+            .' FROM json_array_elements_text('.$cnx->quote(json_encode(array_values($geometries))).'::json) AS j)';
+
+        // The starting features, in the CRS of the layer: their sides stay the ones of their neighbours
+        $where = $this->extentWhere($cnx, $drawnArea['extent']);
+        if ($where === false) {
+            return array('status' => 'unsupported');
+        }
+        $sql = 'WITH lizmap_drawn AS MATERIALIZED '.$drawnSql.','
+            .' lizmap_layer AS (SELECT '.$geom.' AS lizmap_geom FROM '.$this->datasource->table.$where.'),'
+            .' lizmap_origin AS (SELECT g FROM lizmap_drawn'
+            .($whole ? ' UNION ALL SELECT ST_Force2D(lizmap_geom) FROM lizmap_layer WHERE '.self::ownSql() : '').'),'
+            .' lizmap_union AS (SELECT ST_Union(ST_Force2D(g)) AS g FROM lizmap_origin),'
+            .' lizmap_search AS (SELECT g, ST_Buffer(ST_Transform(g, 4326)::geography, '.max(1, $distance * 1.01).')::geometry AS b FROM lizmap_union)'
+            ." SELECT encode(ST_AsEWKB(g), 'hex') AS origin, ST_AsGeoJSON(ST_Transform(g, 4326), 7) AS geojson,"
+            .' ST_XMin(b) AS xmin, ST_YMin(b) AS ymin, ST_XMax(b) AS xmax, ST_YMax(b) AS ymax FROM lizmap_search';
+        $origin = self::withTimeout($cnx, static function () use ($cnx, $sql) {
+            return $cnx->query($sql)->fetch();
+        });
+        if (!$origin || !$origin->origin) {
+            return array('status' => 'error');
+        }
+
+        $where = $this->extentWhere($cnx, array((float) $origin->xmin, (float) $origin->ymin, (float) $origin->xmax, (float) $origin->ymax));
+        $fields = $this->publishedFields();
+        $select = array_map(static function ($field) use ($cnx) {
+            return $cnx->encloseName($field['name']);
+        }, $fields);
+        $select[] = $geom.' AS lizmap_geom';
+        $originSql = $cnx->quote($origin->origin).'::geometry';
+        $sql = 'WITH lizmap_drawn AS MATERIALIZED '.$drawnSql.','
+            .' lizmap_layer AS (SELECT '.implode(', ', $select).' FROM '.$this->datasource->table.$where.'),'
+            .' lizmap_near AS (SELECT *, CASE WHEN ST_Intersects(lizmap_geom, '.$originSql.') THEN 0'
+            .' ELSE ST_Distance(ST_Transform(lizmap_geom, 4326)::geography, ST_Transform('.$originSql.', 4326)::geography) END AS lizmap_distance'
+            .' FROM lizmap_layer)'
+            .' SELECT *, '.self::ownSql().' AS lizmap_own, ST_AsGeoJSON(ST_Transform(lizmap_geom, 4326), 7) AS lizmap_geojson'
+            .' FROM lizmap_near WHERE lizmap_distance <= '.$distance
+            .' ORDER BY lizmap_own DESC, lizmap_distance LIMIT '.((int) $maxFeatures + 1);
+        $records = self::withTimeout($cnx, static function () use ($cnx, $sql) {
+            $records = array();
+            foreach ($cnx->query($sql) as $record) {
+                $records[] = $record;
+            }
+
+            return $records;
+        });
+
+        $features = array();
+        foreach (array_slice($records, 0, $maxFeatures) as $record) {
+            $properties = array();
+            foreach ($fields as $field) {
+                $properties[$field['name']] = $record->{$field['name']} ?? null;
+            }
+            $features[] = array(
+                'properties' => $properties,
+                'distance' => round((float) $record->lizmap_distance, 1),
+                'own' => in_array($record->lizmap_own, array(true, 't', 1, '1'), true),
+                'geometry' => $record->lizmap_geojson === null ? null : json_decode($record->lizmap_geojson, true),
+            );
+        }
+
+        return array(
+            'status' => 'ok',
+            'fields' => $fields,
+            'features' => $features,
+            'truncated' => count($records) > $maxFeatures,
+            'origin' => json_decode($origin->geojson, true),
+        );
+    }
+
+    /**
+     * The WHERE clause of the features of an extent, with the filters of the user.
+     *
+     * @param \jDbConnection $cnx    the connection of the layer
+     * @param list<float>    $extent the extent, in degrees
+     *
+     * @return false|string
+     */
+    protected function extentWhere($cnx, array $extent)
+    {
+        $params = $this->parameters();
+        $params['bbox'] = implode(',', self::searchExtent($extent));
+        $params['srsname'] = 'EPSG:4326';
+
+        return $this->getWhereClause($cnx, $params);
+    }
+
+    /**
+     * SQL condition: the feature (lizmap_geom) is under a geometry drawn (lizmap_drawn).
+     *
+     * @return string
+     */
+    protected static function ownSql()
+    {
+        return 'EXISTS (SELECT 1 FROM lizmap_drawn AS d WHERE ST_Intersects(lizmap_geom, d.g) AND CASE'
+            .' WHEN ST_Dimension(d.g) = 0 THEN true'
+            .' WHEN ST_Dimension(lizmap_geom) < 2 THEN ST_CoveredBy(lizmap_geom, d.g)'
+            .' WHEN ST_Dimension(d.g) = 1 THEN ST_Length(ST_Intersection(lizmap_geom, d.g)) >= ST_Length(d.g) / 2'
+            .' ELSE ST_Area(ST_Intersection(lizmap_geom, d.g)) >= LEAST(ST_Area(lizmap_geom), ST_Area(d.g)) / 2 END)';
     }
 
     /**

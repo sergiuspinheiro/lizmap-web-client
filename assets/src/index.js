@@ -33,8 +33,10 @@ import Message from './components/Message.js';
 import TypeAHead from './components/TypeAHead.js';
 import GroupPopupByLayer from './components/GroupPopupByLayer.js';
 import Panoramax from './components/Panoramax.js';
+import DatavizSummary from './components/DatavizSummary.js';
 import Catalog from './components/Catalog.js';
 import AiAssistant from './components/AiAssistant.js';
+import AiFilter from './components/AiFilter.js';
 import MapViews from './components/MapViews.js';
 import CatalogTable from './components/CatalogTable.js';
 import { initDockResizer } from './modules/DockResizer.js';
@@ -126,8 +128,10 @@ const definedCustomElements = () => {
     window.customElements.define('lizmap-typeahead', TypeAHead);
     window.customElements.define('lizmap-group-popup-layer', GroupPopupByLayer);
     window.customElements.define('lizmap-panoramax', Panoramax);
+    window.customElements.define('lizmap-dataviz-summary', DatavizSummary);
     window.customElements.define('lizmap-catalog', Catalog);
     window.customElements.define('lizmap-ai-assistant', AiAssistant);
+    window.customElements.define('lizmap-ai-filter', AiFilter);
     window.customElements.define('lizmap-mapviews', MapViews);
     window.customElements.define('lizmap-catalog-table', CatalogTable);
     window.customElements.define('lizmap-feature-button', FeatureButton);
@@ -135,6 +139,11 @@ const definedCustomElements = () => {
 
     // Tools of the geoportal read only when their dock is opened
     defineOnDockOpened([
+        {
+            tag: 'lizmap-view3d',
+            dock: 'view3d',
+            load: () => import(/* webpackChunkName: 'view3d' */ './components/View3d.js'),
+        },
         {
             tag: 'lizmap-layercompare',
             dock: 'layercompare',
@@ -167,6 +176,14 @@ const definedCustomElements = () => {
     initMapFileDrop();
 
     lizMap.mainEventDispatcher.dispatch('lizmap.uicreated');
+
+    // Tour of the map, when it is enabled in the administration
+    if (globalThis['lizUrls'].guidedTour) {
+        import(/* webpackChunkName: 'guided-tour' */ './components/GuidedTour.js').then(({ default: GuidedTour }) => {
+            window.customElements.define('lizmap-guided-tour', GuidedTour);
+            document.body.append(document.createElement('lizmap-guided-tour'));
+        }).catch(error => console.error(error));
+    }
 
     // Geoportal: the layers of the data catalog and the layer comparison in the permalink
     mainLizmap.geoportalLink = new GeoportalLink();

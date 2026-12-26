@@ -29,6 +29,7 @@ class modulesCtrl extends jController
      */
     public function index()
     {
+        jClasses::inc('admin~listModuleGroupDatasource');
         /** @var jResponseHtml $rep */
         $rep = $this->getResponse('html');
 
@@ -42,8 +43,24 @@ class modulesCtrl extends jController
             }
         }
         $form->setData('apiKey', '');
+        $form->setData('isochronesApiKey', '');
 
         $tpl = new jTpl();
+        $groups = new listModuleGroupDatasource('');
+        $rows = array();
+        foreach (ModulesConfig::MODULES as $module) {
+            $names = array_merge(
+                array_map(array($groups, 'getLabel'), array_filter((array) $form->getData($module.'Groups'))),
+                ModulesConfig::splitList($form->getData($module.'Users')),
+            );
+            $rows[] = array(
+                'name' => $module,
+                'allowed' => implode(', ', $names),
+                'connected' => in_array($module, ModulesConfig::CONNECTED_ONLY_MODULES, true),
+            );
+        }
+        $tpl->assign('modules', $rows);
+        $tpl->assign('hasIsochronesKey', $config->isochronesConfig()['apiKey'] !== '');
         $tpl->assign('form', $form);
         $tpl->assign('hasApiKey', $config->hasApiKey());
         // The models installed in Ollama, to choose one
@@ -82,24 +99,20 @@ class modulesCtrl extends jController
             return $rep;
         }
 
-        $errors = (new ModulesConfig())->save(array(
-            'modules' => array(
-                'catalog' => $form->getData('catalog') === 'on',
-                'layerCompare' => $form->getData('layerCompare') === 'on',
-                'overlay' => $form->getData('overlay') === 'on',
-                'aiAssistant' => $form->getData('aiAssistant') === 'on',
-            ),
-            'connectedOnly' => array(
-                'catalog' => $form->getData('catalogConnected') === 'on',
-                'layerCompare' => $form->getData('layerCompareConnected') === 'on',
-                'overlay' => $form->getData('overlayConnected') === 'on',
-            ),
-            'hiddenIn' => array(
-                'catalog' => $form->getData('catalogHidden'),
-                'layerCompare' => $form->getData('layerCompareHidden'),
-                'overlay' => $form->getData('overlayHidden'),
-                'aiAssistant' => $form->getData('aiAssistantHidden'),
-            ),
+        $modules = array();
+        $users = array();
+        foreach (ModulesConfig::MODULES as $module) {
+            $modules['modules'][$module] = $form->getData($module) === 'on';
+            $modules['hiddenIn'][$module] = $form->getData($module.'Hidden');
+            $modules['groups'][$module] = array_filter((array) $form->getData($module.'Groups'));
+            $modules['users'][$module] = $form->getData($module.'Users');
+            $users = array_merge($users, ModulesConfig::splitList($modules['users'][$module]));
+        }
+        foreach (ModulesConfig::CONNECTED_ONLY_MODULES as $module) {
+            $modules['connectedOnly'][$module] = $form->getData($module.'Connected') === 'on';
+        }
+
+        $errors = (new ModulesConfig())->save($modules + array(
             'provider' => $form->getData('provider'),
             'model' => $form->getData('model'),
             'searchModel' => $form->getData('searchModel'),
@@ -115,12 +128,19 @@ class modulesCtrl extends jController
             'requestsPerHour' => $form->getData('requestsPerHour'),
             'simultaneousRequests' => $form->getData('simultaneousRequests'),
             'requestsPerDay' => $form->getData('requestsPerDay'),
+            'view3dFolder' => $form->getData('view3dFolder'),
+            'isochrones' => array(
+                'provider' => $form->getData('isochronesProvider'),
+                'url' => $form->getData('isochronesUrl'),
+                'apiKey' => $form->getData('isochronesApiKey'),
+                'removeApiKey' => (bool) $form->getData('isochronesRemoveApiKey'),
+            ),
             'quotaSize' => $form->getData('quotaSize'),
             'quotaLayers' => $form->getData('quotaLayers'),
         ));
         if ($errors) {
             foreach ($errors as $control) {
-                $form->setErrorOn($control, jLocale::get('admin~modules.error.invalid'));
+                $form->setErrorOn($control, jLocale::get($control === 'view3dFolder' ? 'admin~modules.view3dFolder.invalid' : 'admin~modules.error.invalid'));
             }
             $rep->params['errors'] = '1';
 
@@ -128,8 +148,19 @@ class modulesCtrl extends jController
         }
 
         $form->setData('apiKey', '');
+        $form->setData('isochronesApiKey', '');
         jForms::destroy('admin~modules');
         jMessage::add(jLocale::get('admin~modules.saved'));
+        // Saved all the same: with LDAP or SAML, a user is created at the first connection
+        $unknown = array_filter(array_unique($users), static function ($login) {
+            /** @var null|false|object $user */
+            $user = jAuth::getUser($login);
+
+            return !$user;
+        });
+        if ($unknown) {
+            jMessage::add(jLocale::get('admin~modules.users.unknown', array(implode(', ', $unknown))), 'warning');
+        }
 
         return $rep;
     }

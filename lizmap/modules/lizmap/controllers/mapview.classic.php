@@ -11,6 +11,10 @@
  *
  * @license Mozilla Public License : http://www.mozilla.org/MPL/
  */
+
+use Lizmap\App\ModulesConfig;
+use Lizmap\Views\ViewSharing;
+
 class mapviewCtrl extends jController
 {
     /** @var int Maximum size of a saved configuration, in bytes */
@@ -67,13 +71,21 @@ class mapviewCtrl extends jController
             return $rep;
         }
         $record = $this->dao()->get($this->intParam('id'));
-        if (!$record || $record->login !== $this->login() || $record->map !== $map) {
+        $isOwner = $record && $record->login === $this->login();
+        if (!$record || $record->map !== $map
+            || (!$isOwner && !($this->isSharingEnabled() && ViewSharing::isSharedWith($record->id, $this->login())))) {
             return $this->error($rep, 404, 'Unknown view');
+        }
+        $shared = array('config' => json_decode($record->config, true), 'removed' => 0);
+        if (!$isOwner) {
+            $shared = ViewSharing::sharedConfig($shared['config']);
         }
         $rep->data = array(
             'id' => (int) $record->id,
             'name' => $record->name,
-            'config' => json_decode($record->config, true),
+            'config' => $shared['config'],
+            // Layers only the owner of the view can read
+            'removed' => $shared['removed'],
         );
 
         return $rep;
@@ -165,10 +177,188 @@ class mapviewCtrl extends jController
         if (!$record || $record->login !== $this->login() || $record->map !== $map) {
             return $this->error($rep, 404, 'Unknown view');
         }
+        // Also when the sharing is not enabled any more
+        ViewSharing::ensureInstalled();
+        ViewSharing::removeAll($record->id);
         $dao->delete($record->id);
         $rep->data = array('deleted' => (int) $record->id);
 
         return $rep;
+    }
+
+    /**
+     * The views of the map shared with the current user, and the groups it can share its own views with.
+     *
+     * @return jResponseJson
+     */
+    public function shared()
+    {
+        return $this->safely('doShared');
+    }
+
+    protected function doShared()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $map = $this->checkSharing($rep);
+        if ($map === null) {
+            return $rep;
+        }
+        $groups = array();
+        foreach (ViewSharing::groupsFor($this->login()) as $id => $name) {
+            $groups[] = array('id' => (string) $id, 'name' => $name);
+        }
+        $rep->data = array('views' => ViewSharing::sharedWith($this->login(), $map), 'groups' => $groups);
+
+        return $rep;
+    }
+
+    /**
+     * The users and groups a view of the current user is shared with.
+     *
+     * @return jResponseJson
+     */
+    public function recipients()
+    {
+        return $this->safely('doRecipients');
+    }
+
+    protected function doRecipients()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $map = $this->checkSharing($rep);
+        if ($map === null) {
+            return $rep;
+        }
+        $record = $this->dao()->get($this->intParam('id'));
+        if (!$record || $record->login !== $this->login() || $record->map !== $map) {
+            return $this->error($rep, 404, 'Unknown view');
+        }
+        $rep->data = ViewSharing::recipients($record->id);
+
+        return $rep;
+    }
+
+    /**
+     * Share a view of the current user with a user or a group.
+     *
+     * Parameters: repository, project, id, type (user or group) and target
+     * (login or identifier of the group).
+     *
+     * @return jResponseJson the recipients of the view
+     */
+    public function share()
+    {
+        return $this->safely('doShare');
+    }
+
+    protected function doShare()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $map = $this->checkSharing($rep);
+        if ($map === null) {
+            return $rep;
+        }
+        if (!$this->request->isPostMethod()) {
+            return $this->error($rep, 405, 'POST required');
+        }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
+        }
+        $record = $this->dao()->get($this->intParam('id'));
+        if (!$record || $record->login !== $this->login() || $record->map !== $map) {
+            return $this->error($rep, 404, 'Unknown view');
+        }
+        $type = (string) $this->param('type');
+        $target = trim((string) $this->param('target'));
+        $allowed = ViewSharing::canShareWith(
+            $this->login(),
+            $type,
+            $target,
+            ViewSharing::groupsFor($this->login()),
+            $type === 'user' ? ViewSharing::groupsOf($target) : array(),
+        );
+        if (!$allowed) {
+            // The same answer for a login which does not exist and for a user of another group
+            return $this->error($rep, 422, 'Unknown recipient');
+        }
+        if (!ViewSharing::add($record->id, $type, $target)) {
+            return $this->error($rep, 413, 'Too many recipients');
+        }
+        $rep->data = ViewSharing::recipients($record->id);
+
+        return $rep;
+    }
+
+    /**
+     * Stop sharing a view with a user or a group. The owner can remove any
+     * recipient, a user can remove itself.
+     *
+     * Parameters: the ones of share().
+     *
+     * @return jResponseJson the recipients of the view, for its owner
+     */
+    public function unshare()
+    {
+        return $this->safely('doUnshare');
+    }
+
+    protected function doUnshare()
+    {
+        /** @var jResponseJson $rep */
+        $rep = $this->getResponse('json');
+        $map = $this->checkSharing($rep);
+        if ($map === null) {
+            return $rep;
+        }
+        if (!$this->request->isPostMethod()) {
+            return $this->error($rep, 405, 'POST required');
+        }
+        if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
+            return $this->error($rep, 403, 'Cross-site request refused');
+        }
+        $record = $this->dao()->get($this->intParam('id'));
+        $type = (string) $this->param('type');
+        $target = (string) $this->param('target');
+        $isOwner = $record && $record->login === $this->login();
+        if (!$record || $record->map !== $map || (!$isOwner && ($type !== 'user' || $target !== $this->login()))) {
+            return $this->error($rep, 404, 'Unknown view');
+        }
+        ViewSharing::remove($record->id, $type, $target);
+        $rep->data = $isOwner ? ViewSharing::recipients($record->id) : array();
+
+        return $rep;
+    }
+
+    protected function isSharingEnabled(): bool
+    {
+        if (!(new ModulesConfig())->isEnabledFor('viewSharing', (string) $this->param('repository'), (string) $this->param('project'), jAuth::isConnected())) {
+            return false;
+        }
+        ViewSharing::ensureInstalled();
+
+        return true;
+    }
+
+    /**
+     * Check the user can access the map, and the sharing of the views is enabled.
+     *
+     * @param jResponseJson $rep
+     *
+     * @return null|string the map key, or null with an error set in the response
+     */
+    protected function checkSharing($rep)
+    {
+        $map = $this->checkMap($rep);
+        if ($map !== null && !$this->isSharingEnabled()) {
+            $this->error($rep, 404, 'The sharing of the views is not enabled');
+
+            return null;
+        }
+
+        return $map;
     }
 
     /**

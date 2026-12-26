@@ -941,6 +941,145 @@ lizmap-layercompare .layercompare-external .input-group {
   background-color: #333;
 }
 
+/* 3D view */
+#mapmenu .nav-list > li.view3d .icon {
+  background-image: none;
+  background-color: white;
+  mask-image: url("../svg/view3d.svg");
+  mask-size: 18px 18px;
+  mask-position: center center;
+  mask-repeat: no-repeat;
+}
+
+#mini-dock .view3d h3 .icon {
+  background-image: none;
+  background-color: #000;
+  mask-image: url("../svg/view3d.svg");
+  mask-size: 18px 18px;
+  mask-position: center center;
+  mask-repeat: no-repeat;
+}
+
+#mapmenu .nav-list > li.view3d.active .icon,
+#mapmenu .nav-list > li.view3d a:hover .icon {
+  background-image: none;
+  background-color: #333;
+}
+
+#view3d-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 751;
+  background: #cfe3f1;
+}
+
+#view3d-scene canvas {
+  display: block;
+  touch-action: none;
+}
+
+/* These tools work on the map which is under the 3D view */
+.view3d-active #navbar,
+.view3d-active #overview-box {
+  display: none;
+}
+
+#content:not(.mobile) #mini-dock .view3d .menu-content {
+  max-height: 70vh;
+}
+
+lizmap-view3d {
+  display: block;
+  width: 300px;
+  max-width: 100%;
+  padding: 5px 10px;
+}
+
+lizmap-view3d fieldset {
+  margin: 0 0 6px;
+}
+
+lizmap-view3d label {
+  display: block;
+}
+
+lizmap-view3d p {
+  margin: 6px 0;
+}
+
+lizmap-view3d .view3d-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+lizmap-view3d .view3d-message {
+  color: #a33a00;
+}
+
+lizmap-view3d .view3d-source,
+lizmap-view3d .view3d-axis {
+  font-size: 0.85em;
+  color: #595959;
+}
+
+lizmap-view3d .view3d-values th {
+  padding-right: 10px;
+  font-weight: normal;
+  text-align: left;
+}
+
+lizmap-view3d .view3d-values td {
+  text-align: right;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+lizmap-view3d .view3d-profile svg {
+  display: block;
+  width: 100%;
+  height: 90px;
+  border: 1px solid #ccc;
+  background: white;
+  touch-action: none;
+}
+
+lizmap-view3d .view3d-profile path {
+  fill: none;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+lizmap-view3d .view3d-profile path.terrain {
+  stroke: #a65e00;
+}
+
+lizmap-view3d .view3d-profile path.surface {
+  stroke: #2b8fd6;
+}
+
+lizmap-view3d .view3d-profile path.cursor {
+  stroke: #333;
+  stroke-width: 1px;
+}
+
+lizmap-view3d .view3d-key {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin: 0 5px 0 0;
+  vertical-align: middle;
+}
+
+lizmap-view3d .view3d-key.terrain {
+  background: #a65e00;
+}
+
+lizmap-view3d .view3d-key.surface {
+  margin-left: 12px;
+  background: #2b8fd6;
+}
+
 /* DXF export */
 #mapmenu .nav-list > li.dxfexport .icon {
   background-position: -1039px 0;
@@ -5131,6 +5270,37 @@ lizmap-mapviews input {
   min-width: 0;
 }
 
+lizmap-mapviews .mapviews-recipients {
+  margin: 4px 0 8px;
+  padding: 8px;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  border-radius: 0.375rem;
+}
+
+lizmap-mapviews .mapviews-recipients ul {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+}
+
+lizmap-mapviews .mapviews-recipients li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+lizmap-mapviews .mapviews-recipients form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+lizmap-mapviews .mapviews-help {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--bs-secondary-color, #6c757d);
+}
+
 .catalog-layer-settings {
   flex-basis: 100%;
   padding: 4px 0 4px 12px;
@@ -5614,6 +5784,74 @@ lizmap-ai-assistant .catalog-ai-analysis {
   margin-top: 6px;
 }
 
+/* Filter of a layer with a question to the AI assistant */
+lizmap-ai-filter {
+  display: block;
+  padding: 6px;
+}
+
+lizmap-ai-filter .ai-filter {
+  padding: 8px 0;
+  border-top: 1px solid rgb(255 255 255 / 60%);
+}
+
+lizmap-ai-filter .ai-filter-title {
+  margin: 0 0 4px;
+  font-weight: bold;
+}
+
+lizmap-ai-filter .ai-filter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+lizmap-ai-filter .ai-filter-form button {
+  align-self: flex-end;
+}
+
+lizmap-ai-filter .ai-filter-notice,
+lizmap-ai-filter .ai-filter-check {
+  margin: 4px 0;
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+lizmap-ai-filter .ai-filter-result {
+  margin: 8px 0;
+  padding: 8px;
+  border-left: 3px solid currentcolor;
+}
+
+lizmap-ai-filter .ai-filter-result p {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+lizmap-ai-filter .ai-filter-result ul {
+  margin: 0 0 6px 18px;
+  padding: 0;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+
+lizmap-ai-filter .ai-filter-count {
+  font-weight: bold;
+}
+
+lizmap-ai-filter .ai-filter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+lizmap-ai-filter .ai-filter-error code {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Catalog attribute table (bottom dock) */
 #mapmenu .nav-list > li.catalogtable .icon {
   background-position: -525px 0;
@@ -5695,6 +5933,19 @@ lizmap-overlay-analysis .overlay-show { position: absolute; top: 50%; left: 0.6r
 lizmap-overlay-analysis .overlay-feature-shown { background: rgb(25 45 160 / 10%); box-shadow: inset 3px 0 0 rgb(25 45 160); }
 lizmap-overlay-analysis .overlay-show-all { display: flex; justify-content: flex-end; align-items: center; gap: 0.35rem; font-weight: normal; margin: 0.25rem 0; }
 lizmap-overlay-analysis .overlay-ai { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 0.375rem; padding: 0.5rem; margin: 0.5rem 0; }
+lizmap-isochrones .isochrones-field { display: block; margin: 0.5rem 0; }
+lizmap-isochrones .isochrones-result { margin-top: 0.75rem; }
+lizmap-isochrones .isochrones-areas { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+lizmap-isochrones .isochrones-areas li { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; }
+lizmap-isochrones .isochrones-label { flex: 1; }
+lizmap-isochrones .isochrones-color { flex: none; width: 1rem; height: 1rem; border-radius: 0.2rem; }
+lizmap-neighbour-list .neighbours-field { display: block; margin: 0.5rem 0; }
+lizmap-neighbour-list .neighbours-whole { display: block; font-weight: normal; margin: 0.5rem 0; }
+lizmap-neighbour-list .neighbours-result { margin-top: 0.75rem; }
+lizmap-neighbour-list .neighbours-columns label { display: block; font-weight: normal; margin: 0; }
+lizmap-neighbour-list .neighbours-table { max-height: 50vh; overflow: auto; }
+lizmap-neighbour-list .neighbours-table th { position: sticky; top: 0; background: var(--bs-body-bg, #fff); }
+
 dialog.overlay-tables { width: min(95vw, 1400px); height: min(90vh, 900px); border: 0; border-radius: 0.5rem; padding: 1rem; flex-direction: column; }
 dialog.overlay-tables[open] { display: flex; }
 dialog.overlay-tables::backdrop { background: rgb(0 0 0 / 40%); }
@@ -5736,4 +5987,70 @@ dialog.overlay-tables .overlay-tables-footer { display: flex; justify-content: f
 .snap-selector svg {
     width: 24px;
     height: 24px;
+}
+
+/* Guided tour */
+.guided-tour-invitation,
+.guided-tour-card {
+  position: fixed;
+  width: min(320px, calc(100vw - 24px));
+  padding: 1rem;
+  border-radius: 0.5rem;
+  background: var(--bs-body-bg, #fff);
+  color: var(--bs-body-color, #212529);
+  box-shadow: 0 4px 24px rgb(0 0 0 / 35%);
+}
+
+.guided-tour-invitation {
+  right: 12px;
+  bottom: 12px;
+  z-index: 1500;
+}
+
+.guided-tour-invitation h3,
+.guided-tour-card h3 {
+  margin: 0 1.5rem 0.5rem 0;
+  font-size: 1.1rem;
+}
+
+.guided-tour-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.guided-tour-dialog::backdrop { background: transparent; }
+
+.guided-tour-highlight {
+  position: fixed;
+  border-radius: 6px;
+  outline: 3px solid #ffc107;
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 55%);
+}
+
+.guided-tour-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+}
+
+.guided-tour-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.guided-tour-actions span { margin-right: auto; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .guided-tour-highlight { transition: left 0.2s, top 0.2s, width 0.2s, height 0.2s; }
 }

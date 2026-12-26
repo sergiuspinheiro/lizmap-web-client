@@ -36,6 +36,7 @@
       <h5 class="liz-project-title">{$p->title}</h5>
       <p>
         <a class="btn btn-sm liz-project-view" href="{$p->url}{if $hide_header}&h=0{/if}">{@default.project.open.map@}</a>
+        {if $p->siteInfoUrl}<a class="btn btn-sm" href="{$p->siteInfoUrl|eschtml}">{@default.siteinfo.title@}</a>{/if}
         <button type="button" class="btn btn-sm liz-project-show-desc" data-bs-toggle="modal" data-bs-target="#liz-project-modal-{$idm}" data-lizmap-modal="{$idm}">{@default.project.open.map.metadata@}</button>
       </p>
     </div>

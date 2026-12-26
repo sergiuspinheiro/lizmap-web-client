@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dao xmlns="http://jelix.org/ns/dao/1.0">
+    <datasources>
+        <primarytable name="lizmap_story" realname="lizmap_story" primarykey="id" />
+    </datasources>
+    <record>
+        <property name="id" fieldname="id" datatype="serial" required="true"/>
+        <property name="title" fieldname="title" datatype="text" required="true"/>
+        <property name="author" fieldname="author" datatype="text"/>
+        <property name="published" fieldname="published" datatype="integer" required="true"/>
+        <property name="content" fieldname="content" datatype="text" required="true"/>
+        <property name="version" fieldname="version" datatype="integer" required="true"/>
+        <property name="updated" fieldname="updated" datatype="datetime" required="true"/>
+    </record>
+    <factory>
+        <method name="findAllByTitle" type="select">
+            <order>
+                <orderitem property="title" way="asc" />
+            </order>
+        </method>
+        <method name="findPublished" type="select">
+            <conditions>
+                <eq property="published" value="1" />
+            </conditions>
+            <order>
+                <orderitem property="title" way="asc" />
+            </order>
+        </method>
+        <method name="countPublished" type="count">
+            <conditions>
+                <eq property="published" value="1" />
+            </conditions>
+        </method>
+        <method name="saveVersion" type="update">
+            <parameter name="id" />
+            <parameter name="version" />
+            <parameter name="newVersion" />
+            <parameter name="title" />
+            <parameter name="published" />
+            <parameter name="content" />
+            <parameter name="updated" />
+            <values>
+                <value property="title" expr="$title" />
+                <value property="published" expr="$published" />
+                <value property="content" expr="$content" />
+                <value property="version" expr="$newVersion" />
+                <value property="updated" expr="$updated" />
+            </values>
+            <conditions>
+                <eq property="id" expr="$id" />
+                <eq property="version" expr="$version" />
+            </conditions>
+        </method>
+    </factory>
+</dao>

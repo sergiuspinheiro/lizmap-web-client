@@ -1,5 +1,6 @@
 <?php
 
+use Lizmap\Commands\AlertsSend;
 use Lizmap\Commands\CreateRepository;
 use Lizmap\Commands\DbMigrateLog;
 use Lizmap\Commands\DbMigrateUsers;
@@ -13,6 +14,8 @@ if (isset($application)) {
     $application->add(new DbMigrateLog());
     $application->add(new DbMigrateUsers());
     $application->add(new ProjectLoad());
+
+    $application->add(new AlertsSend());
 
     $application->add(new WMTSCapabilities());
     $application->add(new WMTSSeed());

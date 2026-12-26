@@ -1,0 +1,65 @@
+/* Participations, with siteinfo.css and alert.css */
+.participation-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.alert-page .participation-button {
+  display: inline-block;
+  padding: 0.6rem 1rem;
+  border-radius: 4px;
+  background: #24566f;
+  color: #fff;
+  text-decoration: none;
+}
+
+.alert-page .siteinfo-card h2 {
+  margin: 0;
+}
+
+.participation-links,
+.participation-actions,
+.participation-dates,
+.participation-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.participation-dates > div {
+  flex: 1 1 12rem;
+}
+
+.participation-tabs {
+  gap: 0 1rem;
+  margin: 1.5rem 0 1rem;
+  border-bottom: 1px solid #c9d2d9;
+}
+
+.participation-tabs a {
+  padding: 0.5rem 0;
+  border-bottom: 3px solid transparent;
+  text-decoration: none;
+}
+
+.participation-tabs a[aria-current] {
+  border-color: #24566f;
+  font-weight: 600;
+}
+
+.participation-delete {
+  margin-top: 1.25rem;
+}
+
+.participation-answer {
+  padding-left: 0.75rem;
+  border-left: 3px solid #24566f;
+}
+
+.participation-selected {
+  outline: 3px solid #24566f;
+}
+
+#participation-list {
+  margin-top: 1.5rem;
+}

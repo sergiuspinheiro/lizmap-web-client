@@ -11,13 +11,23 @@
   <p>{@admin~modules.section.modules.help@}</p>
   <table class="table services-table">
     <thead>
-      <tr><th></th><th>{@admin~modules.enabled.label@}</th><th>{@admin~modules.connectedOnly.label@}</th><th>{@admin~modules.hiddenIn.label@}</th></tr>
+      <tr><th>{@admin~modules.enabled.label@}</th><th>{@admin~modules.connectedOnly.label@}</th><th>{@admin~modules.access.label@}</th><th>{@admin~modules.hiddenIn.label@}</th></tr>
     </thead>
     <tbody>
-      <tr><th>{ctrl_label 'catalog'}</th><td>{ctrl_control 'catalog'}</td><td>{ctrl_control 'catalogConnected'}</td><td>{ctrl_control 'catalogHidden'}</td></tr>
-      <tr><th>{ctrl_label 'layerCompare'}</th><td>{ctrl_control 'layerCompare'}</td><td>{ctrl_control 'layerCompareConnected'}</td><td>{ctrl_control 'layerCompareHidden'}</td></tr>
-      <tr><th>{ctrl_label 'overlay'}</th><td>{ctrl_control 'overlay'}</td><td>{ctrl_control 'overlayConnected'}</td><td>{ctrl_control 'overlayHidden'}</td></tr>
-      <tr><th>{ctrl_label 'aiAssistant'}</th><td>{ctrl_control 'aiAssistant'}</td><td><span class="form-text">{@admin~modules.connectedOnly.ai@}</span></td><td>{ctrl_control 'aiAssistantHidden'}</td></tr>
+    {foreach $modules as $module}
+      <tr>
+        <td>{ctrl_control $module['name']}</td>
+        <td>{if $module['connected']}{ctrl_control $module['name'].'Connected'}{elseif $module['name'] == 'aiAssistant'}<span class="form-text">{@admin~modules.connectedOnly.ai@}</span>{else}<span class="form-text">{@admin~modules.connectedOnly.always@}</span>{/if}</td>
+        <td><details class="module-access">
+          <summary>{if $module['allowed'] !== ''}{$module['allowed']|eschtml}{else}{@admin~modules.access.everybody@}{/if}</summary>
+          <div class="fw-bold mt-2">{@admin~modules.groups.label@}</div>
+          {ctrl_control $module['name'].'Groups'}
+          <div class="fw-bold mt-2">{ctrl_label $module['name'].'Users'}</div>
+          {ctrl_control $module['name'].'Users'}
+        </details></td>
+        <td>{ctrl_control $module['name'].'Hidden'}</td>
+      </tr>
+    {/foreach}
     </tbody>
   </table>
 </div>
@@ -48,6 +58,34 @@
     {formcontrols array('allowAnonymous', 'sendStatistics', 'maxFeatures', 'sendFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay')}
       <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
     {/formcontrols}
+  </table>
+</div>
+
+<div>
+  <h2>{@admin~modules.section.view3d@}</h2>
+  <p>{@admin~modules.section.view3d.help@}</p>
+  <table class="table services-table">
+    {formcontrols array('view3dFolder')}
+      <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
+    {/formcontrols}
+  </table>
+</div>
+
+<div>
+  <h2>{@admin~modules.section.isochrones@}</h2>
+  <p>{@admin~modules.section.isochrones.help@}</p>
+  <table class="table services-table">
+    {formcontrols array('isochronesProvider', 'isochronesUrl')}
+      <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
+    {/formcontrols}
+    <tr>
+      <th>{@admin~modules.isochronesApiKey.label@}</th>
+      <td>
+        <p>{if $hasIsochronesKey}<span class="badge text-bg-success">{@admin~modules.apiKey.saved@}</span>{else}<span class="badge text-bg-secondary">{@admin~modules.apiKey.none@}</span>{/if}</p>
+        <div class="mb-2">{ctrl_control 'isochronesApiKey'}</div>
+        <div class="mb-2">{ctrl_control 'isochronesRemoveApiKey'} {ctrl_label 'isochronesRemoveApiKey'}</div>
+      </td>
+    </tr>
   </table>
 </div>
 
