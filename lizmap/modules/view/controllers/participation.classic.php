@@ -263,6 +263,7 @@ class participationCtrl extends jController
         $tpl = new jTpl();
         $tpl->assign('participation', $participation);
         $tpl->assign('period', $this->period($participation));
+        $tpl->assign('publicUrl', jUrl::getFull('view~participation:show', array('id' => $participation->id)));
         $tpl->assign('tabs', $tabs);
         $tpl->assign('status', $current);
         $tpl->assign('contributions', $contributions);
@@ -448,7 +449,7 @@ class participationCtrl extends jController
         $rep = $this->getResponse('htmlsimple');
         $rep->title = $title.' - '.lizmap::getServices()->appName;
         $rep->addHeadContent('<meta name="viewport" content="width=device-width, initial-scale=1">');
-        foreach (array('siteinfo', 'alert', 'participation') as $css) {
+        foreach (array('siteinfo', 'alert', 'participation', 'guide') as $css) {
             $rep->addCSSLink(jApp::urlBasePath().'assets/css/'.$css.'.css');
         }
 

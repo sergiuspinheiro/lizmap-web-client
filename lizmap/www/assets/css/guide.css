@@ -1,0 +1,194 @@
+/* Guide of the modules in the administration, and help of the pages where their content is written */
+.guide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem 2.5rem;
+}
+
+.guide-modules {
+  flex: 1 1 15rem;
+  max-width: 24rem;
+}
+
+.guide-modules ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-modules a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  padding: 0.45rem 0.6rem;
+  border-left: 3px solid transparent;
+  text-decoration: none;
+}
+
+.guide-modules a:hover {
+  background: #eef1f3;
+}
+
+.guide-modules a[aria-current] {
+  border-color: #24566f;
+  background: #eef1f3;
+  font-weight: 600;
+}
+
+.guide-module {
+  flex: 1 1 26rem;
+  min-width: 0;
+  max-width: 52rem;
+}
+
+.guide-module h2 {
+  margin-top: 0;
+}
+
+.guide-module h3 {
+  margin-top: 1.75rem;
+}
+
+.guide-module figure {
+  margin: 1rem 0;
+}
+
+.guide-module figure img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #c9d2d9;
+  border-radius: 4px;
+}
+
+.guide-module figcaption {
+  color: #52606b;
+}
+
+.guide-steps li {
+  margin-bottom: 0.5rem;
+}
+
+.guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.guide-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.guide-check select {
+  flex: 1 1 14rem;
+  width: auto;
+}
+
+.guide-state {
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.guide-on,
+.guide-ok {
+  color: #1b6b35;
+}
+
+.guide-off,
+.guide-ignored {
+  color: #52606b;
+}
+
+.guide-incomplete,
+.guide-advice {
+  color: #7d4e00;
+}
+
+.guide-error {
+  color: #a3211a;
+}
+
+.guide-missing {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: #fff4d6;
+}
+
+.guide-missing > :last-child,
+.guide-layers td p:last-child {
+  margin-bottom: 0;
+}
+
+.guide-layers td p {
+  margin-bottom: 0.35rem;
+}
+
+.guide-layers small {
+  font-weight: 400;
+}
+
+/* Help of the pages of the participations, the alerts and the story maps */
+.guide-help {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: #eef4f7;
+}
+
+.guide-help summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.guide-help ol,
+.guide-help ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.guide-help li {
+  margin-bottom: 0.35rem;
+}
+
+.guide-help blockquote {
+  margin: 0.5rem 0;
+  white-space: pre-line;
+}
+
+.guide-help .guide-todo {
+  padding: 0;
+  list-style: none;
+}
+
+.guide-todo li {
+  position: relative;
+  margin-bottom: 0.5rem;
+  padding-left: 1.75rem;
+}
+
+.guide-todo li::before {
+  position: absolute;
+  left: 0;
+  color: #7d4e00;
+  content: "○";
+  font-weight: 700;
+}
+
+.guide-todo li.guide-done::before {
+  color: #1b6b35;
+  content: "✓";
+}
+
+/* Not under the fixed header of the administration */
+#check,
+tr[id^="module-"],
+h2[id^="settings-"] {
+  scroll-margin-top: 90px;
+}

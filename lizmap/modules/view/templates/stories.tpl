@@ -2,6 +2,9 @@
   <p><a href="{jurl 'view~default:index'}">{@view~default.stories.home@}</a></p>
   <h1>{@view~default.stories.title@}</h1>
   {if $canEdit}
+  <details class="guide-help"{if !count($stories)} open{/if}><summary>{@view~default.stories.help.title@}</summary>
+    <ol>{locale_items 'view~default.stories.help.steps'}</ol>
+  </details>
   <form class="stories-new" method="post" action="{jurl 'view~story:create'}">
     <label for="story-title">{@view~default.stories.new@}</label>
     <div class="story-row">

@@ -15,7 +15,7 @@
     <div id="siteinfo-places"></div>
     <div id="siteinfo-result" aria-live="polite"></div>
     <p class="siteinfo-warning">{@view~default.siteinfo.warning@}</p>
-    <p><a id="siteinfo-full" href="{$mapUrl|eschtml}">{@view~default.siteinfo.map.full@}</a></p>
+    <p><a id="siteinfo-full" href="{$mapUrl|eschtml}">{@view~default.siteinfo.map.full@}</a>{if $guideUrl} · <a href="{$guideUrl|eschtml}">{@view~default.siteinfo.configure@}</a>{/if}</p>
   </section>
   <iframe id="siteinfo-map" src="{$embedUrl|eschtml}" title="{@view~default.siteinfo.map.title@}"></iframe>
 </main>

@@ -164,6 +164,7 @@ class alertCtrl extends jController
         $tpl->assign('count', AlertStore::subscriptionDao()->countConfirmed());
         $tpl->assign('hasSender', AlertStore::hasSender());
         $tpl->assign('isOpen', AlertStore::isOpen());
+        $tpl->assign('hasRun', count(array_filter(array_column($sources, 'lastRun'))) > 0);
         $tpl->assign('subscriptionUrl', AlertStore::setting('subscriptionUrl'));
         $tpl->assign('console', jApp::appPath('console.php'));
         $rep->body->assign('MAIN', $tpl->fetch('view~alert_manage'));
@@ -251,6 +252,7 @@ class alertCtrl extends jController
         $rep->addHeadContent('<meta name="viewport" content="width=device-width, initial-scale=1">');
         $rep->addCSSLink(jApp::urlBasePath().'assets/css/siteinfo.css');
         $rep->addCSSLink(jApp::urlBasePath().'assets/css/alert.css');
+        $rep->addCSSLink(jApp::urlBasePath().'assets/css/guide.css');
 
         return $rep;
     }

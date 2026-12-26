@@ -2,6 +2,7 @@
 
 <h1>{@admin~modules.h1@}</h1>
 <p class="lead">{@admin~modules.lead@}</p>
+<p><a class="btn btn-outline-secondary" href="{jurl 'admin~modules:guide'}">{@admin~modules_guide.open@}</a></p>
 
 {if $canUpdate}
 {form $form, 'admin~modules:save', array(), 'htmlbootstrap'}
@@ -15,8 +16,9 @@
     </thead>
     <tbody>
     {foreach $modules as $module}
-      <tr>
-        <td>{ctrl_control $module['name']}</td>
+      <tr id="module-{$module['name']}">
+        <td>{ctrl_control $module['name']}
+          <a class="module-guide d-block" href="{jurl 'admin~modules:guide', array('name' => $module['name'])}">{@admin~modules_guide.configure@}<span class="visually-hidden">: {$module['label']|eschtml}</span></a></td>
         <td>{if $module['connected']}{ctrl_control $module['name'].'Connected'}{elseif $module['name'] == 'aiAssistant'}<span class="form-text">{@admin~modules.connectedOnly.ai@}</span>{else}<span class="form-text">{@admin~modules.connectedOnly.always@}</span>{/if}</td>
         <td><details class="module-access">
           <summary>{if $module['allowed'] !== ''}{$module['allowed']|eschtml}{else}{@admin~modules.access.everybody@}{/if}</summary>
@@ -33,7 +35,7 @@
 </div>
 
 <div>
-  <h2>{@admin~modules.section.ai@}</h2>
+  <h2 id="settings-aiAssistant">{@admin~modules.section.ai@}</h2>
   <p>{@admin~modules.section.ai.help@}</p>
   <table class="table services-table">
     {formcontrols array('provider', 'model', 'searchModel', 'url')}
@@ -62,7 +64,7 @@
 </div>
 
 <div>
-  <h2>{@admin~modules.section.placeSearch@}</h2>
+  <h2 id="settings-placeSearch">{@admin~modules.section.placeSearch@}</h2>
   <p>{@admin~modules.section.placeSearch.help@}</p>
   <table class="table services-table">
     {formcontrols array('placeSearchParcels', 'placeSearchParcelsFields', 'placeSearchAddresses', 'placeSearchAddressesFields', 'placeSearchCadastre')}
@@ -72,7 +74,7 @@
 </div>
 
 <div>
-  <h2>{@admin~modules.section.locationPlan@}</h2>
+  <h2 id="settings-locationPlan">{@admin~modules.section.locationPlan@}</h2>
   <p>{@admin~modules.section.locationPlan.help@}</p>
   <table class="table services-table">
     {formcontrols array('locationPlanParcels', 'locationPlanCrs')}
@@ -82,7 +84,7 @@
 </div>
 
 <div>
-  <h2>{@admin~modules.section.view3d@}</h2>
+  <h2 id="settings-view3d">{@admin~modules.section.view3d@}</h2>
   <p>{@admin~modules.section.view3d.help@}</p>
   <table class="table services-table">
     {formcontrols array('view3dFolder')}
@@ -92,7 +94,7 @@
 </div>
 
 <div>
-  <h2>{@admin~modules.section.isochrones@}</h2>
+  <h2 id="settings-isochrones">{@admin~modules.section.isochrones@}</h2>
   <p>{@admin~modules.section.isochrones.help@}</p>
   <table class="table services-table">
     {formcontrols array('isochronesProvider', 'isochronesUrl')}

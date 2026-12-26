@@ -9,6 +9,11 @@
     <a href="{jurl 'view~participation:export', array('id' => $participation->id, 'format' => 'csv')}">{@view~default.participation.export@} CSV</a>
     <a href="{jurl 'view~participation:export', array('id' => $participation->id, 'format' => 'geojson')}">{@view~default.participation.export@} GeoJSON</a>
   </p>
+  {if $participation->published}<p>{@view~default.participation.moderate.published@} <a href="{$publicUrl|eschtml}">{$publicUrl|eschtml}</a></p>
+  {else}<p class="siteinfo-unchecked">{@view~default.participation.moderate.draft@}</p>{/if}
+  <details class="guide-help"><summary>{@view~default.participation.moderate.help@}</summary>
+    <ul>{locale_items 'view~default.participation.moderate.help.steps'}</ul>
+  </details>
   <nav class="participation-tabs">
     {foreach $tabs as $tab}<a href="{jurl 'view~participation:moderate', array('id' => $participation->id, 'status' => $tab['status'])}"{if $tab['current']} aria-current="page"{/if}>{$tab['label']|eschtml} ({$tab['count']})</a>{/foreach}
   </nav>

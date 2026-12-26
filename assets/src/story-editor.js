@@ -292,14 +292,14 @@ const stepTemplate = (step, index) => html`<li class=${index === current ? 'stor
         <span>${format(texts.step, index + 1)}</span> ${step.title || texts['step.untitled']}
     </button>
     ${index === current ? html`<div class="story-step-form">
-        ${field(texts['step.title'], step, 'title', { max: 200 })}
+        ${field(texts['step.title'], step, 'title', { max: 200, help: texts['step.title.help'] })}
         ${field(texts['step.text'], step, 'text', { rows: 7, max: 6000, help: texts['step.text.help'] })}
         ${mapTemplate(step)}
         ${imageTemplate(step)}
-        ${field(texts['step.note'], step, 'note', { rows: 2, max: 1000 })}
-        ${field(texts['step.source'], step, 'source')}
+        ${field(texts['step.note'], step, 'note', { rows: 2, max: 1000, help: texts['step.note.help'] })}
+        ${field(texts['step.source'], step, 'source', { help: texts['step.source.help'] })}
         <div class="story-row">
-            ${field(texts['step.link.label'], step.link, 'label', { max: 200 })}
+            ${field(texts['step.link.label'], step.link, 'label', { max: 200, help: texts['step.link.help'] })}
             ${field(texts['step.link.url'], step.link, 'url', { max: 2000, type: 'url' })}
         </div>
         <div class="story-row">
@@ -317,7 +317,7 @@ const editorTemplate = () => html`<form @submit=${save}>
         <span role="status" class=${isError ? 'story-error' : ''}>${status}</span>
     </div>
     ${field(texts['title.label'], story, 'title', { max: 200, required: true })}
-    ${field(texts.summary, story, 'summary', { rows: 2, max: 1000 })}
+    ${field(texts.summary, story, 'summary', { rows: 2, max: 1000, help: texts['summary.help'] })}
     <label class="story-check">
         <input type="checkbox" .checked=${live(story.published)}
             @change=${event => { story.published = event.target.checked; changed(); }}>
@@ -326,7 +326,7 @@ const editorTemplate = () => html`<form @submit=${save}>
     <h2>${texts.steps}</h2>
     <ol class="story-steps">${repeat(story.steps, step => step.key, stepTemplate)}</ol>
     <button type="button" @click=${addStep}>${texts['step.add']}</button>
-    ${field(texts.credits, story, 'credits', { rows: 3, max: 1000 })}
+    ${field(texts.credits, story, 'credits', { rows: 3, max: 1000, help: texts['credits.help'] })}
     <button type="button" class="story-danger" @click=${deleteStory}>${texts.delete}</button>
 </form>`;
 

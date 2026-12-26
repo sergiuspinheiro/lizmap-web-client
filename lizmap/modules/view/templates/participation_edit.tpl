@@ -1,32 +1,41 @@
 <main class="alert-page siteinfo-panel">
   <p><a href="{jurl 'view~participation:index'}">{@view~default.participation.title@}</a></p>
   <h1>{$title|eschtml}</h1>
+  <p>{@view~default.participation.edit.lead@}</p>
   {if $error}<p class="siteinfo-error" role="alert">{$error|eschtml}</p>{/if}
   <form method="post" action="{jurl 'view~participation:save'}">
     <input type="hidden" name="id" value="{$id}">
     <label for="participation-title">{@view~default.participation.edit.title@}</label>
-    <input id="participation-title" name="title" maxlength="200" value="{$values['title']|eschtml}" required>
+    <input id="participation-title" name="title" maxlength="200" value="{$values['title']|eschtml}" aria-describedby="participation-title-help" required>
+    <p id="participation-title-help" class="siteinfo-hint">{@view~default.participation.edit.title.help@}</p>
     <label for="participation-map">{@view~default.alerts.manage.map@}</label>
-    <select id="participation-map" name="map" required>
+    <select id="participation-map" name="map" aria-describedby="participation-map-help" required>
       <option value=""></option>
       {foreach $maps as $key => $label}<option value="{$key|eschtml}"{if $key === $values['map']} selected{/if}>{$label|eschtml}</option>{/foreach}
     </select>
-    <p class="siteinfo-hint">{@view~default.participation.edit.map.help@}</p>
+    <p id="participation-map-help" class="siteinfo-hint">{@view~default.participation.edit.map.result@} {@view~default.participation.edit.map.help@}</p>
     <label for="participation-intro">{@view~default.participation.edit.intro@}</label>
-    <textarea id="participation-intro" name="intro" rows="5" maxlength="5000">{$values['intro']|eschtml}</textarea>
+    <textarea id="participation-intro" name="intro" rows="5" maxlength="5000" aria-describedby="participation-intro-help">{$values['intro']|eschtml}</textarea>
+    <p id="participation-intro-help" class="siteinfo-hint">{@view~default.participation.edit.intro.help@}</p>
     <label for="participation-categories">{@view~default.participation.edit.categories@}</label>
-    <textarea id="participation-categories" name="categories" rows="4">{$values['categories']|eschtml}</textarea>
+    <textarea id="participation-categories" name="categories" rows="4" placeholder="{@view~default.participation.edit.categories.example@}" aria-describedby="participation-categories-help">{$values['categories']|eschtml}</textarea>
+    <p id="participation-categories-help" class="siteinfo-hint">{@view~default.participation.edit.categories.help@}</p>
     <div class="participation-dates">
       <div><label for="participation-opens">{@view~default.participation.edit.opens@}</label>
         <input id="participation-opens" name="opens" type="date" value="{$values['opens']|eschtml}"></div>
       <div><label for="participation-closes">{@view~default.participation.edit.closes@}</label>
         <input id="participation-closes" name="closes" type="date" value="{$values['closes']|eschtml}"></div>
     </div>
-    <p class="siteinfo-hint">{@view~default.participation.edit.dates.help@}</p>
+    <p class="siteinfo-hint">{@view~default.participation.edit.dates.result@} {@view~default.participation.edit.dates.help@}</p>
     <label for="participation-privacy">{@view~default.participation.edit.privacy@}</label>
-    <textarea id="participation-privacy" name="privacy" rows="8" maxlength="5000">{$values['privacy']|eschtml}</textarea>
-    <p class="siteinfo-hint">{@view~default.participation.edit.privacy.help@}</p>
-    <label class="alert-check"><input type="checkbox" name="published" value="1"{if $values['published']} checked{/if}> {@view~default.participation.edit.published@}</label>
+    <textarea id="participation-privacy" name="privacy" rows="8" maxlength="5000" aria-describedby="participation-privacy-help">{$values['privacy']|eschtml}</textarea>
+    <p id="participation-privacy-help" class="siteinfo-hint">{@view~default.participation.edit.privacy.help@}</p>
+    <details class="guide-help"><summary>{@view~default.privacy.example@}</summary>
+      <blockquote>{@view~default.participation.privacy.example@}</blockquote>
+      <p class="siteinfo-hint">{@view~default.privacy.example.help@}</p>
+    </details>
+    <label class="alert-check"><input type="checkbox" name="published" value="1" aria-describedby="participation-published-help"{if $values['published']} checked{/if}> {@view~default.participation.edit.published@}</label>
+    <p id="participation-published-help" class="siteinfo-hint">{@view~default.participation.edit.published.help@}</p>
     <button type="submit">{@view~default.alerts.manage.save@}</button>
   </form>
   {if $id}

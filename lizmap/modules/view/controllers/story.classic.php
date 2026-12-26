@@ -23,9 +23,10 @@ class storyCtrl extends jController
     /** The texts used by the script of the editor */
     protected const EDITOR_TEXTS = array(
         'save', 'saving', 'saved', 'unsaved', 'error', 'error.session', 'error.conflict', 'error.content',
-        'error.right', 'title.label', 'summary', 'credits', 'published', 'published.help', 'preview', 'delete', 'delete.confirm',
+        'error.right', 'title.label', 'summary', 'summary.help', 'credits', 'credits.help', 'published', 'published.help', 'preview', 'delete', 'delete.confirm',
         'steps', 'step', 'step.untitled', 'step.add', 'step.up', 'step.down', 'step.delete', 'step.delete.confirm',
-        'step.title', 'step.text', 'step.text.help', 'step.note', 'step.source', 'step.link.label', 'step.link.url',
+        'step.title', 'step.title.help', 'step.text', 'step.text.help', 'step.note', 'step.note.help', 'step.source', 'step.source.help',
+        'step.link.label', 'step.link.help', 'step.link.url',
         'image', 'image.add', 'image.alt', 'image.alt.help', 'image.remove', 'image.error',
         'map', 'map.choose', 'map.none', 'map.unknown', 'map.legend', 'map.capture', 'map.captured', 'map.nocapture',
         'map.show', 'map.empty', 'map.previous', 'map.loading', 'map.error',
@@ -175,6 +176,7 @@ class storyCtrl extends jController
             'texts' => $this->texts('story.editor.', self::EDITOR_TEXTS),
         ));
         $tpl = new jTpl();
+        $tpl->assign('isNew', (int) $record->version <= 1);
         $rep->body->assign('MAIN', $tpl->fetch('view~story_editor'));
 
         return $rep;
@@ -232,6 +234,7 @@ class storyCtrl extends jController
         $rep->title = $title.' - '.lizmap::getServices()->appName;
         $rep->addHeadContent('<meta name="viewport" content="width=device-width, initial-scale=1">');
         $rep->addCSSLink(jApp::urlBasePath().'assets/css/story.css');
+        $rep->addCSSLink(jApp::urlBasePath().'assets/css/guide.css');
 
         return $rep;
     }
