@@ -3229,14 +3229,28 @@ window.lizMap = function() {
         init: function() {
             // start waiting
             $('body').css('cursor', 'wait');
-            $('#loading').dialog({
-                modal: true
+            const loading = $('#loading').dialog({
+                autoOpen: false
+                , modal: true
                 , draggable: false
                 , resizable: false
                 , closeOnEscape: false
                 , dialogClass: 'liz-dialog-wait'
                 , minHeight: 128
-            })
+            });
+            if (window.self !== window.top) {
+                // The links of the menu have an empty fragment: it would scroll the page containing the map
+                document.getElementById('mapmenu')?.addEventListener('click', event => {
+                    if (event.target.closest('a[href^="#"]')) {
+                        event.preventDefault();
+                    }
+                });
+            }
+            // The dialog takes the focus: a page with this map in an iframe must not scroll to it
+            loading.dialog('widget')[0].focus = function () {
+                HTMLElement.prototype.focus.call(this, { preventScroll: true });
+            };
+            loading.dialog('open')
                 .parent().removeClass('ui-corner-all')
                 .children('.ui-dialog-titlebar').removeClass('ui-corner-all');
             $("#loading").css('min-height', '128px');

@@ -5,8 +5,9 @@
 }
 
 .alert-page h1 {
-  font-size: 1.75rem;
+  font-size: clamp(1.4rem, 1.1rem + 1.5vw, 1.75rem);
   line-height: 1.2;
+  overflow-wrap: break-word;
 }
 
 .alert-page h2 {
@@ -34,6 +35,12 @@
 
 .alert-page dd {
   margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Addresses without spaces */
+.alert-page p {
+  overflow-wrap: anywhere;
 }
 
 .alert-page button,
@@ -42,6 +49,7 @@
 }
 
 .alert-page button {
+  min-height: 2.75rem;
   padding: 0.6rem 1rem;
   border: 1px solid #24566f;
   border-radius: 4px;
@@ -87,7 +95,8 @@
 .alert-page .alert-check {
   display: flex;
   gap: 0.5rem;
-  margin: 0.5rem 0;
+  margin: 0.25rem 0;
+  padding: 0.35rem 0;
   font-weight: 400;
 }
 
@@ -113,4 +122,10 @@
   overflow-x: auto;
   padding: 0.75rem;
   background: #eef1f3;
+}
+
+@media (width <= 560px) {
+  .alert-form button[type="submit"] {
+    width: 100%;
+  }
 }

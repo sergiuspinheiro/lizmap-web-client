@@ -63,3 +63,20 @@
 #participation-list {
   margin-top: 1.5rem;
 }
+
+.participation-links a {
+  padding: 0.35rem 0;
+}
+
+@media (width <= 560px) {
+  .participation-actions button {
+    flex: 1;
+  }
+
+  /* On one line: the tabs scroll sideways when they are too wide */
+  .participation-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}

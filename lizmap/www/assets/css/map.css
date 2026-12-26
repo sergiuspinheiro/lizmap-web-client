@@ -1054,6 +1054,11 @@ lizmap-location-plan .locationplan-download {
   display: none;
 }
 
+#content.mobile lizmap-location-plan,
+#content.mobile lizmap-view3d {
+  width: auto;
+}
+
 #content:not(.mobile) #mini-dock .view3d .menu-content {
   max-height: 70vh;
 }
@@ -2346,10 +2351,29 @@ lizmap-dxfexport .dxfexport-actions {
   display: block;
 }
 
+/* The map stays visible: its panels need it, to draw an area or to see the result.
+   The panel is at the bottom, or on the right of a wide and low screen */
 #content.mobile #right-dock{
-  max-width:none;
+  position: absolute;
+  inset: auto 0 0;
   width: auto;
-  z-index:1099;
+  max-width: none;
+  height: 55%;
+  z-index: 1099;
+  box-shadow: 0 -2px 12px rgb(0 0 0 / 30%);
+}
+
+/* Over the search and the buttons of the map */
+#content.mobile #right-dock-header {
+  background-color: #fff;
+}
+
+@media (height <= 500px) and (orientation: landscape) {
+  #content.mobile #right-dock {
+    left: auto;
+    width: 55%;
+    height: 100%;
+  }
 }
 
 #right-dock > #dataviz-container{

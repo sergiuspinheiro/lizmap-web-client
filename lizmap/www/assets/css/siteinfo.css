@@ -6,26 +6,41 @@ body {
   font: 1rem/1.5 system-ui, sans-serif;
 }
 
+/* The page scrolls and the map stays beside the text. On a phone or a tablet held
+   upright, the map is between the choice of the place and the answer */
 .siteinfo {
   display: grid;
-  grid-template-columns: minmax(20rem, 28rem) 1fr;
-  height: 100vh;
+  grid-template: auto 1fr / clamp(17rem, 44%, 28rem) minmax(0, 1fr);
+  min-height: 100vh;
 }
 
 .siteinfo-panel {
-  overflow-y: auto;
-  padding: 1.5rem;
+  min-width: 0;
+  padding: clamp(1rem, 4vw, 1.5rem);
+}
+
+.siteinfo .siteinfo-panel:first-child {
+  padding-bottom: 0;
+}
+
+.siteinfo .siteinfo-answer {
+  padding-top: 0;
 }
 
 .siteinfo iframe {
+  position: sticky;
+  top: 0;
+  grid-area: 1 / 2 / 3 / 3;
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
   border: 0;
 }
 
 .siteinfo h1 {
   margin: 0 0 0.5rem;
-  font-size: 1.75rem;
+  font-size: clamp(1.4rem, 1.1rem + 1.5vw, 1.75rem);
+  overflow-wrap: break-word;
   line-height: 1.2;
 }
 
@@ -59,12 +74,18 @@ body {
 
 .siteinfo-field {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.siteinfo-field input {
-  flex: 1;
+.siteinfo-field input,
+.siteinfo-field select {
+  flex: 1 1 10rem;
   min-width: 0;
+}
+
+.siteinfo-field input {
+  box-sizing: border-box;
   padding: 0.6rem;
   border: 1px solid #6d7b86;
   border-radius: 4px;
@@ -72,6 +93,7 @@ body {
 }
 
 .siteinfo button {
+  min-height: 2.75rem;
   padding: 0.6rem 1rem;
   border: 1px solid #24566f;
   border-radius: 4px;
@@ -89,6 +111,16 @@ body {
 
 .siteinfo .siteinfo-secondary {
   margin-top: 0.5rem;
+}
+
+.siteinfo .siteinfo-field button {
+  margin-top: 0;
+}
+
+/* Easy to touch */
+.siteinfo-panel summary {
+  padding: 0.5rem 0;
+  cursor: pointer;
 }
 
 .siteinfo ul {
@@ -151,19 +183,36 @@ body {
   color: #a3211a;
 }
 
-@media (width <= 800px) {
+/* The width of 560px alone: the keyboard can make a phone held upright "landscape" */
+@media (width <= 800px) and (orientation: portrait), (width <= 560px) {
   .siteinfo {
-    display: flex;
-    flex-direction: column;
-    height: auto;
+    display: block;
+    min-height: 0;
+  }
+
+  .siteinfo .siteinfo-panel:first-child {
+    padding-bottom: 0.5rem;
+  }
+
+  .siteinfo .siteinfo-answer {
+    padding-top: 0.5rem;
   }
 
   .siteinfo iframe {
-    order: -1;
-    height: 38vh;
+    position: static;
+    display: block;
+    height: 50vh;
+    height: 50svh;
+    min-height: 15rem;
   }
 
-  .siteinfo-panel {
-    overflow: visible;
+  /* When a place is chosen, the page scrolls to the answer and most of the map stays above it */
+  .siteinfo-answer {
+    scroll-margin-top: 42vh;
+    scroll-margin-top: 42svh;
+  }
+
+  #siteinfo-locate {
+    width: 100%;
   }
 }

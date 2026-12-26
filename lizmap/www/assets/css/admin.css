@@ -334,3 +334,51 @@ table.lizmap_project_list tr td.lizmap-project-qgis-log pre {
 #jforms_jcommunity_login_auth_password {
     flex: 3 3;
 }
+
+/* Forms in tables: one field under the other on a small screen */
+@media (width <= 767px) {
+  .services-table:not(:has(thead)) tr,
+  .services-table:not(:has(thead)) th,
+  .services-table:not(:has(thead)) td,
+  .modules-table,
+  .modules-table tbody,
+  .modules-table tr,
+  .modules-table td {
+    display: block;
+    width: auto;
+  }
+
+  .services-table:not(:has(thead)) th {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .modules-table thead {
+    display: none;
+  }
+
+  .modules-table tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+  }
+
+  .modules-table td {
+    padding: 0.25rem 0;
+    border: 0;
+  }
+
+  .modules-table input[type="checkbox"] {
+    margin-right: 0.5rem;
+  }
+
+  .modules-table td:first-child {
+    font-weight: bold;
+  }
+
+  .modules-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--bs-secondary-color, #6c757d);
+    font-size: 0.85em;
+  }
+}

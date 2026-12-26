@@ -315,3 +315,30 @@ button.active.btn-primary {
   color: white !important;
   border-color: #0084ff !important;
 }
+
+/* Links to the pages (alerts, participations, story maps): they do not fit in the
+   header of a small screen, so they are on their own line under it */
+@media (width <= 900px) {
+  #auth .header-pages {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    overflow-x: auto;
+    padding: 0 0.5rem;
+    border-bottom: 1px solid #c9d2d9;
+    background: #f1f4f6;
+    white-space: nowrap;
+  }
+
+  #auth .header-pages .nav-link {
+    padding: 0.75rem 0.6rem;
+    color: #24566f;
+  }
+
+  /* The search of the maps has a fixed position */
+  #header:has(.header-pages) ~ #content,
+  #header:has(.header-pages) ~ #content #search {
+    margin-top: 3rem;
+  }
+}

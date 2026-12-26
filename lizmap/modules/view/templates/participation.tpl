@@ -16,6 +16,11 @@
       <p class="siteinfo-hint">{@view~default.siteinfo.map.hint@}</p>
     </form>
     <div id="siteinfo-places"></div>
+    {/if}
+  </section>
+  <iframe id="siteinfo-map" src="{$embedUrl|eschtml}" title="{@view~default.siteinfo.map.title@}"></iframe>
+  <section class="siteinfo-panel siteinfo-answer">
+    {if $isOpen}
     <p id="participation-place" aria-live="polite"></p>
     <form id="participation-form" class="alert-form">
       <fieldset>
@@ -41,5 +46,4 @@
     {/if}
     <div id="participation-list"></div>
   </section>
-  <iframe id="siteinfo-map" src="{$embedUrl|eschtml}" title="{@view~default.siteinfo.map.title@}"></iframe>
 </main>

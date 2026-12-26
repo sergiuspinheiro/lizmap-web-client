@@ -18,7 +18,7 @@ body {
 }
 
 h1, h2 { font-family: Georgia, "Source Serif 4", "Times New Roman", serif; font-weight: 600; line-height: 1.18; text-wrap: balance; }
-h1 { font-size: 2.35rem; margin: 0 0 1rem; }
+h1 { font-size: clamp(1.7rem, 1.2rem + 2.2vw, 2.35rem); overflow-wrap: break-word; margin: 0 0 1rem; }
 h2 { font-size: 1.5rem; margin: 0 0 0.9rem; }
 p { margin: 0 0 0.9rem; overflow-wrap: break-word; }
 a { color: #0a5790; }
@@ -54,7 +54,7 @@ input, textarea, select {
 input[type="checkbox"] { width: 1.2rem; min-height: 1.2rem; height: 1.2rem; flex: none; margin: 0.2rem 0 0; }
 
 .story-row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.story-row > input, .story-row > .story-field { flex: 1 1 11rem; width: auto; }
+.story-row > input, .story-row > .story-field { flex: 1 1 11rem; width: auto; min-width: 0; }
 .story-nav { font-size: 0.92rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
 .story-badge { font-size: 0.82rem; padding: 0.1rem 0.6rem; border-radius: 1rem; background: #dcefe0; color: #14532d; }
 .story-badge.story-draft { background: #fff0bd; color: #5c4400; }
@@ -69,11 +69,11 @@ input[type="checkbox"] { width: 1.2rem; min-height: 1.2rem; height: 1.2rem; flex
 
 /* Story */
 .story-text { max-width: 44rem; margin: 0 auto; }
-.story-with-map { display: grid; grid-template-columns: minmax(21rem, 27rem) 1fr; }
+.story-with-map { display: grid; grid-template-columns: clamp(17rem, 44%, 27rem) minmax(0, 1fr); }
 .story-with-map .story-text { max-width: none; margin: 0; min-width: 0; }
-.story-opening { padding: 2.5rem 2rem; }
+.story-opening { padding: 2.5rem clamp(1.25rem, 3vw, 2rem); }
 .story-summary { font-size: 1.2rem; }
-.story-step { padding: 2rem; display: flex; flex-direction: column; justify-content: center; }
+.story-step { padding: 2rem clamp(1.25rem, 3vw, 2rem); display: flex; flex-direction: column; justify-content: center; }
 .story-with-map .story-step { min-height: 82vh; }
 .story-with-map .story-step-content { opacity: 0.5; transition: opacity 0.3s; }
 .story-with-map .story-step-active { background: #fff; box-shadow: inset -6px 0 0 var(--story-mark); }
@@ -100,8 +100,8 @@ input[type="checkbox"] { width: 1.2rem; min-height: 1.2rem; height: 1.2rem; flex
   position: fixed;
   left: 0;
   bottom: 0;
-  width: clamp(21rem, 27rem, 100vw);
-  padding: 0.8rem 2rem;
+  width: clamp(17rem, 44%, 27rem);
+  padding: 0.8rem clamp(1rem, 3vw, 2rem);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -115,7 +115,7 @@ input[type="checkbox"] { width: 1.2rem; min-height: 1.2rem; height: 1.2rem; flex
 .story-in-slides .story-step { min-height: 0; padding-block: 1.5rem 6rem; box-shadow: none; background: none; }
 
 /* Editor */
-.story-editor { display: grid; grid-template-columns: minmax(24rem, 34rem) 1fr; }
+.story-editor { display: grid; grid-template-columns: clamp(18rem, 48%, 34rem) minmax(0, 1fr); }
 .story-editor-text { padding: 1.5rem; min-width: 0; }
 
 .story-save {
@@ -151,12 +151,12 @@ input[type="checkbox"] { width: 1.2rem; min-height: 1.2rem; height: 1.2rem; flex
 .story-map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.6rem 1rem; min-height: 4rem; background: #fff; border-bottom: 1px solid var(--story-line); }
 .story-map-bar p { margin: 0; font-size: 0.92rem; }
 
-@media (width <= 800px) {
+/* The width of 560px alone: the keyboard can make a phone held upright "landscape" */
+@media (width <= 800px) and (orientation: portrait), (width <= 560px) {
   .story-with-map { display: flex; flex-direction: column; }
-  .story-map { order: -1; z-index: 2; height: 44vh; height: 44dvh; }
-  h1 { font-size: 1.85rem; }
-  .story-opening { padding: 1.75rem 1.25rem; }
-  .story-step { padding: 1.75rem 1.25rem; justify-content: flex-start; }
+  .story-map { order: -1; z-index: 2; height: 44vh; height: 44svh; }
+  .story-opening { padding-block: 1.75rem; }
+  .story-step { padding-block: 1.75rem; justify-content: flex-start; }
   .story-with-map .story-step { min-height: 56vh; }
   .story-credits { padding-inline: 1.25rem; }
   .story-controls { width: 100%; padding-inline: 1.25rem; z-index: 3; }

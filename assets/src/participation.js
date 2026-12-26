@@ -91,6 +91,7 @@ const picker = new PlacePicker({
     input: byId('siteinfo-query'),
     locate: byId('siteinfo-locate'),
     places: byId('siteinfo-places'),
+    answer: document.querySelector('.siteinfo-answer'),
 }, {
     params, searches, bbox, proj, texts,
     onChoose: ([lon, lat]) => {
