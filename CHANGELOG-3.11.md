@@ -14,6 +14,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Added
 
+* Single search box: the search of the map also finds parcels by fiscal article, addresses of a layer, parcels of the Portuguese cadastre by identifier, and coordinates in PT-TM06 or in degrees. Enabled in the administration
 * Location plan with the constraints: from a parcel clicked or drawn, one numbered PDF with print layouts of the project at a fixed scale and the report of the polygon layers covering the parcel. Enabled in the administration, for the projects with print layouts whose name starts with `planta_`
 * 3D view: the map over the terrain or the surface, with the buildings and their heights, the LiDAR points, the elevation of a place and profiles. Enabled in the administration, with elevation data prepared by `lizmap/scripts/view3d-prepare.py` from terrain and surface models, buildings and point clouds, e.g. the ones of the Portuguese DGT
 * Administration of the modules: choose the groups and the users who can use each module

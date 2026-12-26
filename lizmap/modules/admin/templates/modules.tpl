@@ -62,6 +62,16 @@
 </div>
 
 <div>
+  <h2>{@admin~modules.section.placeSearch@}</h2>
+  <p>{@admin~modules.section.placeSearch.help@}</p>
+  <table class="table services-table">
+    {formcontrols array('placeSearchParcels', 'placeSearchParcelsFields', 'placeSearchAddresses', 'placeSearchAddressesFields', 'placeSearchCadastre')}
+      <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
+    {/formcontrols}
+  </table>
+</div>
+
+<div>
   <h2>{@admin~modules.section.locationPlan@}</h2>
   <p>{@admin~modules.section.locationPlan.help@}</p>
   <table class="table services-table">

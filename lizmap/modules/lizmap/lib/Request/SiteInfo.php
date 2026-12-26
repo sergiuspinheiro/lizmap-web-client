@@ -79,7 +79,7 @@ class SiteInfo
         $searches = array();
         foreach ($options->searches ?? array() as $search) {
             $service = $search->service ?? '';
-            if (!empty($search->url) && in_array($service, array('nominatim', 'lizmapFts', 'lizmapQuickFinder'), true)) {
+            if (!empty($search->url) && in_array($service, array('nominatim', 'lizmapFts', 'lizmapQuickFinder', 'lizmapPlaceSearch'), true)) {
                 $searches[] = array('service' => $service, 'url' => $search->url);
             }
         }

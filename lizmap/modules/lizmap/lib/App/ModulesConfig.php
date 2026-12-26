@@ -28,13 +28,13 @@ class ModulesConfig
     public const FILE = 'lizmapModules.ini.php';
 
     /** The optional modules */
-    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour', 'aiAssistant');
+    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour', 'aiAssistant');
 
     /** The modules disabled until the administrator enables them */
-    public const DISABLED_BY_DEFAULT = array('neighbours', 'isochrones', 'siteInfo', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour');
+    public const DISABLED_BY_DEFAULT = array('neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour');
 
     /** The modules that can be kept for the connected users: the AI assistant has its own setting, allowAnonymous, and the views are only for them */
-    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'guidedTour');
+    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'guidedTour');
 
     /** The modules kept for the connected users until the administrator opens them: they list personal data */
     public const CONNECTED_ONLY_BY_DEFAULT = array('neighbours');
@@ -412,6 +412,25 @@ class ModulesConfig
     }
 
     /**
+     * Settings of the search box of the map.
+     *
+     * @return array{parcels: string, parcelsFields: string[], addresses: string, addressesFields: string[], cadastre: bool}
+     *                                                                                                                      the names of the layers and of the fields searched, and the use of the national cadastre
+     */
+    public function placeSearchConfig(): array
+    {
+        $saved = $this->read()['placeSearch'] ?? array();
+
+        return array(
+            'parcels' => (string) ($saved['parcels'] ?? ''),
+            'parcelsFields' => self::splitList($saved['parcelsFields'] ?? ''),
+            'addresses' => (string) ($saved['addresses'] ?? ''),
+            'addressesFields' => self::splitList($saved['addressesFields'] ?? ''),
+            'cadastre' => self::bool($saved['cadastre'] ?? null, true),
+        );
+    }
+
+    /**
      * Current values, for the form of the administration. The API key is not given.
      *
      * @return array the values
@@ -422,6 +441,7 @@ class ModulesConfig
         $import = $this->importConfig();
         $isochrones = $this->isochronesConfig();
         $locationPlan = $this->locationPlanConfig();
+        $placeSearch = $this->placeSearchConfig();
         $bool = static function ($value, $default) {
             return self::bool($value, $default) ? 'on' : 'off';
         };
@@ -461,6 +481,11 @@ class ModulesConfig
             'view3dFolder' => $this->view3dFolder(),
             'locationPlanParcels' => $locationPlan['parcels'],
             'locationPlanCrs' => $locationPlan['crs'],
+            'placeSearchParcels' => $placeSearch['parcels'],
+            'placeSearchParcelsFields' => implode(', ', $placeSearch['parcelsFields']),
+            'placeSearchAddresses' => $placeSearch['addresses'],
+            'placeSearchAddressesFields' => implode(', ', $placeSearch['addressesFields']),
+            'placeSearchCadastre' => $placeSearch['cadastre'] ? 'on' : 'off',
             'isochronesProvider' => $isochrones['provider'],
             'isochronesUrl' => $isochrones['url'],
             'quotaSize' => (string) ($import['quotaSize'] ?? '20'),
@@ -476,6 +501,8 @@ class ModulesConfig
      *                    apiKey (empty to keep the current one), removeApiKey,
      *                    isochrones (provider, url, apiKey and removeApiKey),
      *                    view3dFolder, locationPlanParcels, locationPlanCrs,
+     *                    placeSearch (parcels, parcelsFields, addresses,
+     *                    addressesFields and cadastre),
      *                    quotaSize and quotaLayers
      *
      * @return string[] the errors, the settings are saved when there is none
@@ -558,6 +585,19 @@ class ModulesConfig
         if ($locationPlan['crs'] !== '' && (!preg_match('/^EPSG:\d{4,6}$/', $locationPlan['crs']) || in_array($locationPlan['crs'], array('EPSG:4326', 'EPSG:4258', 'EPSG:3857'), true))) {
             $errors[] = 'locationPlanCrs';
         }
+        $placeSearch = array('cadastre' => !empty($data['placeSearch']['cadastre']) ? 'on' : 'off');
+        foreach (array('parcels', 'addresses') as $kind) {
+            $placeSearch[$kind] = trim((string) ($data['placeSearch'][$kind] ?? ''));
+            if (mb_strlen($placeSearch[$kind]) > 200 || preg_match('/["\x00-\x1f]/', $placeSearch[$kind])) {
+                $errors[] = 'placeSearch'.ucfirst($kind);
+            }
+            $fields = self::splitList($data['placeSearch'][$kind.'Fields'] ?? '');
+            $placeSearch[$kind.'Fields'] = implode(',', $fields);
+            // A layer without its fields would never give a result
+            if (preg_match('/["\x00-\x1f]/', $placeSearch[$kind.'Fields']) || ($placeSearch[$kind] !== '') !== ($fields !== array())) {
+                $errors[] = 'placeSearch'.ucfirst($kind).'Fields';
+            }
+        }
         $numbers = array(
             'maxFeatures' => array(1, 100000),
             'maxRows' => array(1, 2000),
@@ -627,6 +667,7 @@ class ModulesConfig
         $ini->setValues($isochrones, 'isochrones');
         $ini->setValue('folder', $folder, 'view3d');
         $ini->setValues($locationPlan, 'locationPlan');
+        $ini->setValues($placeSearch, 'placeSearch');
         $ini->setValues(array('quotaSize' => $values['quotaSize'], 'quotaLayers' => $values['quotaLayers']), 'catalogImport');
         $ini->save();
         unset(self::$cache[$this->path]);

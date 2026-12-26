@@ -5,6 +5,7 @@
  * @license MPL-2.0
  */
 
+import UnifiedSearch, { isUnified, PLACE_SEARCH } from './UnifiedSearch.js';
 import { Utils } from './Utils.js';
 
 const AUTOCOMPLETE_MIN_LENGTH = 3;
@@ -27,7 +28,10 @@ export default class Search {
 
         // Add or remove searches!
         var configOptions = this._lizmap3.config.options;
-        if (('searches' in configOptions) && (configOptions.searches.length > 0)) {
+        if (('searches' in configOptions) && isUnified(configOptions.searches)) {
+            this._unifiedSearch = new UnifiedSearch(this._map, this._lizmap3, configOptions.searches);
+        }
+        else if (('searches' in configOptions) && (configOptions.searches.length > 0)) {
             this._addSearches();
             this._addClearHandler();
         }
@@ -185,7 +189,8 @@ export default class Search {
         if (searchConfig.type == 'externalSearch') {
             return false;
         }
-        if (!searchConfig.url) {
+        // The search of places needs the unified search
+        if (!searchConfig.url || searchConfig.service === PLACE_SEARCH) {
             return false;
         }
 
