@@ -5,10 +5,35 @@
  * @license MPL-2.0
  */
 
-import UnifiedSearch, { isUnified, PLACE_SEARCH } from './UnifiedSearch.js';
+import UnifiedSearch, { isUnified, PLACE_SEARCH, splitLabel } from './UnifiedSearch.js';
 import { Utils } from './Utils.js';
 
 const AUTOCOMPLETE_MIN_LENGTH = 3;
+
+const HTML_ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+/**
+ * Escape a text for HTML. The names of the results come from the data of the
+ * maps and from external services: they must never be read as HTML
+ * @param {string} text - The text
+ * @returns {string} The text escaped, for the content of an element or an attribute
+ */
+export function escapeHtml(text) {
+    return String(text ?? '').replace(/[&<>"']/g, character => HTML_ENTITIES[character]);
+}
+
+/**
+ * Get the HTML of the label of a result, with the words searched highlighted
+ * @param {string} label - The label, as a text
+ * @param {string} words - The words searched, separated by spaces
+ * @returns {string} The HTML, where the label is escaped
+ */
+export function highlightLabel(label, words) {
+    // The label is split before being escaped, to not highlight inside an entity
+    return splitLabel(String(label ?? ''), words)
+        .map((part, i) => i % 2 ? `<strong class="highlight">${escapeHtml(part)}</strong>` : escapeHtml(part))
+        .join('');
+}
 
 /**
  * @class
@@ -110,28 +135,13 @@ export default class Search {
     }
 
     /**
-     * Get the highlight regular expression
-     * @returns {RegExp} The regular expression
+     * Get the words to highlight in the results: the ones typed, and their clean names
+     * @returns {string} The words, separated by spaces
      */
-    _getHighlightRegEx() {
-        // Format answers to highlight searched keywords
-        var sqval = $('#search-query').val();
-        var sqvals = sqval.split(' ');
-        var sqvalsn = [];
-        var sqrex = '(';
-        for (var i in sqvals) {
-            var sqi = sqvals[i].trim();
-            if (sqi == '') {
-                continue;
-            }
-            sqvalsn.push(sqi);
-            if (sqi != this._lizmap3.cleanName(sqi)) {
-                sqvalsn.push(this._lizmap3.cleanName(sqi));
-            }
-        }
-        sqrex += sqvalsn.join('|');
-        sqrex += ')';
-        return new RegExp(sqrex, "ig");
+    _getHighlightWords() {
+        return document.getElementById('search-query').value.split(/\s+/).filter(Boolean)
+            .flatMap(word => [word, this._lizmap3.cleanName(word)])
+            .join(' ');
     }
 
     /**
@@ -142,7 +152,7 @@ export default class Search {
     _performFtsSearch(searchConfig, extent) {
         this._startExternalSearch();
 
-        const labrex = this._getHighlightRegEx();
+        const words = this._getHighlightWords();
         const url = new URL(searchConfig.url, location.href);
         url.searchParams.set('repository', globalThis['lizUrls'].params.repository);
         url.searchParams.set('project', globalThis['lizUrls'].params.project);
@@ -154,7 +164,7 @@ export default class Search {
 
             for (var ftsId in results) {
                 var ftsLayerResult = results[ftsId];
-                text += '<li><strong>' + ftsLayerResult.search_name + '</strong>';
+                text += '<li><strong>' + escapeHtml(ftsLayerResult.search_name) + '</strong>';
                 text += '<ul>';
                 for (var i = 0, len = ftsLayerResult.features.length; i < len; i++) {
                     var ftsFeat = ftsLayerResult.features[i];
@@ -164,7 +174,7 @@ export default class Search {
                     }
                     var bbox = ftsGeometry.getBounds();
                     if (extent.intersectsBounds(bbox)) {
-                        var lab = ftsFeat.label.replace(labrex, '<strong class="highlight">$1</strong>');
+                        var lab = highlightLabel(ftsFeat.label, words);
                         text += '<li><a href="#' + bbox.toBBOX() + '" data-wkt="' + ftsGeometry.toString() + '">' + lab + '</a></li>';
                         count++;
                     }
@@ -226,7 +236,7 @@ export default class Search {
     _performExternalSearch(searchConfig, service, extent) {
         this._startExternalSearch();
 
-        var labrex = this._getHighlightRegEx();
+        const words = this._getHighlightWords();
         const searchQuery = document.getElementById('search-query').value;
         switch (searchConfig.service) {
             case 'nominatim': {
@@ -252,8 +262,8 @@ export default class Search {
                         ];
                         bbox = new OpenLayers.Bounds(bbox);
                         if (extent.intersectsBounds(bbox)) {
-                            var lab = address.display_name.replace(labrex, '<strong class="highlight">$1</strong>');
-                            text += `<li><a href="#${bbox.toBBOX()}" data-wkt="POINT(${address.lon} ${address.lat})">${lab}</a></li>`;
+                            var lab = highlightLabel(address.display_name, words);
+                            text += `<li><a href="#${bbox.toBBOX()}" data-wkt="POINT(${Number(address.lon)} ${Number(address.lat)})">${lab}</a></li>`;
                             count++;
                         }
                     }
@@ -278,10 +288,12 @@ export default class Search {
                     let text = '';
                     let count = 0;
                     for (const result of data.results) {
-                        var lab = result.fulltext.replace(labrex, '<strong class="highlight">$1</strong>');
+                        var lab = highlightLabel(result.fulltext, words);
+                        const x = Number(result.x);
+                        const y = Number(result.y);
                         text += `
                             <li>
-                                <a href="#${result.x},${result.y},${result.x},${result.y}" data-wkt="POINT(${result.x} ${result.y})">
+                                <a href="#${x},${y},${x},${y}" data-wkt="POINT(${x} ${y})">
                                     ${lab}
                                 </a>
                             </li>`;
@@ -330,7 +342,7 @@ export default class Search {
                             }
                             bbox = new OpenLayers.Bounds(bbox);
                             if (extent.intersectsBounds(bbox)) {
-                                var lab = address.formatted_address.replace(labrex, '<strong class="highlight">$1</strong>');
+                                var lab = highlightLabel(address.formatted_address, words);
                                 var wkt = 'POINT(' + address.geometry.location.lng() + ' ' + address.geometry.location.lat() + ')';
                                 text += '<li><a href="#' + bbox.toBBOX() + '" data-wkt="' + wkt + '">' + lab + '</a></li>';
                                 count++;
@@ -438,7 +450,7 @@ export default class Search {
 
     /**
      * Update external search
-     * @param {string} aHTML HTML to update
+     * @param {string} aHTML HTML to update: the caller must escape the texts of the results
      */
     _updateExternalSearch(aHTML, sourceKey = 'external') {
         if ($('#search-query').val().length != 0) {

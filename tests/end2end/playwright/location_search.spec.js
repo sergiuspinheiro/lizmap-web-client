@@ -294,6 +294,32 @@ test.describe('Location search - live search (auto-trigger) @readonly', () => {
         await expect(page.locator('#lizmap-search')).toHaveClass(/\bopen\b/);
     });
 
+    test('Names of the results are not read as HTML', async ({ page }) => {
+        const name = 'Mosson <img class="injected" src="x">';
+        await page.route('**/searchFts*', async route => {
+            await route.fulfill({
+                json: {
+                    group: {
+                        search_name: name,
+                        srid: 'EPSG:4326',
+                        features: [{ label: name, geometry: 'POINT(3.88 43.61)' }],
+                    },
+                },
+            });
+        });
+
+        const project = new ProjectPage(page, 'location_search');
+        project.waitForGetLegendGraphicDuringLoad = false;
+        await project.open();
+        await page.unroute('**/service/getProjectConfig*');
+
+        await page.getByPlaceholder('Search').fill('mosson');
+
+        await expect(page.locator('#lizmap-search .items a')).toHaveText(name);
+        await expect(page.locator('#lizmap-search .items li > strong').first()).toHaveText(name);
+        await expect(page.locator('#lizmap-search img.injected')).toHaveCount(0);
+    });
+
     test('No auto-fire below 3 chars', async ({ page }) => {
         const project = new ProjectPage(page, 'location_search');
         project.waitForGetLegendGraphicDuringLoad = false;
