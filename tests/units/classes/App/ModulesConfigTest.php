@@ -58,6 +58,8 @@ class ModulesConfigTest extends TestCase
         $this->assertFalse($config->isEnabled('participation'));
         $this->assertFalse($config->isEnabled('stories'));
         $this->assertFalse($config->isEnabled('chartFilter'));
+        $this->assertFalse($config->isEnabled('view3d'));
+        $this->assertSame('', $config->view3dFolder());
         $this->assertFalse($config->isEnabled('viewSharing'));
         $this->assertFalse($config->isEnabled('guidedTour'));
         // From [lizmapAi] enabled

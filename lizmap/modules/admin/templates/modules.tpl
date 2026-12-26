@@ -62,6 +62,16 @@
 </div>
 
 <div>
+  <h2>{@admin~modules.section.view3d@}</h2>
+  <p>{@admin~modules.section.view3d.help@}</p>
+  <table class="table services-table">
+    {formcontrols array('view3dFolder')}
+      <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
+    {/formcontrols}
+  </table>
+</div>
+
+<div>
   <h2>{@admin~modules.section.isochrones@}</h2>
   <p>{@admin~modules.section.isochrones.help@}</p>
   <table class="table services-table">

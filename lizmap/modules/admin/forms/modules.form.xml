@@ -42,6 +42,10 @@
         <label locale="admin~modules.chartFilter.label"/>
         <help locale="admin~modules.chartFilter.help"/>
     </checkbox>
+    <checkbox ref="view3d" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.view3d.label"/>
+        <help locale="admin~modules.view3d.help"/>
+    </checkbox>
     <checkbox ref="viewSharing" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.viewSharing.label"/>
         <help locale="admin~modules.viewSharing.help"/>
@@ -85,6 +89,9 @@
     <checkbox ref="chartFilterConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
+    <checkbox ref="view3dConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
     <checkbox ref="guidedTourConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
@@ -116,6 +123,9 @@
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="chartFilterHidden" type="string" maxlength="2000">
+        <label locale="admin~modules.hiddenIn.label"/>
+    </input>
+    <input ref="view3dHidden" type="string" maxlength="2000">
         <label locale="admin~modules.hiddenIn.label"/>
     </input>
     <input ref="viewSharingHidden" type="string" maxlength="2000">
@@ -197,6 +207,13 @@
         <datasource class="admin~listModuleGroupDatasource"/>
     </checkboxes>
     <input ref="chartFilterUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="view3dGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="view3dUsers" type="string" maxlength="2000">
         <label locale="admin~modules.users.label"/>
     </input>
     <checkboxes ref="viewSharingGroups">
@@ -285,6 +302,13 @@
     <input ref="requestsPerDay" type="integer" minvalue="1" maxvalue="1000000">
         <label locale="admin~modules.requestsPerDay.label"/>
         <help locale="admin~modules.requestsPerDay.help"/>
+    </input>
+
+    <!-- 3D view -->
+    <input ref="view3dFolder" type="string" maxlength="300">
+        <label locale="admin~modules.view3dFolder.label"/>
+        <help locale="admin~modules.view3dFolder.help"/>
+        <alert type="invalid" locale="admin~modules.view3dFolder.invalid"/>
     </input>
 
     <!-- isochrones -->

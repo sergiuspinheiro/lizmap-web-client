@@ -2616,6 +2616,24 @@ class Project
             );
         }
 
+        // 3D view, with the elevation data set in the administration
+        if ($modules->isEnabledFor('view3d', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected())) {
+            $elevation = (new \Lizmap\View3d\ElevationData($modules->view3dFolder()))->info();
+            if ($elevation) {
+                $params = array('repository' => $this->getRepositoryKey(), 'project' => $this->getKey());
+                $tpl = new \jTpl();
+                $tpl->assign('data', json_encode($elevation));
+                $tpl->assign('fileUrl', \jUrl::get('lizmap~view3d:file', $params));
+                $tpl->assign('buildingsUrl', \jUrl::get('lizmap~view3d:buildings', $params));
+                $dockable[] = new \lizmapMapDockItem(
+                    'view3d',
+                    $this->appContext->getLocale('view~map.view3d.title'),
+                    $tpl->fetch('view~map_view3d'),
+                    5
+                );
+            }
+        }
+
         if ($this->hasTooltipLayers()) {
             $tpl = new \jTpl();
             $dockable[] = new \lizmapMapDockItem(
