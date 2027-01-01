@@ -27,6 +27,18 @@
         <input class="form-control" id="participation-closes" name="closes" type="date" value="{$values['closes']|eschtml}"></div>
     </div>
     <p class="form-text">{@view~default.participation.edit.dates.result@} {@view~default.participation.edit.dates.help@} {jlocale 'view~default.participation.edit.dates.zone', array($timeZone)}</p>
+    <label class="form-label" for="participation-retention">{@view~default.participation.edit.retention@}</label>
+    <select class="form-select" id="participation-retention" name="retention" aria-describedby="participation-retention-help">
+      <option value="">{@view~default.participation.edit.retention.always@}</option>
+      {foreach $months as $count}<option value="{$count}"{if $values['retention'] == $count} selected{/if}>{jlocale 'view~default.participation.edit.months', array($count)}</option>{/foreach}
+    </select>
+    <p id="participation-retention-help" class="form-text">{@view~default.participation.edit.retention.help@}</p>
+    <label class="form-label" for="participation-private">{@view~default.participation.edit.private@}</label>
+    <select class="form-select" id="participation-private" name="privateRetention" aria-describedby="participation-private-help">
+      <option value="">{@view~default.participation.edit.private.always@}</option>
+      {foreach $months as $count}<option value="{$count}"{if $values['privateRetention'] == $count} selected{/if}>{jlocale 'view~default.participation.edit.months', array($count)}</option>{/foreach}
+    </select>
+    <p id="participation-private-help" class="form-text">{@view~default.participation.edit.private.help@}</p>
     <label class="form-label" for="participation-privacy">{@view~default.participation.edit.privacy@}</label>
     <textarea class="form-control" id="participation-privacy" name="privacy" rows="8" maxlength="5000" aria-describedby="participation-privacy-help">{$values['privacy']|eschtml}</textarea>
     <p id="participation-privacy-help" class="form-text">{@view~default.participation.edit.privacy.help@}</p>

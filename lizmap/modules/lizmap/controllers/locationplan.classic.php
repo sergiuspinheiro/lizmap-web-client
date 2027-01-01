@@ -471,7 +471,7 @@ class locationplanCtrl extends jController
 
     protected function store(): PlanStore
     {
-        return new PlanStore(jApp::tempPath('locationplans/'), jApp::varPath('location-plans/'));
+        return PlanStore::ofSite();
     }
 
     /**

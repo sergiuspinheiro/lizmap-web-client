@@ -63,7 +63,7 @@ class location_planCtrl extends jController
     public function register()
     {
         $year = (string) $this->param('year');
-        $path = (new PlanStore(jApp::tempPath('locationplans/'), jApp::varPath('location-plans/')))->registerPath($year);
+        $path = PlanStore::ofSite()->registerPath($year);
         if ($path === null) {
             /** @var jResponseRedirect $rep */
             $rep = $this->getResponse('redirect');

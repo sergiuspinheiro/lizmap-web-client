@@ -128,4 +128,19 @@ class SharedServicesTest extends TestCase
         $this->assertFalse(SharedServices::checkResponse('xyz', 200, 'text/html', '<html>')['ok']);
         $this->assertTrue(SharedServices::checkResponse('geojson', 200, 'application/json', '{"type":"FeatureCollection","features":[]}')['ok']);
     }
+
+    public function testRemoveUser(): void
+    {
+        $store = new SharedServices($this->file);
+        $ids = array();
+        foreach (array('ana', 'ana, rui') as $users) {
+            $ids[] = $store->save(array(
+                'type' => 'wms', 'url' => 'https://example.com/wms', 'title' => 'Ortos', 'access' => 'restricted', 'users' => $users,
+            ))[0]['id'];
+        }
+        $store->removeUser('ana');
+        // A restricted service needs somebody
+        $this->assertSame(array('ana'), $store->get($ids[0])['users']);
+        $this->assertSame(array('rui'), $store->get($ids[1])['users']);
+    }
 }

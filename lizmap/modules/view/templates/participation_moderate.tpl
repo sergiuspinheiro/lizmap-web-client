@@ -10,6 +10,7 @@
   </p>
   {if $participation->published}<p>{@view~default.participation.moderate.published@} <a href="{$publicUrl|eschtml}">{$publicUrl|eschtml}</a></p>
   {else}<p class="alert alert-warning">{@view~default.participation.moderate.draft@}</p>{/if}
+  {if count($deadlines)}<p class="alert alert-warning">{foreach $deadlines as $deadline}{$deadline|eschtml} {/foreach}{@view~default.participation.deadline.export@}</p>{/if}
   <details class="guide-help"><summary>{@view~default.participation.moderate.help@}</summary>
     <ul>{locale_items 'view~default.participation.moderate.help.steps'}</ul>
   </details>
@@ -20,7 +21,7 @@
   {foreach $contributions as $item}
   <article class="card card-body mb-3" id="contribution-{$item['id']}">
     <p class="form-text">{$item['id']} · {$item['date']}{if $item['category']} · {$item['category']|eschtml}{/if} · <a href="{$item['mapUrl']|eschtml}" target="_blank">{@view~default.participation.show@}</a></p>
-    {if $item['edited']}<p class="participation-text"><strong>{@view~default.participation.original@}</strong> {$item['text']|eschtml}</p>{/if}
+    {if $item['edited']}<p class="participation-text"><strong>{@view~default.participation.original@}</strong> {if $item['text'] === ''}{@view~default.participation.original.deleted@}{else}{$item['text']|eschtml}{/if}</p>{/if}
     <form method="post" action="{jurl 'view~participation:decide'}">
       <input type="hidden" name="id" value="{$item['id']}">
       <input type="hidden" name="participation" value="{$participation->id}">

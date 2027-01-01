@@ -534,4 +534,17 @@ class ModulesConfigTest extends TestCase
         $this->assertEquals(array('placeSearchAddressesFields'), $config->save(array('provider' => 'ollama', 'placeSearch' => array('addressesFields' => 'rua'))));
         $this->assertEquals(array('placeSearchParcels'), $config->save(array('provider' => 'ollama', 'placeSearch' => array('parcels' => 'a"b', 'parcelsFields' => 'artigo'))));
     }
+
+    public function testRemoveUser(): void
+    {
+        $sections = "[modules]\nneighbours=on\n[modulesGroups]\ncompare=\"gis\"\n"
+            ."[modulesUsers]\nneighbours=\"ana\"\ncompare=\"ana\"\nstories=\"rui,ana\"\nalerts=\"rui\"\n";
+        file_put_contents($this->file, $sections);
+        $this->config()->removeUser('ana');
+        // Without anybody chosen, everybody could use the module
+        $this->assertSame(array('ana'), $this->config()->allowed('neighbours')['users']);
+        $this->assertSame(array(), $this->config()->allowed('compare')['users']);
+        $this->assertSame(array('rui'), $this->config()->allowed('stories')['users']);
+        $this->assertSame(array('rui'), $this->config()->allowed('alerts')['users']);
+    }
 }

@@ -60,6 +60,7 @@ class SitePage
      */
     public static function addLinks($rep)
     {
+        DataCleaner::runSometimes();
         if (AlertStore::isVisible()) {
             $rep->body->assign('alertsUrl', \jUrl::get(AlertStore::isOpen() ? 'view~alert:index' : 'view~alert:manage'));
         }

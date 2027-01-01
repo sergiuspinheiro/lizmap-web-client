@@ -12,6 +12,7 @@
  * @license Mozilla Public License : http://www.mozilla.org/MPL/
  */
 
+use Lizmap\Ai\RequestCounter;
 use Lizmap\App\HttpStatus;
 use Lizmap\App\ModulesConfig;
 use Lizmap\Project\Project;
@@ -23,6 +24,15 @@ class placesearchCtrl extends jController
 {
     /** Maximum length of the text searched */
     protected const MAX_LENGTH = 200;
+
+    /** Maximum number of searches by user (or address) and hour: the search starts while the user types */
+    protected const MAX_BY_HOUR = 1200;
+
+    /** Maximum number of searches by day, all the anonymous users together */
+    protected const MAX_BY_DAY = 50000;
+
+    /** Time the answers of the national cadastre are kept, in seconds */
+    protected const CADASTRE_LIFETIME = 86400;
 
     /**
      * The places found, in the format of the lizmap_search service, so that
@@ -56,6 +66,9 @@ class placesearchCtrl extends jController
         $query = trim((string) $this->param('query'));
         if ($query === '' || !mb_check_encoding($query, 'UTF-8') || mb_strlen($query) > self::MAX_LENGTH) {
             return $this->error($rep, 400, 'Invalid query');
+        }
+        if (RequestCounter::countCurrentUser('placesearchcounters', self::MAX_BY_HOUR, self::MAX_BY_DAY) !== null) {
+            return $this->error($rep, 429, 'Too many searches, try again later');
         }
         session_write_close();
 
@@ -117,10 +130,15 @@ class placesearchCtrl extends jController
         if ($identifier === null) {
             return null;
         }
-        list($content, , $code) = Proxy::getRemoteData(NationalCadastre::url($identifier), array('method' => 'GET'));
-        $features = (int) $code === 200 ? NationalCadastre::read($content, $identifier) : null;
-        if ($features === null) {
-            return $this->group('cadastre', array(), false, true);
+        $key = 'national-cadastre-'.$identifier;
+        $features = jCache::get($key);
+        if (!is_array($features)) {
+            list($content, , $code) = Proxy::getRemoteData(NationalCadastre::url($identifier), array('method' => 'GET'));
+            $features = (int) $code === 200 ? NationalCadastre::read($content, $identifier) : null;
+            if ($features === null) {
+                return $this->group('cadastre', array(), false, true);
+            }
+            jCache::set($key, $features, self::CADASTRE_LIFETIME);
         }
 
         return $features ? $this->group('cadastre', $features) : null;

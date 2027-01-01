@@ -4,6 +4,7 @@ use Lizmap\Commands\AlertsSend;
 use Lizmap\Commands\CreateRepository;
 use Lizmap\Commands\DbMigrateLog;
 use Lizmap\Commands\DbMigrateUsers;
+use Lizmap\Commands\ModulesClean;
 use Lizmap\Commands\ProjectLoad;
 use Lizmap\Commands\WMTSCacheClean;
 use Lizmap\Commands\WMTSCapabilities;
@@ -16,6 +17,7 @@ if (isset($application)) {
     $application->add(new ProjectLoad());
 
     $application->add(new AlertsSend());
+    $application->add(new ModulesClean());
 
     $application->add(new WMTSCapabilities());
     $application->add(new WMTSSeed());

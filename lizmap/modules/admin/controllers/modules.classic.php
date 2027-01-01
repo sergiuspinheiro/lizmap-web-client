@@ -295,7 +295,7 @@ class modulesCtrl extends jController
         if ($module === 'locationPlan') {
             $tpl->assign('sheetsJson', json_encode($this->sheetsOptions(), JSON_UNESCAPED_UNICODE));
             $tpl->assign('modelsUrl', jApp::urlBasePath().'assets/location-plans/');
-            $tpl->assign('register', (new PlanStore(jApp::tempPath('locationplans/'), jApp::varPath('location-plans/')))->state());
+            $tpl->assign('register', PlanStore::ofSite()->state());
             $tpl->assign('serverTime', date(jLocale::get('view~locationplan.date.format')));
             $tpl->assign('timezone', date_default_timezone_get());
         }

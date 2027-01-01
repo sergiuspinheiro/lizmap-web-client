@@ -9,7 +9,9 @@ CREATE TABLE IF NOT EXISTS lizmap_participation(
   opens date,
   closes date,
   published integer NOT NULL DEFAULT 0,
-  created timestamp NOT NULL
+  created timestamp NOT NULL,
+  retention integer,
+  private_retention integer
 );
 
 CREATE TABLE IF NOT EXISTS lizmap_contribution(

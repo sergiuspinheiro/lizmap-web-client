@@ -967,6 +967,32 @@ class ModulesConfig
     }
 
     /**
+     * Remove a deleted account from the users of the modules. The only user of
+     * a module stays: without anybody chosen, everybody could use it.
+     *
+     * @param string $login
+     */
+    public function removeUser($login): void
+    {
+        $saved = $this->read()['modulesUsers'] ?? array();
+        $changes = array();
+        foreach (array_keys($saved) as $module) {
+            $allowed = $this->allowed($module);
+            $users = array_values(array_diff($allowed['users'], array($login)));
+            if (count($users) < count($allowed['users']) && ($users || $allowed['groups'])) {
+                $changes[$module] = implode(',', $users);
+            }
+        }
+        if (!$changes) {
+            return;
+        }
+        $ini = new IniModifier($this->path);
+        $ini->setValues($changes, 'modulesUsers');
+        $ini->save();
+        unset(self::$cache[$this->path]);
+    }
+
+    /**
      * Write the settings of a module in each map.
      *
      * @param IniModifier                          $ini

@@ -36,7 +36,7 @@
         <p id="participation-hint" class="form-text">{@view~default.participation.text.help@}</p>
         <details class="alert-privacy" open><summary>{@view~default.alerts.privacy@}</summary>
           {foreach $privacy as $paragraph}<p>{$paragraph|eschtml}</p>{/foreach}
-          <p>{@view~default.participation.privacy.data@}</p>
+          <p>{@view~default.participation.privacy.data@} {$retention|eschtml}</p>
         </details>
         <label class="form-check"><input class="form-check-input" type="checkbox" name="read" required> {@view~default.participation.read@}</label>
         <button type="submit" class="btn btn-primary">{@view~default.participation.send@}</button>

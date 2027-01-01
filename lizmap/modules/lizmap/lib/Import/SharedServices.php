@@ -149,6 +149,28 @@ class SharedServices
     }
 
     /**
+     * Remove a deleted account from the users of the services. The only user of
+     * a service stays: without anybody, the service would not be valid.
+     *
+     * @param string $login
+     */
+    public function removeUser($login): void
+    {
+        $services = $this->all();
+        $changed = false;
+        foreach ($services as $i => $service) {
+            $users = array_values(array_diff($service['users'], array($login)));
+            if (count($users) < count($service['users']) && ($users || $service['groups'])) {
+                $services[$i]['users'] = $users;
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            $this->write($services);
+        }
+    }
+
+    /**
      * Keep the result of the last test of a service.
      *
      * @param string $id     the service id

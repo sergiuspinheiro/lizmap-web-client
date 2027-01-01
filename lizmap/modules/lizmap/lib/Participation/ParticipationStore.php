@@ -13,6 +13,7 @@
 
 namespace Lizmap\Participation;
 
+use Lizmap\App\DataCleaner;
 use Lizmap\App\ModuleProjects;
 use Lizmap\App\ModulesConfig;
 use Lizmap\Project\Project;
@@ -110,7 +111,8 @@ class ParticipationStore
      * Create or change a participation.
      *
      * @param null|object $participation null for a new one
-     * @param array       $values        title, intro, categories, privacy, opens, closes, published and map (repository/project)
+     * @param array       $values        title, intro, categories, privacy, opens, closes, retention, privateRetention,
+     *                                   published and map (repository/project)
      *
      * @return null|int the identifier, null when the values are not valid
      */
@@ -129,7 +131,10 @@ class ParticipationStore
         $record->categories = implode("\n", Contribution::categories($values['categories']));
         $record->opens = self::day($values['opens']);
         $record->closes = self::day($values['closes']);
-        if ($record->title === '' || ($record->opens && $record->closes && $record->closes < $record->opens)) {
+        $record->retention = Retention::months($values['retention']);
+        $record->privateRetention = Retention::months($values['privateRetention']);
+        if ($record->title === '' || ($record->opens && $record->closes && $record->closes < $record->opens)
+            || self::retentionError($participation ? self::get($participation->id) : null, $values) !== null) {
             return null;
         }
         // The visitors must be told what is done with the personal data
@@ -145,6 +150,65 @@ class ParticipationStore
         }
 
         return (int) $record->id;
+    }
+
+    /**
+     * What prevents to save the time the contributions are kept.
+     *
+     * @param null|object $participation the participation saved, null for a new one
+     * @param array       $values        closes, retention and privateRetention
+     *
+     * @return null|string nolastday or past
+     */
+    public static function retentionError($participation, array $values): ?string
+    {
+        $closes = self::day($values['closes']);
+        $retention = Retention::months($values['retention']);
+        $privateRetention = Retention::months($values['privateRetention']);
+        // The other fields can be changed after the contributions were deleted
+        if ($participation && $participation->closes === $closes && Retention::months($participation->retention) === $retention
+            && Retention::months($participation->privateRetention) === $privateRetention) {
+            return null;
+        }
+
+        return Retention::error($closes, $retention, $privateRetention, date('Y-m-d'));
+    }
+
+    /**
+     * Delete the contributions, or only what is not public, when the time chosen is over.
+     *
+     * @param string $today as Y-m-d
+     *
+     * @return int the number of contributions deleted or without their original text any more
+     */
+    public static function clean($today): int
+    {
+        $db = \jDb::getConnection(self::PROFILE);
+        if (!DataCleaner::hasTable($db, 'lizmap_participation')) {
+            return 0;
+        }
+        self::ensureInstalled();
+        $count = 0;
+        foreach (self::all() as $participation) {
+            $where = ' WHERE participation = '.(int) $participation->id;
+            $table = $db->prefixTable('lizmap_contribution');
+            $deleted = 0;
+            if (Retention::isOver($participation->closes, $participation->retention, $today)) {
+                $deleted = (int) $db->exec('DELETE FROM '.$table.$where);
+            } elseif (Retention::isOver($participation->closes, $participation->privateRetention, $today)) {
+                $approved = $db->quote(Contribution::APPROVED);
+                $deleted = (int) $db->exec('DELETE FROM '.$table.$where.' AND status <> '.$approved)
+                    // Still different from the published text: the page goes on telling that it was edited
+                    + (int) $db->exec('UPDATE '.$table.' SET text = \'\''.$where.' AND status = '.$approved
+                        .' AND published_text IS NOT NULL AND text <> \'\'');
+            }
+            if ($deleted) {
+                \jLog::log('Participation '.$participation->id.', end of the time chosen: '.$deleted.' contributions cleaned', 'lizmapadmin');
+            }
+            $count += $deleted;
+        }
+
+        return $count;
     }
 
     /**
@@ -253,7 +317,7 @@ class ParticipationStore
      */
     public static function ensureInstalled(): void
     {
-        $flag = \jApp::tempPath('lizmap_participation.created');
+        $flag = \jApp::tempPath('lizmap_participation2.created');
         if (file_exists($flag)) {
             return;
         }
@@ -262,6 +326,7 @@ class ParticipationStore
         if (file_exists($file)) {
             $db->tools()->execSQLScript($file);
         }
+        self::addColumns($db);
 
         $rights = \jDao::get('jacl2db~jacl2subject', 'jacl2_profile');
         if (!$rights->get(self::RIGHT)) {
@@ -271,5 +336,22 @@ class ParticipationStore
             }
         }
         file_put_contents($flag, '1');
+    }
+
+    /**
+     * Add the columns of this version to the table of a previous one.
+     *
+     * @param \jDbConnection $db
+     */
+    protected static function addColumns($db): void
+    {
+        $table = $db->prefixTable('lizmap_participation');
+        foreach (array('retention', 'private_retention') as $column) {
+            if ($db->dbms !== 'sqlite') {
+                $db->exec('ALTER TABLE '.$table.' ADD COLUMN IF NOT EXISTS '.$column.' integer');
+            } elseif (!in_array($column, array_column($db->query('PRAGMA table_info('.$table.')')->fetchAll(), 'name'), true)) {
+                $db->exec('ALTER TABLE '.$table.' ADD COLUMN '.$column.' integer');
+            }
+        }
     }
 }
