@@ -196,3 +196,24 @@ export function visibleLegend(state) {
 export function format(text, ...values) {
     return text.replace(/%(\d)/g, (match, i) => values[i - 1] ?? match);
 }
+
+/** A name of a file alone looks like the name of a site */
+const FILE = /^[^/]+\.(pdf|docx?|xlsx?|pptx?|odt|ods|zip|jpe?g|png)$/i;
+
+/**
+ * The address of a web page as the server accepts it, from what was written or pasted
+ * @param {string} text - the text, "https://" can be missing
+ * @returns {?string} the address, null when it is not the one of a web page
+ */
+export function webAddress(text) {
+    let url = text.trim();
+    // The name of a site has a dot: "www.example.org/page"
+    if (/^[^\s/:@?#]+\.[^\s/:@?#.]{2,}(:\d+)?([/?#]|$)/.test(url) && !FILE.test(url)) {
+        url = `https://${url}`;
+    }
+    if (!/^https?:\/\/[^\s/"<>]+([/?#].*)?$/i.test(url)) {
+        return null;
+    }
+    url = url.replace(/[\s"<>]/g, encodeURIComponent);
+    return url.length > 2000 ? null : url;
+}

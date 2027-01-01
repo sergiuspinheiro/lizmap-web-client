@@ -24,13 +24,14 @@ class storyCtrl extends jController
     /** The texts used by the script of the editor */
     protected const EDITOR_TEXTS = array(
         'save', 'saving', 'saved', 'unsaved', 'error', 'error.session', 'error.conflict', 'error.content',
-        'error.right', 'title.label', 'summary', 'summary.help', 'credits', 'credits.help', 'published', 'published.help', 'preview', 'delete', 'delete.confirm',
-        'steps', 'step', 'step.untitled', 'step.add', 'step.up', 'step.down', 'step.delete', 'step.delete.confirm',
+        'error.right', 'error.link', 'optional', 'length', 'title.label', 'title.help', 'summary', 'summary.help', 'credits', 'credits.help', 'published', 'published.help', 'draft.help', 'preview', 'delete', 'delete.confirm',
+        'steps', 'steps.none', 'step', 'step.untitled', 'step.add', 'step.up', 'step.down', 'step.delete', 'step.delete.confirm',
         'step.title', 'step.title.help', 'step.text', 'step.text.help', 'step.note', 'step.note.help', 'step.source', 'step.source.help',
-        'step.link.label', 'step.link.help', 'step.link.url',
-        'image', 'image.add', 'image.alt', 'image.alt.help', 'image.remove', 'image.error',
+        'step.link', 'step.link.help', 'step.link.url', 'step.link.url.help', 'step.link.url.example', 'step.link.url.error',
+        'step.link.label', 'step.link.label.help', 'step.link.label.example', 'step.link.preview', 'step.link.missing',
+        'image', 'image.add', 'image.add.help', 'image.alt', 'image.alt.help', 'image.remove', 'image.error',
         'map', 'map.choose', 'map.none', 'map.unknown', 'map.legend', 'map.capture', 'map.captured', 'map.nocapture',
-        'map.show', 'map.empty', 'map.previous', 'map.loading', 'map.error',
+        'map.show', 'map.view.set', 'map.view.unset', 'map.go', 'map.empty', 'map.previous', 'map.loading', 'map.error',
     );
 
     /**

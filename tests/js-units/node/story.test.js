@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 
-import { applyLayers, format, mapStep, moveItem, parseView, visibleLegend, writeView } from 'assets/src/modules/Story.js';
+import { applyLayers, format, mapStep, moveItem, parseView, visibleLegend, webAddress, writeView } from 'assets/src/modules/Story.js';
 
 describe('Story', function () {
 
@@ -21,6 +21,23 @@ describe('Story', function () {
     it('format', function () {
         expect(format('%1 of %2', 1, 4)).to.equal('1 of 4');
         expect(format('100% of %1', '$&')).to.equal('100% of $&');
+    });
+
+    it('webAddress: completes what is pasted', function () {
+        expect(webAddress(' https://example.org/a?b=1&c=2#d ')).to.equal('https://example.org/a?b=1&c=2#d');
+        expect(webAddress('HTTP://example.org')).to.equal('HTTP://example.org');
+        expect(webAddress('www.example.org/law.pdf')).to.equal('https://www.example.org/law.pdf');
+        expect(webAddress('example.org:8080?a=1')).to.equal('https://example.org:8080?a=1');
+        expect(webAddress('https://example.org/my "law".pdf')).to.equal('https://example.org/my%20%22law%22.pdf');
+    });
+
+    it('webAddress: refuses what is not a web page', function () {
+        for (const text of [
+            '', 'The regulation', 'https://The regulation', 'https://', 'regulation.pdf', 'C:\\law.pdf', 'file:///C:/law.pdf',
+            'someone@example.org', 'mailto:someone@example.org', 'javascript:alert(1)', '/index.php', 'https://a.org/' + 'a'.repeat(2000),
+        ]) {
+            expect(webAddress(text), text).to.equal(null);
+        }
     });
 
     it('parseView', function () {
