@@ -17,6 +17,8 @@
 
 namespace Lizmap\Request;
 
+use Lizmap\Project\Project;
+
 class PlaceSearchRequest extends OverlayRequest
 {
     /** Search of parcels: only with a number */
@@ -134,6 +136,90 @@ class PlaceSearchRequest extends OverlayRequest
         }
 
         return implode($kind === self::PARCELS ? ' · ' : ', ', $values);
+    }
+
+    /**
+     * The request of a layer.
+     *
+     * @param Project $project
+     * @param string  $name    the name of the layer
+     *
+     * @return null|self null when the project has not this layer
+     */
+    public static function ofLayer($project, $name): ?self
+    {
+        $layer = $name !== '' ? $project->findLayerByName($name) : null;
+        if (!$layer) {
+            return null;
+        }
+
+        return new self($project, array(
+            'SERVICE' => 'WFS',
+            'VERSION' => '1.0.0',
+            'REQUEST' => 'GetFeature',
+            'TYPENAME' => str_replace(' ', '_', empty($layer->shortname) ? $layer->name : $layer->shortname),
+            'OUTPUTFORMAT' => 'GeoJSON',
+        ), \lizmap::getServices());
+    }
+
+    /**
+     * The fields which can be searched, with an example of their values.
+     *
+     * @return null|list<array{name: string, alias: string, example: string}> null when the layer cannot be searched
+     */
+    public function examples(): ?array
+    {
+        if ($this->openLayer() !== 'ok') {
+            return null;
+        }
+        $fields = $this->publishedFields();
+        $cnx = $this->qgisLayer->getDatasourceConnection();
+        $where = $fields ? $this->getWhereClause($cnx, $this->parameters()) : false;
+        if ($where === false) {
+            return null;
+        }
+        $columns = array_map(static fn ($field) => $cnx->encloseName($field['name']), $fields);
+        // The first features: a field is often empty in some of them
+        $sql = 'SELECT '.implode(', ', $columns).' FROM '.$this->datasource->table.$where.' LIMIT 20';
+        $records = self::withTimeout($cnx, static fn () => $cnx->query($sql)->fetchAll());
+        $examples = array();
+        foreach ($fields as $field) {
+            $example = '';
+            foreach ($records as $record) {
+                $value = trim((string) ($record->{$field['name']} ?? ''));
+                if ($value !== '') {
+                    $example = mb_strimwidth($value, 0, 40, '…');
+
+                    break;
+                }
+            }
+            $examples[] = array('name' => $field['name'], 'alias' => $field['alias'], 'example' => $example);
+        }
+
+        return $examples;
+    }
+
+    /**
+     * A point in the first feature of the layer, to try what is done with a parcel.
+     *
+     * @return null|array GeoJSON in EPSG:4326, null when the layer has no feature or cannot be read
+     */
+    public function firstPoint(): ?array
+    {
+        if ($this->openLayer() !== 'ok') {
+            return null;
+        }
+        $cnx = $this->qgisLayer->getDatasourceConnection();
+        $where = $this->getWhereClause($cnx, $this->parameters());
+        if ($where === false) {
+            return null;
+        }
+        $geometry = $cnx->encloseName($this->datasource->geocol);
+        $sql = 'SELECT ST_AsGeoJSON(ST_Transform(ST_PointOnSurface('.$geometry.'), 4326), 7) AS geojson FROM '.$this->datasource->table.$where
+            .' AND '.$geometry.' IS NOT NULL AND NOT ST_IsEmpty('.$geometry.') LIMIT 1';
+        $record = self::withTimeout($cnx, static fn () => $cnx->query($sql)->fetch());
+
+        return $record && $record->geojson ? json_decode($record->geojson, true) : null;
     }
 
     /**

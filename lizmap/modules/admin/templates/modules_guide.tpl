@@ -1,59 +1,91 @@
-<h1>{@admin~modules_guide.title@}</h1>
-<p class="lead">{@admin~modules_guide.lead@}</p>
+{jmessage_bootstrap}
+
 <p><a href="{jurl 'admin~modules:index'}">{@admin~modules_guide.back@}</a></p>
 
 <div class="guide">
   <nav class="guide-modules" aria-label="{@admin~modules_guide.modules@}">
+    {foreach $groups as $group => $modules}
+    <h2>{jlocale 'admin~modules_guide.group.'.$group}</h2>
     <ul>
     {foreach $modules as $name => $module}
       <li><a href="{jurl 'admin~modules:guide', array('name' => $name)}"{if $name == $current} aria-current="page"{/if}>{$module['label']|eschtml}
-        <span class="guide-state guide-{$module['state']}">{if $module['state'] == 'on'}{@admin~modules_guide.state.on@}{elseif $module['state'] == 'off'}{@admin~modules_guide.state.off@}{else}{@admin~modules_guide.state.incomplete@}{/if}</span></a></li>
+        <span class="guide-state guide-{$module['state']}">{jlocale 'admin~modules_guide.state.'.$module['state']}</span></a></li>
     {/foreach}
     </ul>
+    {/foreach}
   </nav>
 
   <article class="guide-module">
-    <h2>{$modules[$current]['label']|eschtml}</h2>
-    {if $modules[$current]['state'] == 'off' || count($modules[$current]['missing'])}
-    <div class="guide-missing">
-      {if $modules[$current]['state'] == 'off'}<p>{@admin~modules_guide.missing.off@}</p>{/if}
-      {if count($modules[$current]['missing'])}
-      <p><strong>{@admin~modules_guide.missing@}</strong></p>
-      <ul>{foreach $modules[$current]['missing'] as $text}<li>{$text|eschtml}</li>{/foreach}</ul>
-      {/if}
-    </div>
-    {/if}
-
-    <h3>{@admin~modules_guide.result@}</h3>
-    <p>{jlocale 'admin~modules_guide.'.$current.'.result'}</p>
+    <h1>{$label|eschtml}</h1>
+    <p class="lead">{jlocale 'admin~modules_guide.'.$current.'.result'}</p>
+    <p><strong>{@admin~modules_guide.where@}:</strong> {jlocale 'admin~modules_guide.'.$current.'.where'}</p>
     {if $example}
-    <figure><a href="{$example}" target="_blank"><img src="{$example}" alt="" loading="lazy"></a>
-      <figcaption>{@admin~modules_guide.example@}</figcaption></figure>
+    <details class="guide-example"><summary>{@admin~modules_guide.example@}</summary>
+      <a href="{$example}" target="_blank"><img src="{$example}" alt="" loading="lazy"></a></details>
     {/if}
 
-    <h3>{@admin~modules_guide.where@}</h3>
-    <p>{jlocale 'admin~modules_guide.'.$current.'.where'}</p>
+    <h2>{@admin~modules_guide.steps@}</h2>
+    <ol class="guide-steps">
+    {foreach $steps as $step}
+      <li class="guide-step guide-step-{$step['state']}">
+        <div>
+          <strong>{$step['text']|eschtml}</strong>
+          <div class="guide-step-info"><span class="guide-state">{jlocale 'admin~modules_guide.step.'.$step['state']}</span> · {jlocale 'admin~modules_guide.place.'.$step['place']}</div>
+          {if $step['how'] !== ''}<details><summary>{@admin~modules_guide.step.how@}</summary><p>{$step['how']|eschtml}</p></details>{/if}
+        </div>
+        {if $step['url'] !== ''}<a class="btn btn-sm {if $step['state'] == 'todo'}btn-primary{else}btn-outline-secondary{/if}" href="{$step['url']|eschtml}">{jlocale 'admin~modules_guide.step.'.$step['button']}<span class="visually-hidden">: {$step['text']|eschtml}</span></a>{/if}
+      </li>
+    {/foreach}
+    </ol>
 
-    <h3>{@admin~modules_guide.steps@}</h3>
-    <ol class="guide-steps">{locale_items 'admin~modules_guide.'.$current.'.steps'}</ol>
-    <p class="guide-links">
-      <a class="btn btn-primary" href="{jurl 'admin~modules:index'}#module-{$current}">{@admin~modules_guide.settings@}</a>
-      {if $page}<a class="btn btn-outline-secondary" href="{$page|eschtml}">{if $current == 'alerts'}{@admin~modules_guide.page.alerts@}{elseif $current == 'participation'}{@admin~modules_guide.page.participation@}{elseif $current == 'documents'}{@admin~modules_guide.page.documents@}{else}{@admin~modules_guide.page.stories@}{/if}</a>{/if}
-    </p>
+    {if $canUpdate}
+    {form $form, 'admin~modules:save', array('name' => $current), 'htmlbootstrap'}
+    {if $withSettings}
+    <section id="options">
+      <h2>{@admin~modules_guide.options@}</h2>
+      {include 'admin~modules_settings'}
+    </section>
+    {/if}
+    <section id="access">
+      <h2>{@admin~modules_guide.access@}</h2>
+      {include 'admin~modules_projects'}
+      {include 'admin~modules_table'}
+    </section>
+    <div class="form-actions">{formsubmit '_submit'}</div>
+    {/form}
+    {include 'admin~modules_script'}
+    {/if}
 
     {if $withCheck}
     <section id="check">
-      <h3>{@admin~modules_guide.check@}</h3>
+      <h2>{@admin~modules_guide.check@}</h2>
       <p>{@admin~modules_guide.check.lead@}</p>
       {if !count($maps)}<p class="guide-missing">{@admin~modules_guide.check.nomap@}</p>{else}
+      <p><a class="btn btn-primary" href="{jurl 'admin~modules:guide', array('name' => $current, 'check' => 'all')}#check">{@admin~modules_guide.check.all@}</a></p>
+      {if $checks !== null}
+      {if !count($checks)}<p class="guide-missing">{@admin~modules_guide.check.all.none@}</p>{else}
+      <table class="table guide-layers">
+        <thead><tr><th>{@admin~modules_guide.check.map@}</th><th>{@admin~modules_guide.check.state@}</th><th>{@admin~modules_guide.check.fix@}</th></tr></thead>
+        <tbody>
+        {foreach $checks as $row}
+          <tr>
+            <th scope="row">{$row['title']|eschtml}</th>
+            <td><span class="guide-state guide-{$row['status']}">{jlocale 'admin~modules_guide.status.'.$row['status']}</span></td>
+            <td>{if $row['text'] !== ''}<p>{$row['text']|eschtml}</p>{/if}{if $row['url'] !== ''}<a href="{$row['url']|eschtml}">{@admin~modules_guide.check.detail@}<span class="visually-hidden">: {$row['title']|eschtml}</span></a>{/if}</td>
+          </tr>
+        {/foreach}
+        </tbody>
+      </table>
+      {/if}
+      {/if}
       <form method="get" action="{jurl 'admin~modules:guide'}#check" class="guide-check">
         <input type="hidden" name="name" value="{$current}">
-        <label for="guide-map">{@admin~modules_guide.check.map@}</label>
+        <label for="guide-map">{@admin~modules_guide.check.one@}</label>
         <select id="guide-map" name="map" class="form-select" required>
           <option value=""></option>
           {foreach $maps as $key => $title}<option value="{$key|eschtml}"{if $key == $map} selected{/if}>{$title|eschtml}</option>{/foreach}
         </select>
-        <button type="submit" class="btn btn-primary">{@admin~modules_guide.check.button@}</button>
+        <button type="submit" class="btn btn-outline-secondary">{@admin~modules_guide.check.button@}</button>
       </form>
       {/if}
       {if $check}
@@ -85,7 +117,7 @@
     </section>
     {/if}
 
-    <h3>{@admin~modules_guide.tips@}</h3>
+    <h2>{@admin~modules_guide.tips@}</h2>
     <ul>{locale_items 'admin~modules_guide.'.$current.'.tips'}</ul>
   </article>
 </div>

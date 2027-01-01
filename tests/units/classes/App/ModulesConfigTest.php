@@ -395,11 +395,11 @@ class ModulesConfigTest extends TestCase
     {
         $config = $this->config();
         $this->assertFalse($config->isEnabledFor('locationPlan', 'pdm', 'obidos', true));
-        $this->assertEquals(array('parcels' => '', 'crs' => 'EPSG:3763'), $config->locationPlanConfig());
+        $this->assertEquals(array('parcels' => '', 'sheets' => '', 'organisation' => '', 'notice' => '', 'crs' => 'EPSG:3763'), $config->locationPlanConfig());
 
-        $this->assertEquals(array(), $config->save(array('provider' => 'ollama', 'modules' => array('locationPlan' => true), 'projects' => array('locationPlan' => 'pdm/obidos'), 'locationPlanParcels' => ' Cadastro predial ', 'locationPlanCrs' => 'epsg:5015')));
+        $this->assertEquals(array(), $config->save(array('provider' => 'ollama', 'modules' => array('locationPlan' => true), 'projects' => array('locationPlan' => 'pdm/obidos'), 'locationPlanParcels' => ' Cadastro predial ', 'locationPlanCrs' => 'epsg:5015', 'locationPlanOrganisation' => 'Município de "Óbidos"', 'locationPlanNotice' => "Nota\nlegal.")));
         $this->assertTrue($config->isEnabledFor('locationPlan', 'pdm', 'obidos', false));
-        $this->assertEquals(array('parcels' => 'Cadastro predial', 'crs' => 'EPSG:5015'), $config->locationPlanConfig());
+        $this->assertEquals(array('parcels' => 'Cadastro predial', 'sheets' => '', 'organisation' => 'Município de “Óbidos”', 'notice' => 'Nota legal.', 'crs' => 'EPSG:5015'), $config->locationPlanConfig());
         $this->assertEquals('Cadastro predial', $config->formValues()['locationPlanParcels']);
 
         // A scale is not true in degrees nor in the projection of the web maps
@@ -407,6 +407,114 @@ class ModulesConfigTest extends TestCase
             $this->assertEquals(array('locationPlanCrs'), $config->save(array('provider' => 'ollama', 'locationPlanCrs' => $crs)));
         }
         $this->assertEquals(array('locationPlanParcels'), $config->save(array('provider' => 'ollama', 'locationPlanParcels' => 'a"b')));
+    }
+
+    public function testSettingsOfAMap(): void
+    {
+        $save = fn (array $maps) => $this->config()->save(array(
+            'provider' => 'ollama',
+            'placeSearch' => array('parcels' => 'Cadastro', 'parcelsFields' => 'artigo', 'addresses' => 'Moradas', 'addressesFields' => 'rua', 'cadastre' => true),
+            'maps' => $maps,
+        ));
+        $this->assertSame(array(), $save(array(
+            'placeSearch' => '{"pdm/obidos [2024]":{"parcels":"Prédios","parcelsFields":"art, freguesia","addresses":"","addressesFields":""}}',
+            'locationPlan' => '{"pdm/gaeiras":{"planParcels":"Artigos"}}',
+        )));
+        $config = $this->config();
+        $this->assertSame(array('pdm/obidos [2024]', 'pdm/gaeiras'), array_keys($config->maps()));
+        $ofMap = $config->placeSearchConfig('pdm/obidos [2024]');
+        $this->assertSame(array('Prédios', array('art', 'freguesia'), '', true), array($ofMap['parcels'], $ofMap['parcelsFields'], $ofMap['addresses'], $ofMap['cadastre']));
+        // The other maps have the common settings
+        $this->assertSame($config->placeSearchConfig(), $config->placeSearchConfig('pdm/gaeiras'));
+        // The location plan has its own layer, or the one of the search box
+        $this->assertSame('Artigos', $config->locationPlanConfig('pdm/gaeiras')['parcels']);
+        $this->assertSame('Prédios', $config->locationPlanConfig('pdm/obidos [2024]')['parcels']);
+        $this->assertSame('Cadastro', $config->locationPlanConfig()['parcels']);
+        $this->assertSame('', $config->formValues()['locationPlanParcels']);
+
+        foreach (array('{', '{"obidos":{"parcels":""}}', '{"pdm/obidos":{"parcels":"Prédios","parcelsFields":""}}', '{"pdm/obidos":{"parcels":"a\\"b","parcelsFields":"c"}}') as $wrong) {
+            $this->assertSame(array('placeSearchMaps'), $save(array('placeSearch' => $wrong)), $wrong);
+        }
+        // Sent again as they are
+        $values = $config->formValues();
+        $save(array('placeSearch' => $values['placeSearchMaps'], 'locationPlan' => $values['locationPlanMaps']));
+        $this->assertSame($config->maps(), $this->config()->maps());
+        $save(array());
+        $this->assertSame(array(), $this->config()->maps());
+    }
+
+    public function testSaveASingleModule(): void
+    {
+        $this->config()->save(array(
+            'provider' => 'ollama', 'model' => 'gemma3:4b', 'modules' => array('overlay' => true), 'projects' => array('overlay' => 'pdm/obidos'),
+            'locationPlanParcels' => 'Cadastro', 'quotaSize' => '30',
+        ));
+
+        $data = array('provider' => 'wrong', 'modules' => array('placeSearch' => true), 'projects' => array('placeSearch' => 'pdm/obidos', 'overlay' => ''),
+            'placeSearch' => array('parcels' => 'Cadastro', 'parcelsFields' => 'artigo'), 'locationPlanCrs' => 'EPSG:4326');
+        $this->assertSame(array(), $this->config()->save($data, ModulesConfig::controls('placeSearch')));
+        $config = $this->config();
+        $this->assertTrue($config->isEnabled('placeSearch'));
+        $this->assertSame('Cadastro', $config->placeSearchConfig()['parcels']);
+        // The other modules stay as they were, whatever is sent
+        $this->assertTrue($config->isEnabled('overlay'));
+        $this->assertSame(array('pdm/obidos'), $config->projects('overlay'));
+        $this->assertSame('Cadastro', $config->locationPlanConfig()['parcels']);
+        $this->assertSame('gemma3:4b', $config->aiConfig()['model']);
+        $this->assertSame('30', $config->importConfig()['quotaSize']);
+
+        // Its own errors are given
+        $this->assertSame(array('locationPlanCrs'), $this->config()->save($data, ModulesConfig::controls('locationPlan')));
+
+        // Who can use the modules, without their settings
+        $this->assertSame(array(), $this->config()->save(array('modules' => array('aiAssistant' => true)) + $data, ModulesConfig::controls(null)));
+        $config = $this->config();
+        $this->assertFalse($config->isEnabled('overlay'));
+        $this->assertTrue($config->isEnabledFor('aiAssistant', null, null, false));
+        $this->assertSame('ollama', $config->aiConfig()['provider']);
+        $this->assertSame('Cadastro', $config->placeSearchConfig()['parcels']);
+    }
+
+    public function testView3dFolders(): void
+    {
+        $folders = array();
+        foreach (array('a', 'b') as $name) {
+            $folders[] = $folder = sys_get_temp_dir().'/view3d-'.$name.uniqid();
+            mkdir($folder);
+            file_put_contents($folder.'/info.json', '{"crs": "EPSG:3763", "proj4": "+proj=tmerc", "extent": [0, 0, 1, 1]}');
+            touch($folder.'/terrain.tif');
+        }
+        $save = fn (string $others) => $this->config()->save(array('provider' => 'ollama', 'view3dFolder' => $folders[0], 'view3dOtherFolders' => $others));
+
+        try {
+            $this->assertSame(array(), $save("\n ".$folders[1]." \r\n"));
+            $this->assertSame($folders, $this->config()->view3dFolders());
+            $this->assertSame($folders[1], $this->config()->formValues()['view3dOtherFolders']);
+            $this->assertSame(array('view3dOtherFolders'), $save($folders[1]."\n/none"));
+            $this->assertSame(array(), $save(''));
+            $this->assertSame(array($folders[0]), $this->config()->view3dFolders());
+        } finally {
+            array_map(array('jFile', 'removeDir'), $folders);
+        }
+    }
+
+    public function testView3dFolderNotReadableAnyMore(): void
+    {
+        $folder = sys_get_temp_dir().'/view3d-'.uniqid();
+        mkdir($folder);
+        file_put_contents($folder.'/info.json', '{"crs": "EPSG:3763", "proj4": "+proj=tmerc", "extent": [0, 0, 1, 1]}');
+        touch($folder.'/terrain.tif');
+        $save = fn (string $view3dFolder, bool $overlay) => $this->config()->save(array('provider' => 'ollama', 'view3dFolder' => $view3dFolder, 'modules' => array('overlay' => $overlay)));
+        $this->assertSame(array(), $save($folder, true));
+        unlink($folder.'/terrain.tif');
+        unlink($folder.'/info.json');
+        rmdir($folder);
+
+        // The other modules can still be saved
+        $this->assertSame(array(), $save($folder, false));
+        $this->assertFalse($this->config()->isEnabled('overlay'));
+        $this->assertSame($folder, $this->config()->view3dFolder());
+        $this->assertSame(array('view3dFolder'), $save($folder.'-other', false));
     }
 
     public function testPlaceSearch(): void

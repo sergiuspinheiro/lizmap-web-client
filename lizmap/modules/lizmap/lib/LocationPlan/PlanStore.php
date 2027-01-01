@@ -42,14 +42,31 @@ class PlanStore
      * Keep a new plan and give it the next number of the year. A number is
      * never given twice, even when the plan is not finished.
      *
-     * @param string $owner the session of the user: nobody else can read the plan
-     * @param array  $plan  the data of the plan
+     * @param string      $owner  the session of the user: nobody else can read the plan
+     * @param array       $plan   the data of the plan
+     * @param null|string $number the text in place of the number, for a test: it takes no number
      *
      * @return array{id: string, number: string} the id of the plan and its number, e.g. 2026/00012
      */
-    public function create($owner, array $plan): array
+    public function create($owner, array $plan, $number = null): array
     {
         $this->cleanup();
+        $number ??= $this->nextNumber();
+        $id = bin2hex(random_bytes(16));
+        self::makeDir($this->tempDir.$id);
+        $plan = array('owner' => hash('sha256', (string) $owner), 'number' => $number) + $plan;
+        if (file_put_contents($this->tempDir.$id.'/plan.json', (string) json_encode($plan)) === false) {
+            throw new \RuntimeException('The location plan cannot be saved in '.$this->tempDir);
+        }
+
+        return array('id' => $id, 'number' => $number);
+    }
+
+    /**
+     * @return string the next number of the year, e.g. 2026/00012
+     */
+    protected function nextNumber(): string
+    {
         $year = date('Y');
         $count = $this->withLock(function () use ($year) {
             $file = $this->registerDir.'counter-'.$year;
@@ -61,15 +78,39 @@ class PlanStore
 
             return $count;
         });
-        $number = sprintf('%s/%05d', $year, $count);
-        $id = bin2hex(random_bytes(16));
-        self::makeDir($this->tempDir.$id);
-        $plan = array('owner' => hash('sha256', (string) $owner), 'number' => $number) + $plan;
-        if (file_put_contents($this->tempDir.$id.'/plan.json', (string) json_encode($plan)) === false) {
-            throw new \RuntimeException('The location plan cannot be saved in '.$this->tempDir);
-        }
 
-        return array('id' => $id, 'number' => $number);
+        return sprintf('%s/%05d', $year, $count);
+    }
+
+    /**
+     * The state of the register, for the administration.
+     *
+     * @return array{writable: bool, years: array<string, int>} can a document be registered, and the number of documents registered by year, the last one first
+     */
+    public function state(): array
+    {
+        $years = array();
+        foreach (glob($this->registerDir.'register-*.csv') ?: array() as $file) {
+            // Without the names of the columns
+            $years[substr(basename($file, '.csv'), 9)] = max(0, count(file($file, FILE_SKIP_EMPTY_LINES) ?: array()) - 1);
+        }
+        krsort($years);
+
+        return array('writable' => is_dir($this->registerDir) ? is_writable($this->registerDir) : is_writable(dirname($this->registerDir)), 'years' => $years);
+    }
+
+    /**
+     * The register of a year.
+     *
+     * @param string $year
+     *
+     * @return null|string the path of the CSV file, null when there is none
+     */
+    public function registerPath($year): ?string
+    {
+        $path = $this->registerDir.'register-'.$year.'.csv';
+
+        return preg_match('/^\d{4}$/', (string) $year) && is_file($path) ? $path : null;
     }
 
     /**
@@ -118,13 +159,13 @@ class PlanStore
     /**
      * The document of a plan: made and registered the first time, then the same file.
      *
-     * @param string   $id    the id of a plan already read
-     * @param array    $entry the line of the register, by column
-     * @param callable $make  gives the content of the document
+     * @param string     $id    the id of a plan already read
+     * @param null|array $entry the line of the register, by column, null for a test, which is not registered
+     * @param callable   $make  gives the content of the document
      *
      * @return string the path of the document
      */
-    public function document($id, array $entry, callable $make): string
+    public function document($id, ?array $entry, callable $make): string
     {
         $path = $this->tempDir.$id.'/document.pdf';
         if (is_file($path)) {
@@ -135,7 +176,9 @@ class PlanStore
         return $this->withLock(function () use ($path, $content, $entry) {
             if (!is_file($path)) {
                 $this->save($path, $content);
-                $this->register($entry + array('sha256' => hash('sha256', $content)));
+                if ($entry !== null) {
+                    $this->register($entry + array('sha256' => hash('sha256', $content)));
+                }
             }
 
             return $path;

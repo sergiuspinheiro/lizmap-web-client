@@ -44,6 +44,16 @@ class ModulesConfig
     /** CRS of the location plans: PT-TM06/ETRS89, the one of the official maps of mainland Portugal */
     public const DEFAULT_LOCATION_PLAN_CRS = 'EPSG:3763';
 
+    /** The settings of the modules, apart from who can use them: the controls of the form of the administration */
+    public const SETTINGS = array(
+        'userFiles' => array('quotaSize', 'quotaLayers'),
+        'isochrones' => array('isochronesProvider', 'isochronesUrl', 'isochronesApiKey', 'isochronesRemoveApiKey'),
+        'placeSearch' => array('placeSearchParcels', 'placeSearchParcelsFields', 'placeSearchAddresses', 'placeSearchAddressesFields', 'placeSearchMaps', 'placeSearchCadastre'),
+        'locationPlan' => array('locationPlanParcels', 'locationPlanMaps', 'locationPlanOrganisation', 'locationPlanNotice', 'locationPlanCrs'),
+        'view3d' => array('view3dFolder', 'view3dOtherFolders'),
+        'aiAssistant' => array('provider', 'model', 'searchModel', 'url', 'apiKey', 'removeApiKey', 'sendStatistics', 'maxFeatures', 'sendFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay'),
+    );
+
     /** Settings of the AI assistant editable in the administration */
     public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay');
 
@@ -559,16 +569,55 @@ class ModulesConfig
     }
 
     /**
+     * The folders of the elevation data of the other areas.
+     *
+     * @return string[]
+     */
+    public function view3dOtherFolders(): array
+    {
+        return array_values(array_filter(explode('|', (string) ($this->read()['view3d']['otherFolders'] ?? '')), 'strlen'));
+    }
+
+    /**
+     * All the folders of elevation data: each map uses the one covering it, see MapArea.
+     *
+     * @return string[]
+     */
+    public function view3dFolders(): array
+    {
+        return array_values(array_unique(array_filter(array_merge(array($this->view3dFolder()), $this->view3dOtherFolders()), 'strlen')));
+    }
+
+    /**
+     * The settings chosen for a single map.
+     *
+     * @return array<string, array<string, string>> by repository/project, the keys are the ones of ModuleMaps::KEYS
+     */
+    public function maps(): array
+    {
+        return ModuleMaps::read($this->read());
+    }
+
+    /**
      * Settings of the location plans.
      *
-     * @return array{parcels: string, crs: string} the name of the layer of the parcels, and the CRS of the plans, in meters
+     * @param null|string $map the map, as repository/project, or null for the settings common to all the maps
+     *
+     * @return array{parcels: string, sheets: string, organisation: string, notice: string, crs: string}
+     *                                                                                                   the name of the layer of the parcels, by default the one of the search box,
+     *                                                                                                   the sheets chosen in this map (see SheetChoice), the name of the entity and the legal
+     *                                                                                                   notice, empty for the usual ones, and the CRS of the plans, in meters
      */
-    public function locationPlanConfig(): array
+    public function locationPlanConfig($map = null): array
     {
         $saved = $this->read()['locationPlan'] ?? array();
+        $ofMap = $map === null ? array() : ($this->maps()[$map] ?? array());
 
         return array(
-            'parcels' => (string) ($saved['parcels'] ?? ''),
+            'parcels' => (string) (($ofMap['planParcels'] ?? '') ?: ($saved['parcels'] ?? '') ?: $this->placeSearchConfig($map)['parcels']),
+            'sheets' => (string) ($ofMap['planSheets'] ?? ''),
+            'organisation' => (string) ($saved['organisation'] ?? ''),
+            'notice' => (string) ($saved['notice'] ?? ''),
             'crs' => (string) (($saved['crs'] ?? '') ?: self::DEFAULT_LOCATION_PLAN_CRS),
         );
     }
@@ -576,12 +625,14 @@ class ModulesConfig
     /**
      * Settings of the search box of the map.
      *
+     * @param null|string $map the map, as repository/project, or null for the settings common to all the maps
+     *
      * @return array{parcels: string, parcelsFields: string[], addresses: string, addressesFields: string[], cadastre: bool}
      *                                                                                                                       the names of the layers and of the fields searched, and the use of the national cadastre
      */
-    public function placeSearchConfig(): array
+    public function placeSearchConfig($map = null): array
     {
-        $saved = $this->read()['placeSearch'] ?? array();
+        $saved = ($map === null ? array() : ($this->maps()[$map] ?? array())) + ($this->read()['placeSearch'] ?? array());
 
         return array(
             'parcels' => (string) ($saved['parcels'] ?? ''),
@@ -642,12 +693,17 @@ class ModulesConfig
             'simultaneousRequests' => (string) $this->simultaneousRequests(),
             'requestsPerDay' => (string) $this->requestsPerDay(),
             'view3dFolder' => $this->view3dFolder(),
-            'locationPlanParcels' => $locationPlan['parcels'],
+            'view3dOtherFolders' => implode("\n", $this->view3dOtherFolders()),
+            'locationPlanParcels' => (string) ($this->read()['locationPlan']['parcels'] ?? ''),
+            'locationPlanMaps' => ModuleMaps::toJson('locationPlan', $this->maps()),
+            'locationPlanOrganisation' => $locationPlan['organisation'],
+            'locationPlanNotice' => $locationPlan['notice'],
             'locationPlanCrs' => $locationPlan['crs'],
             'placeSearchParcels' => $placeSearch['parcels'],
             'placeSearchParcelsFields' => implode(', ', $placeSearch['parcelsFields']),
             'placeSearchAddresses' => $placeSearch['addresses'],
             'placeSearchAddressesFields' => implode(', ', $placeSearch['addressesFields']),
+            'placeSearchMaps' => ModuleMaps::toJson('placeSearch', $this->maps()),
             'placeSearchCadastre' => $placeSearch['cadastre'] ? 'on' : 'off',
             'isochronesProvider' => $isochrones['provider'],
             'isochronesUrl' => $isochrones['url'],
@@ -657,21 +713,46 @@ class ModulesConfig
     }
 
     /**
+     * The controls of the form of the administration saved together.
+     *
+     * @param null|string $module one of MODULES, or null for who can use each module and where
+     *
+     * @return string[]
+     */
+    public static function controls($module): array
+    {
+        $controls = self::SETTINGS[$module] ?? array();
+        foreach ($module === null ? self::MODULES : array($module) as $name) {
+            array_push($controls, $name, $name.'Projects', $name.'Groups', $name.'Users');
+            if (!in_array($name, self::ALWAYS_CONNECTED_MODULES, true)) {
+                $controls[] = $name.'Connected';
+            }
+        }
+
+        return $controls;
+    }
+
+    /**
      * Check and save the settings of the administration.
      *
-     * @param array $data the form data: modules (bool by module), connectedOnly,
-     *                    projects, groups and users by module, ai settings,
-     *                    apiKey (empty to keep the current one), removeApiKey,
-     *                    isochrones (provider, url, apiKey and removeApiKey),
-     *                    view3dFolder, locationPlanParcels, locationPlanCrs,
-     *                    placeSearch (parcels, parcelsFields, addresses,
-     *                    addressesFields and cadastre),
-     *                    quotaSize and quotaLayers
+     * @param array         $data     the form data: modules (bool by module), connectedOnly,
+     *                                projects, groups and users by module, ai settings,
+     *                                apiKey (empty to keep the current one), removeApiKey,
+     *                                isochrones (provider, url, apiKey and removeApiKey),
+     *                                view3dFolder, view3dOtherFolders (one by line), locationPlanParcels, locationPlanCrs,
+     *                                locationPlanOrganisation, locationPlanNotice,
+     *                                maps (by module, JSON of ModuleMaps),
+     *                                placeSearch (parcels, parcelsFields, addresses,
+     *                                addressesFields and cadastre),
+     *                                quotaSize and quotaLayers
+     * @param null|string[] $controls what is checked and saved, from controls(), by default everything:
+     *                                the rest of the data is ignored and stays as it is in the file
      *
      * @return string[] the errors, the settings are saved when there is none
      */
-    public function save(array $data): array
+    public function save(array $data, ?array $controls = null): array
     {
+        $isSaved = static fn ($control) => $controls === null || in_array($control, $controls, true);
         $errors = array();
         $modules = array();
         $connectedOnly = array();
@@ -735,13 +816,33 @@ class ModulesConfig
             $errors[] = 'isochronesApiKey';
         }
         $folder = trim((string) ($data['view3dFolder'] ?? ''));
-        if ($folder !== '' && (preg_match('/["\x00-\x1f]/', $folder) || (new ElevationData($folder))->info() === null)) {
+        // The folder already saved is kept when its data cannot be read any more, e.g. a
+        // disk not mounted: it must not prevent from saving the other modules
+        if ($folder !== '' && (preg_match('/["\x00-\x1f]/', $folder)
+            || ($folder !== $this->view3dFolder() && (new ElevationData($folder))->info() === null))) {
             $errors[] = 'view3dFolder';
+        }
+        $otherFolders = array_values(array_filter(array_map('trim', explode("\n", (string) ($data['view3dOtherFolders'] ?? ''))), 'strlen'));
+        foreach ($otherFolders as $other) {
+            if (preg_match('/["|\x00-\x1f]/', $other)
+                || (!in_array($other, $this->view3dOtherFolders(), true) && (new ElevationData($other))->info() === null)) {
+                $errors[] = 'view3dOtherFolders';
+
+                break;
+            }
         }
         $locationPlan = array(
             'parcels' => trim((string) ($data['locationPlanParcels'] ?? '')),
             'crs' => strtoupper(trim((string) ($data['locationPlanCrs'] ?? ''))),
         );
+        foreach (array('organisation' => 200, 'notice' => 1500) as $key => $length) {
+            // On one line, without the quotes which cannot be in the configuration file
+            $text = trim((string) preg_replace('/[\s\p{C}]+/u', ' ', (string) ($data['locationPlan'.ucfirst($key)] ?? '')));
+            $locationPlan[$key] = str_replace('"', '”', (string) preg_replace('/"([^"]*)"/', '“$1”', $text));
+            if (mb_strlen($text) > $length) {
+                $errors[] = 'locationPlan'.ucfirst($key);
+            }
+        }
         if (mb_strlen($locationPlan['parcels']) > 200 || preg_match('/["\x00-\x1f]/', $locationPlan['parcels'])) {
             $errors[] = 'locationPlanParcels';
         }
@@ -762,6 +863,13 @@ class ModulesConfig
                 $errors[] = 'placeSearch'.ucfirst($kind).'Fields';
             }
         }
+        $maps = array();
+        foreach (array_keys(ModuleMaps::KEYS) as $module) {
+            $maps[$module] = ModuleMaps::parse($module, $data['maps'][$module] ?? '');
+            if ($maps[$module] === null) {
+                $errors[] = $module.'Maps';
+            }
+        }
         $numbers = array(
             'maxFeatures' => array(1, 100000),
             'maxRows' => array(1, 2000),
@@ -780,10 +888,12 @@ class ModulesConfig
             }
             $values[$key] = $value;
         }
+        $errors = array_values(array_filter($errors, $isSaved));
         if ($errors) {
             return $errors;
         }
 
+        $quotas = array('quotaSize' => $values['quotaSize'], 'quotaLayers' => $values['quotaLayers']);
         $current = $this->read()['lizmapAi'] ?? array();
         // A new provider or URL would receive the saved key: it must be given again
         $sameEndpoint = self::endpoint(array('provider' => $provider, 'url' => $url))
@@ -822,20 +932,62 @@ class ModulesConfig
             @chmod($this->path, 0640);
         }
         $ini = new IniModifier($this->path);
-        $ini->setValues($modules, 'modules');
-        $ini->setValues($connectedOnly, 'modulesConnectedOnly');
-        $ini->setValues($projects, 'modulesProjects');
-        $ini->setValues($groups, 'modulesGroups');
-        $ini->setValues($users, 'modulesUsers');
-        $ini->setValues($ai, 'lizmapAi');
-        $ini->setValues($isochrones, 'isochrones');
-        $ini->setValue('folder', $folder, 'view3d');
-        $ini->setValues($locationPlan, 'locationPlan');
-        $ini->setValues($placeSearch, 'placeSearch');
-        $ini->setValues(array('quotaSize' => $values['quotaSize'], 'quotaLayers' => $values['quotaLayers']), 'catalogImport');
+        foreach (array('modules' => $modules, 'modulesConnectedOnly' => $connectedOnly, 'modulesProjects' => $projects, 'modulesGroups' => $groups, 'modulesUsers' => $users) as $section => $values) {
+            $ini->setValues(array_filter($values, $isSaved, ARRAY_FILTER_USE_KEY), $section);
+        }
+        if ($isSaved('provider')) {
+            $ini->setValues($ai, 'lizmapAi');
+        } elseif ($isSaved('aiAssistant')) {
+            $ini->setValue('allowAnonymous', $ai['allowAnonymous'], 'lizmapAi');
+        }
+        if ($isSaved('isochronesProvider')) {
+            $ini->setValues($isochrones, 'isochrones');
+        }
+        if ($isSaved('view3dFolder')) {
+            $ini->setValues(array('folder' => $folder, 'otherFolders' => implode('|', $otherFolders)), 'view3d');
+        }
+        if ($isSaved('locationPlanParcels')) {
+            $ini->setValues($locationPlan, 'locationPlan');
+        }
+        if ($isSaved('placeSearchParcels')) {
+            $ini->setValues($placeSearch, 'placeSearch');
+        }
+        foreach ($maps as $module => $settings) {
+            if ($isSaved($module.'Maps')) {
+                self::setMaps($ini, $module, $settings, array_keys($this->maps()));
+            }
+        }
+        if ($isSaved('quotaSize')) {
+            $ini->setValues($quotas, 'catalogImport');
+        }
         $ini->save();
         unset(self::$cache[$this->path]);
 
         return array();
+    }
+
+    /**
+     * Write the settings of a module in each map.
+     *
+     * @param IniModifier                          $ini
+     * @param string                               $module   a module of ModuleMaps::KEYS
+     * @param array<string, array<string, string>> $settings by repository/project
+     * @param string[]                             $saved    the maps which have settings now
+     */
+    protected static function setMaps($ini, $module, array $settings, array $saved): void
+    {
+        foreach (array_unique(array_merge($saved, array_keys($settings))) as $map) {
+            $section = ModuleMaps::section($map);
+            foreach (array_keys(ModuleMaps::KEYS[$module]) as $key) {
+                if (isset($settings[$map][$key])) {
+                    $ini->setValue($key, $settings[$map][$key], $section);
+                } else {
+                    $ini->removeValue($key, $section);
+                }
+            }
+            if (!$ini->getValues($section)) {
+                $ini->removeSection($section);
+            }
+        }
     }
 }

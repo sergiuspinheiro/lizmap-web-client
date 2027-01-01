@@ -14,6 +14,7 @@
 use Lizmap\App\HttpStatus;
 use Lizmap\App\ModulesConfig;
 use Lizmap\View3d\ElevationData;
+use Lizmap\View3d\MapArea;
 
 class view3dCtrl extends jController
 {
@@ -116,9 +117,8 @@ class view3dCtrl extends jController
         }
         // The parts are read at the same time: do not keep them waiting for the session
         session_write_close();
-        $data = new ElevationData($config->view3dFolder());
 
-        return $data->info() === null ? null : $data;
+        return MapArea::data($config->view3dFolders(), $project);
     }
 
     /**

@@ -26,6 +26,7 @@ use Lizmap\LocationPlan\PlanSheet;
 use Lizmap\LocationPlan\PlanStore;
 use Lizmap\Project\Project;
 use Lizmap\Request\OverlayRequest;
+use Lizmap\Request\PlaceSearchRequest;
 use Lizmap\Request\SiteInfo;
 use Lizmap\Request\WMSRequest;
 
@@ -52,6 +53,10 @@ class locationplanCtrl extends jController
      * Parameters (POST): repository, project, geometry (GeoJSON point or polygon
      * in EPSG:4326), applicant and purpose.
      *
+     * For an administrator, test=1 gives a document marked as a test, without
+     * number nor line in the register. The parcel is then optional, and the
+     * parameters sheets, parcels, organisation and notice replace what is saved.
+     *
      * @return jResponseJson
      */
     public function start()
@@ -62,12 +67,28 @@ class locationplanCtrl extends jController
         if (is_array($project)) {
             return $this->error($rep, $project['error'][0], $project['error'][1]);
         }
+        $isTest = $this->isTest();
         $projectConfig = $project->getUpdatedConfig();
-        $sheets = PlanSheet::fromTemplates($projectConfig->printTemplates ?? array());
+        $config = (new ModulesConfig())->locationPlanConfig($project->getRepositoryKey().'/'.$project->getKey());
+        if ($isTest) {
+            $config = array(
+                'sheets' => (string) $this->param('sheets', $config['sheets']),
+                'parcels' => (string) $this->param('parcels', $config['parcels']) ?: $config['parcels'],
+                'organisation' => $this->text('organisation', 200),
+                'notice' => $this->text('notice', 1500),
+            ) + $config;
+        }
+        $sheets = PlanSheet::fromTemplates($projectConfig->printTemplates ?? array(), $config['sheets']);
         if (!$sheets) {
             return $this->error($rep, 404, 'The project has no layout for the location plans');
         }
         $geometry = json_decode((string) $this->param('geometry'), true);
+        if ($isTest && $geometry === null) {
+            $geometry = $this->testPlace($project, $config['parcels']);
+            if (!$geometry) {
+                return $this->error($rep, 400, 'The project has no feature to try the plan', 'place');
+            }
+        }
         if (!is_array($geometry) || !in_array($geometry['type'] ?? null, array('Point', 'Polygon', 'MultiPolygon'), true)
             || !is_array($geometry['coordinates'] ?? null)
             || OverlayRequest::countPositions(array($geometry)) > OverlayRequest::MAX_POSITIONS) {
@@ -80,7 +101,6 @@ class locationplanCtrl extends jController
         $owner = session_id();
         session_write_close();
 
-        $config = (new ModulesConfig())->locationPlanConfig();
         // The layer of the parcels locates the parcel, it is not a constraint
         $layers = array_values(array_filter(SiteInfo::layers($projectConfig->layers), static function ($layer) use ($config) {
             return $layer['name'] !== $config['parcels'];
@@ -132,7 +152,10 @@ class locationplanCtrl extends jController
             'project' => $project->getKey(),
             'login' => (string) $login,
             'date' => date(jLocale::get('view~locationplan.date.format')),
-            'organisation' => (string) lizmap::getServices()->appName,
+            'organisation' => $config['organisation'] ?: (string) lizmap::getServices()->appName,
+            'notice' => $config['notice'],
+            'test' => $isTest,
+            'choice' => $config['sheets'],
             'map' => strip_tags($project->getTitle()),
             'applicant' => $this->text('applicant'),
             'purpose' => $this->text('purpose'),
@@ -146,7 +169,7 @@ class locationplanCtrl extends jController
         );
 
         try {
-            $created = $this->store()->create($owner, $plan);
+            $created = $this->store()->create($owner, $plan, $isTest ? jLocale::get('view~locationplan.test') : null);
         } catch (RuntimeException $e) {
             jLog::logEx($e, 'error');
 
@@ -193,7 +216,7 @@ class locationplanCtrl extends jController
         }
         // The layout must still be one of the layouts of the user
         $sheet = null;
-        foreach (PlanSheet::fromTemplates($project->getUpdatedConfig()->printTemplates ?? array()) as $candidate) {
+        foreach (PlanSheet::fromTemplates($project->getUpdatedConfig()->printTemplates ?? array(), $plan['choice'] ?? '') as $candidate) {
             if ($candidate->layout() === $plan['sheets'][$index]['layout']) {
                 $sheet = $candidate;
             }
@@ -208,7 +231,7 @@ class locationplanCtrl extends jController
         $separator = jLocale::get('view~locationplan.decimal.separator');
         $parameters = $sheet->printParameters($plan['extent'], $plan['wkt'], $scale, $plan['crs'], array(
             'titulo' => $plan['sheets'][$index]['title'],
-            'numero' => jLocale::get('view~locationplan.label.number', $plan['number']),
+            'numero' => !empty($plan['test']) ? $plan['number'] : jLocale::get('view~locationplan.label.number', $plan['number']),
             'data' => $plan['date'],
             'mapa' => $plan['map'],
             'entidade' => $plan['organisation'],
@@ -217,7 +240,7 @@ class locationplanCtrl extends jController
                 ? jLocale::get('view~locationplan.label.area', number_format($plan['area'], 0, $separator, "\u{a0}")) : '',
             'requerente' => $plan['applicant'] !== '' ? jLocale::get('view~locationplan.label.applicant', $plan['applicant']) : '',
             'finalidade' => $plan['purpose'] !== '' ? jLocale::get('view~locationplan.label.purpose', $plan['purpose']) : '',
-            'nota' => jLocale::get('view~locationplan.warning'),
+            'nota' => ($plan['notice'] ?? '') ?: jLocale::get('view~locationplan.warning'),
         ));
         $result = (new WMSRequest($project, $parameters, lizmap::getServices()))->process();
         $content = (string) $result->data;
@@ -272,7 +295,7 @@ class locationplanCtrl extends jController
         set_time_limit(120);
 
         try {
-            $path = $store->document($id, array(
+            $path = $store->document($id, !empty($plan['test']) ? null : array(
                 'number' => $plan['number'],
                 'date' => date('c'),
                 'repository' => $plan['repository'],
@@ -376,6 +399,40 @@ class locationplanCtrl extends jController
     }
 
     /**
+     * Is it a test asked by an administrator.
+     */
+    protected function isTest(): bool
+    {
+        return (string) $this->param('test') === '1' && jAcl2::check('lizmap.admin.services.update');
+    }
+
+    /**
+     * A place to try the plan: the first parcel, or the first feature of a layer of the report.
+     *
+     * @param Project $project
+     * @param string  $parcels the name of the layer of the parcels
+     *
+     * @return null|array GeoJSON point
+     */
+    protected function testPlace($project, $parcels)
+    {
+        foreach (array_merge(array($parcels), array_column(SiteInfo::layers($project->getUpdatedConfig()->layers), 'name')) as $name) {
+            try {
+                $request = PlaceSearchRequest::ofLayer($project, $name);
+                $point = $request ? $request->firstPoint() : null;
+            } catch (Exception $e) {
+                jLog::logEx($e, 'error');
+                $point = null;
+            }
+            if ($point) {
+                return $point;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The connection of the first PostgreSQL layer: PostGIS computes the areas.
      *
      * @param Project      $project
@@ -420,16 +477,17 @@ class locationplanCtrl extends jController
     /**
      * A short text typed by the user, on one line.
      *
-     * @param string $name the name of the parameter
+     * @param string $name   the name of the parameter
+     * @param int    $length its maximum length
      */
-    protected function text($name): string
+    protected function text($name, $length = self::MAX_TEXT): string
     {
         $text = (string) $this->param($name, '');
         if (!mb_check_encoding($text, 'UTF-8')) {
             return '';
         }
 
-        return mb_substr(trim((string) preg_replace('/[\s\p{C}]+/u', ' ', $text)), 0, self::MAX_TEXT);
+        return mb_substr(trim((string) preg_replace('/[\s\p{C}]+/u', ' ', $text)), 0, $length);
     }
 
     /**
@@ -442,7 +500,8 @@ class locationplanCtrl extends jController
     {
         $repository = (string) $this->param('repository');
         $projectKey = (string) $this->param('project');
-        if (!(new ModulesConfig())->isEnabledFor('locationPlan', $repository, $projectKey, jAuth::isConnected())) {
+        // A test is done before the module is enabled or given to the map
+        if (!$this->isTest() && !(new ModulesConfig())->isEnabledFor('locationPlan', $repository, $projectKey, jAuth::isConnected())) {
             return array('error' => array(404, 'The location plan is not enabled'));
         }
         if (!$this->request->isPostMethod()) {

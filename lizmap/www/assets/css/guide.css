@@ -44,30 +44,90 @@
 }
 
 .guide-module h2 {
+  margin-top: 2rem;
+}
+
+.guide-modules h2 {
+  margin: 1.25rem 0 0.25rem;
+  padding-left: 0.6rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.guide-modules h2:first-child {
   margin-top: 0;
 }
 
-.guide-module h3 {
-  margin-top: 1.75rem;
+.guide-module h1 {
+  margin-top: 0;
 }
 
-.guide-module figure {
-  margin: 1rem 0;
+.guide-example summary,
+.guide-step summary {
+  color: #24566f;
+  cursor: pointer;
 }
 
-.guide-module figure img {
+.guide-example img {
   max-width: 100%;
   height: auto;
+  margin-top: 0.5rem;
   border: 1px solid #c9d2d9;
   border-radius: 4px;
 }
 
-.guide-module figcaption {
-  color: #52606b;
+/* What to do: the state, the text and the link of each step */
+.guide-steps {
+  padding: 0;
+  list-style: none;
 }
 
-.guide-steps li {
-  margin-bottom: 0.5rem;
+.guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid #dee2e6;
+}
+
+.guide-step > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.guide-step::before {
+  flex: 0 0 1.25rem;
+  color: #52606b;
+  content: "○";
+  font-weight: 700;
+  text-align: center;
+}
+
+.guide-step-done::before {
+  color: #1b6b35;
+  content: "✓";
+}
+
+.guide-step-todo::before {
+  color: #a3211a;
+  content: "!";
+}
+
+.guide-step-done .guide-state {
+  color: #1b6b35;
+}
+
+.guide-step-todo .guide-state {
+  color: #a3211a;
+}
+
+.guide-step-info {
+  color: #52606b;
+  font-size: 0.9em;
+}
+
+.guide-step details p {
+  margin: 0.35rem 0 0;
 }
 
 .guide-links {
@@ -188,7 +248,120 @@
 
 /* Not under the fixed header of the administration */
 #check,
-tr[id^="module-"],
-h2[id^="settings-"] {
+#access,
+#options,
+#view3d-prepare,
+#view3d-maps,
+[id^="jforms_admin_modules_"] {
   scroll-margin-top: 90px;
+}
+
+/* The access to a single module: a line by choice, as the page is narrow */
+.guide .modules-table,
+.guide .modules-table tbody,
+.guide .modules-table tr,
+.guide .modules-table td {
+  display: block;
+  width: auto;
+}
+
+.guide .modules-table thead {
+  display: none;
+}
+
+.guide .modules-table input[type="checkbox"] {
+  margin-right: 0.5rem;
+}
+
+.guide .modules-table td[data-label]::before {
+  content: attr(data-label);
+  display: block;
+  color: #52606b;
+  font-size: 0.9em;
+}
+
+.guide-module .form-container {
+  max-width: none;
+  padding: 0;
+}
+
+/* The layers and the fields of a module, chosen in the lists of a map */
+.module-layers-kind {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+}
+
+.module-layers fieldset {
+  margin-top: 0.75rem;
+}
+
+.module-layers legend {
+  font-size: 1rem;
+}
+
+.module-layers .form-text {
+  margin-top: 0;
+}
+
+.module-layers-map,
+.module-layers-try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.module-layers-map select,
+.module-layers-try input {
+  flex: 1;
+  width: auto;
+  min-width: 12rem;
+}
+
+.view3d-found {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0 0;
+}
+
+.view3d-found dd {
+  margin: 0;
+}
+
+#view3d-prepare label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+#view3d-prepare pre {
+  padding: 0.75rem;
+  background: #f4f6f7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.module-sheets-list {
+  padding: 0;
+  list-style: none;
+}
+
+.module-sheets-item {
+  padding: 0.5rem 0;
+  border-top: 1px solid #dee2e6;
+}
+
+.module-sheets-item .module-layers-try {
+  margin: 0.25rem 0;
+}
+
+/* On a phone, the chosen module comes before the list */
+@media (width <= 767px) {
+  .guide-modules {
+    order: 1;
+    max-width: none;
+  }
 }

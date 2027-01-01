@@ -24,11 +24,12 @@ use Lizmap\Project\Project;
 use Lizmap\Request\SiteInfo;
 use Lizmap\Routing\IsochroneService;
 use Lizmap\View3d\ElevationData;
+use Lizmap\View3d\MapArea;
 
 class ModuleCheck
 {
     /** The modules whose result depends on the layers of the map */
-    public const MODULES = array('overlay', 'neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'chartFilter');
+    public const MODULES = array('overlay', 'neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'chartFilter', 'view3d');
 
     /** The module works, or uses the layer */
     public const OK = 'ok';
@@ -50,7 +51,7 @@ class ModuleCheck
      *
      * @param string $module one of ModulesConfig::MODULES
      *
-     * @return list<string> the missing settings: projects, overlay, catalog, assistant, collections, isochrones, view3d, ai, sender, sources, privacy
+     * @return list<string> the missing settings: projects, overlay, catalog, assistant, collections, isochrones, view3d, sheets, ai, sender, sources, privacy
      */
     public static function missingSettings($module, ModulesConfig $config): array
     {
@@ -75,8 +76,11 @@ class ModuleCheck
         if ($module === 'isochrones' && !(new IsochroneService($config->isochronesConfig()))->isConfigured()) {
             $missing[] = 'isochrones';
         }
-        if ($module === 'view3d' && (new ElevationData($config->view3dFolder()))->info() === null) {
+        if ($module === 'view3d' && !array_filter($config->view3dFolders(), static fn ($folder) => (new ElevationData($folder))->info() !== null)) {
             $missing[] = 'view3d';
+        }
+        if ($module === 'locationPlan' && $config->isEnabled('locationPlan') && !self::hasSheets($config)) {
+            $missing[] = 'sheets';
         }
         if ($module === 'aiAssistant') {
             // Enabled or not, is the service set
@@ -104,6 +108,98 @@ class ModuleCheck
     }
 
     /**
+     * The settings a module can work without, but which make it more useful.
+     *
+     * @param string $module one of ModulesConfig::MODULES
+     *
+     * @return list<string> the settings: searched, parcels
+     */
+    public static function optionalSettings($module, ModulesConfig $config): array
+    {
+        if (!in_array($module, array('placeSearch', 'locationPlan'), true)) {
+            return array();
+        }
+        // Chosen for all the maps or for one of them
+        foreach (array_merge(array(null), array_keys($config->maps())) as $map) {
+            $settings = $module === 'locationPlan' ? $config->locationPlanConfig($map) : $config->placeSearchConfig($map);
+            if ($settings['parcels'] !== '' || ($settings['addresses'] ?? '') !== '') {
+                return array();
+            }
+        }
+
+        return array($module === 'locationPlan' ? 'parcels' : 'searched');
+    }
+
+    /**
+     * Has one of the maps of the location plans its sheets.
+     */
+    protected static function hasSheets(ModulesConfig $config): bool
+    {
+        foreach ($config->projects('locationPlan') ?? array_keys(ModuleProjects::titles()) as $map) {
+            list($repository, $projectKey) = explode('/', $map, 2);
+
+            try {
+                $project = \lizmap::getProject($repository.'~'.$projectKey);
+                if ($project && PlanSheet::fromTemplates($project->getUpdatedConfig()->printTemplates ?? array(), $config->locationPlanConfig($map)['sheets'])) {
+                    return true;
+                }
+            } catch (\Exception $e) {
+                // A map which cannot be read has no sheet
+                continue;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The external search of a map that the single search box cannot use: with
+     * it, the map keeps its own search box. The same rule is in UnifiedSearch.js.
+     *
+     * @param iterable $searches the searches of the configuration of the map
+     *
+     * @return string the name of its service, empty when there is none
+     */
+    public static function otherGeocoder($searches): string
+    {
+        foreach ($searches as $search) {
+            $search = (object) $search;
+            if (($search->type ?? '') === 'externalSearch' && ($search->service ?? '') !== 'nominatim') {
+                return (string) ($search->service ?? '');
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * The result of a check in a line.
+     *
+     * @param array{notes: list<array{status: string, key: string, value: string}>, layers: list<array{title: string, name: string, status: string, reasons: list<string>}>} $check from project()
+     *
+     * @return array{status: string, note: null|array{status: string, key: string, value: string}, ready: int, layers: int}
+     *                                                                                                                      OK, ADVICE or ERROR, the first note with this status, the number of layers used and of layers checked
+     */
+    public static function summary(array $check): array
+    {
+        $ready = count(array_filter($check['layers'], static fn ($layer) => in_array($layer['status'], array(self::OK, self::ADVICE), true)));
+        $status = self::OK;
+        foreach (array(self::ERROR, self::ADVICE) as $level) {
+            foreach ($check['notes'] as $note) {
+                if ($note['status'] === $level) {
+                    return array('status' => $level, 'note' => $note, 'ready' => $ready, 'layers' => count($check['layers']));
+                }
+            }
+        }
+        // A layer not used does not stop the module
+        if (array_diff(array_column($check['layers'], 'status'), array(self::OK, self::IGNORED))) {
+            $status = self::ADVICE;
+        }
+
+        return array('status' => $status, 'note' => null, 'ready' => $ready, 'layers' => count($check['layers']));
+    }
+
+    /**
      * Check a map for a module.
      *
      * @param string $module one of MODULES
@@ -115,6 +211,7 @@ class ModuleCheck
     {
         $notes = array();
         $layers = array();
+        $map = $project->getRepositoryKey().'/'.$project->getKey();
         if (!$config->isInProject($module, $project->getRepositoryKey(), $project->getKey())) {
             $notes[] = self::note(self::ERROR, 'hidden');
         }
@@ -126,8 +223,19 @@ class ModuleCheck
             return array('notes' => $notes, 'layers' => $layers);
         }
 
+        if ($module === 'view3d') {
+            $info = MapArea::data($config->view3dFolders(), $project)?->info();
+            $notes[] = $info ? self::note(self::OK, 'covered', $info['source']) : self::note(self::ERROR, 'notcovered');
+
+            return array('notes' => $notes, 'layers' => $layers);
+        }
+
         if ($module === 'placeSearch') {
-            $settings = $config->placeSearchConfig();
+            $geocoder = self::otherGeocoder($project->getUpdatedConfig()->options->searches ?? array());
+            if ($geocoder !== '') {
+                $notes[] = self::note(self::ERROR, 'geocoder', $geocoder);
+            }
+            $settings = $config->placeSearchConfig($map);
             foreach (array('parcels', 'addresses') as $kind) {
                 $notes[] = self::searchedLayer($project, $kind, $settings[$kind], $settings[$kind.'Fields']);
             }
@@ -136,7 +244,7 @@ class ModuleCheck
         }
 
         $options = $project->getUpdatedConfig();
-        $parcels = $module === 'locationPlan' ? $config->locationPlanConfig()['parcels'] : '';
+        $parcels = $module === 'locationPlan' ? $config->locationPlanConfig($map)['parcels'] : '';
         foreach ($options->layers as $name => $layer) {
             if (($layer->type ?? '') !== 'layer' || (string) $name === $parcels) {
                 continue;
@@ -161,7 +269,7 @@ class ModuleCheck
             $notes[] = self::note(self::ADVICE, 'nosearch');
         }
         if ($module === 'locationPlan') {
-            $sheets = array_map(static fn ($sheet) => $sheet->title(), PlanSheet::fromTemplates($options->printTemplates ?? array()));
+            $sheets = array_map(static fn ($sheet) => $sheet->title(), PlanSheet::fromTemplates($options->printTemplates ?? array(), $config->locationPlanConfig($map)['sheets']));
             $notes[] = $sheets ? self::note(self::OK, 'sheets', implode(', ', $sheets)) : self::note(self::ERROR, 'nosheets');
             if ($parcels === '') {
                 $notes[] = self::note(self::ADVICE, 'noparcels');
@@ -236,7 +344,7 @@ class ModuleCheck
      *
      * @return array{popup: bool, wfs: bool, postgres: bool, table: bool, key: bool, fields: bool, abstract: bool}
      */
-    protected static function facts(Project $project, $name, $config): array
+    public static function facts(Project $project, $name, $config): array
     {
         $layer = $project->getLayer($config->id ?? '');
         $isPostgres = $layer instanceof \qgisVectorLayer && $layer->getProvider() === 'postgres';

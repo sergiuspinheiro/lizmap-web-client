@@ -372,8 +372,11 @@
     <input ref="view3dFolder" type="string" maxlength="300">
         <label locale="admin~modules.view3dFolder.label"/>
         <help locale="admin~modules.view3dFolder.help"/>
-        <alert type="invalid" locale="admin~modules.view3dFolder.invalid"/>
     </input>
+    <textarea ref="view3dOtherFolders" rows="3" maxlength="2000">
+        <label locale="admin~modules.view3dOtherFolders.label"/>
+        <help locale="admin~modules.view3dOtherFolders.help"/>
+    </textarea>
 
     <!-- search box of the map -->
     <input ref="placeSearchParcels" type="string" maxlength="200">
@@ -394,6 +397,9 @@
         <help locale="admin~modules.placeSearchAddressesFields.help"/>
         <alert type="invalid" locale="admin~modules.placeSearchAddressesFields.invalid"/>
     </input>
+    <input ref="placeSearchMaps" type="string">
+        <label locale="admin~modules.layers.maps"/>
+    </input>
     <checkbox ref="placeSearchCadastre" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.placeSearchCadastre.label"/>
         <help locale="admin~modules.placeSearchCadastre.help"/>
@@ -404,6 +410,17 @@
         <label locale="admin~modules.locationPlanParcels.label"/>
         <help locale="admin~modules.locationPlanParcels.help"/>
     </input>
+    <input ref="locationPlanMaps" type="string">
+        <label locale="admin~modules.layers.maps"/>
+    </input>
+    <input ref="locationPlanOrganisation" type="string" maxlength="200">
+        <label locale="admin~modules.locationPlanOrganisation.label"/>
+        <help locale="admin~modules.locationPlanOrganisation.help"/>
+    </input>
+    <textarea ref="locationPlanNotice" rows="4" maxlength="1500">
+        <label locale="admin~modules.locationPlanNotice.label"/>
+        <help locale="admin~modules.locationPlanNotice.help"/>
+    </textarea>
     <input ref="locationPlanCrs" type="string" maxlength="20">
         <label locale="admin~modules.locationPlanCrs.label"/>
         <help locale="admin~modules.locationPlanCrs.help"/>

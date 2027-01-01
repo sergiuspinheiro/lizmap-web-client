@@ -2,6 +2,7 @@
 
 use Lizmap\App\ModulesConfig;
 use Lizmap\View3d\ElevationData;
+use Lizmap\View3d\MapArea;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -54,6 +55,44 @@ class ElevationDataTest extends TestCase
         mkdir($this->folder.'/buildings');
         $info = (new ElevationData($this->folder))->info();
         $this->assertSame(array(true, true, true), array($info['surface'], $info['points'], $info['buildings']));
+    }
+
+    public function testProblem(): void
+    {
+        $problem = fn ($folder) => (new ElevationData($folder))->problem();
+        $this->assertSame('', $problem($this->folder));
+        $this->assertSame('folder', $problem($this->folder.'/none'));
+        $this->writeInfo(array('crs' => 'x') + self::INFO);
+        $this->assertSame('invalid', $problem($this->folder));
+        unlink($this->folder.'/terrain.tif');
+        $this->assertSame('terrain', $problem($this->folder));
+        unlink($this->folder.'/info.json');
+        $this->assertSame('info', $problem($this->folder));
+    }
+
+    public function testDiagnosis(): void
+    {
+        $this->writeInfo(self::INFO + array('buildings' => 120));
+        mkdir($this->folder.'/buildings');
+        $diagnosis = (new ElevationData($this->folder))->diagnosis();
+        $this->assertSame(array('', 120, 36.0, false), array($diagnosis['problem'], $diagnosis['buildings'], $diagnosis['area'], $diagnosis['surface']));
+        $this->assertSame('folder', (new ElevationData('/none'))->diagnosis()['problem']);
+    }
+
+    public function testShareOfTheMap(): void
+    {
+        $info = (new ElevationData($this->folder))->info();
+        $options = fn (array $bbox, $ref = 'EPSG:3763', $proj4 = self::INFO['proj4']) => (object) array('bbox' => $bbox, 'projection' => (object) array('ref' => $ref, 'proj4' => $proj4));
+        // Half of the map is covered
+        $this->assertEqualsWithDelta(0.5, MapArea::share($info, $options(array('-97000', '-37000', '-85000', '-31000'))), 0.001);
+        $this->assertSame(0.0, MapArea::share($info, $options(array(0, 0, 1000, 1000))));
+        // Another coordinate system: around Óbidos, then Lisbon
+        $wgs84 = '+proj=longlat +datum=WGS84 +no_defs';
+        $this->assertGreaterThan(0.9, MapArea::share($info, $options(array(-9.17, 39.36, -9.15, 39.37), 'EPSG:4326', $wgs84)));
+        $this->assertSame(0.0, MapArea::share($info, $options(array(-9.2, 38.7, -9.1, 38.8), 'EPSG:4326', $wgs84)));
+        // Unknown: the 3D view stays
+        $this->assertGreaterThan(0, MapArea::share($info, $options(array())));
+        $this->assertGreaterThan(0, MapArea::share($info, $options(array(0, 0, 1, 1), 'EPSG:9999', '')));
     }
 
     public function testInfoNeedsValidData(): void
