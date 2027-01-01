@@ -66,7 +66,7 @@ input.btn.active {
 }
 
 .btn.btn-danger, .btn.btn-danger:focus {
-  background-color: #da4f49;
+  background-color: #c9302c;
   color: white;
 }
 
@@ -92,7 +92,7 @@ input.btn.active {
 }
 
 .btn.btn-danger:hover, .btn.btn-danger.active {
-  background-color: #da4f49;
+  background-color: #c9302c;
     filter:brightness(110%);
 }
 

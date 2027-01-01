@@ -20,7 +20,7 @@ class siteinfoCtrl extends jController
 {
     /** The texts used by the script of the page */
     protected const TEXTS = array(
-        'search.none', 'search.choose', 'search.error', 'locate.error', 'loading', 'place', 'applies',
+        'search.none', 'search.choose', 'search.error', 'locate.error', 'map.error', 'loading', 'place', 'applies',
         'nothing', 'absent', 'unchecked', 'unchecked.help', 'more', 'link', 'truncated', 'error',
         'error.limit', 'nolayer',
     );

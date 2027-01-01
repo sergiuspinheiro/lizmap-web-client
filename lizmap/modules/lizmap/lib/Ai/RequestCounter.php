@@ -17,6 +17,7 @@
 namespace Lizmap\Ai;
 
 use Lizmap\App\ModulesConfig;
+use Lizmap\Request\ClientAddress;
 
 class RequestCounter
 {
@@ -45,18 +46,15 @@ class RequestCounter
     /**
      * Count a request of the current user with the limits of the administration.
      *
-     * @param string $ip the address of the user
-     *
      * @return null|array{int, string} the HTTP error, or null if the request is counted
      */
-    public static function checkCurrentUser($ip)
+    public static function checkCurrentUser()
     {
         $config = new ModulesConfig();
-        $login = \jAuth::isConnected() ? \jAuth::getUserSession()->login : null;
 
         try {
             $limit = (new self(\jApp::tempPath('aicounters/')))->count(
-                self::userKey($login, $ip),
+                self::userKey(self::currentLogin(), ClientAddress::current()),
                 $config->requestsPerHour(),
                 $config->requestsPerDay(),
             );
@@ -75,6 +73,56 @@ class RequestCounter
         }
 
         return null;
+    }
+
+    /**
+     * Count a request of the current user. The limit by day is only for the
+     * anonymous users, so that they cannot block the connected ones.
+     *
+     * @param string $name    the name of the counters, a folder of the temporary folder
+     * @param int    $perHour maximum number of requests of a user by hour
+     * @param int    $perDay  maximum number of requests by day, all the anonymous users together
+     *
+     * @return null|string null if the request is counted, else the limit reached: USER_LIMIT or DAY_LIMIT
+     */
+    public static function countCurrentUser($name, $perHour, $perDay)
+    {
+        $login = self::currentLogin();
+        $counter = new self(\jApp::tempPath($name.($login === null ? '/anonymous/' : '/')));
+        $limit = $counter->count(self::userKey($login, ClientAddress::current()), $perHour, $login === null ? $perDay : PHP_INT_MAX);
+        if ($limit === self::DAY_LIMIT) {
+            \jLog::log('The limit of requests by day of the anonymous users is reached: '.$name, 'lizmapadmin');
+        }
+
+        return $limit;
+    }
+
+    /**
+     * Count a request to a page open to everybody, by address even when the
+     * visitor is connected, with a limit by day for all of them.
+     *
+     * @param string $name    the name of the counters, a folder of the temporary folder
+     * @param int    $perHour maximum number of requests from an address by hour
+     * @param int    $perDay  maximum number of requests by day
+     *
+     * @return null|string null if the request is counted, else the limit reached: USER_LIMIT or DAY_LIMIT
+     */
+    public static function countVisitor($name, $perHour, $perDay)
+    {
+        $limit = (new self(\jApp::tempPath($name.'/')))->count(self::userKey(null, ClientAddress::current()), $perHour, $perDay);
+        if ($limit === self::DAY_LIMIT) {
+            \jLog::log('The limit of requests by day is reached: '.$name, 'lizmapadmin');
+        }
+
+        return $limit;
+    }
+
+    /**
+     * @return null|string the login of the current user, null for an anonymous one
+     */
+    protected static function currentLogin()
+    {
+        return \jAuth::isConnected() ? \jAuth::getUserSession()->login : null;
     }
 
     /**

@@ -29,6 +29,9 @@ class siteinfoCtrl extends jController
     /** Maximum number of checks of a user (or address) by hour */
     protected const MAX_CHECKS_PER_HOUR = 300;
 
+    /** Maximum number of places checked by day, all the anonymous users together */
+    protected const MAX_CHECKS_PER_DAY = 5000;
+
     /**
      * The layers of the project covering a place.
      *
@@ -66,12 +69,7 @@ class siteinfoCtrl extends jController
         if ($point === null) {
             return $this->error($rep, 400, 'Invalid place');
         }
-        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
-        $limit = (new RequestCounter(jApp::tempPath('siteinfocounters/')))->count(
-            RequestCounter::userKey($login, (string) $this->request->getIP()),
-            self::MAX_CHECKS_PER_HOUR,
-            PHP_INT_MAX,
-        );
+        $limit = RequestCounter::countCurrentUser('siteinfocounters', self::MAX_CHECKS_PER_HOUR, self::MAX_CHECKS_PER_DAY);
         if ($limit !== null) {
             return $this->error($rep, 429, 'Too many requests, try again later');
         }

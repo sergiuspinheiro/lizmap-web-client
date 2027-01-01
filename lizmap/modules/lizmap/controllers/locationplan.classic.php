@@ -40,6 +40,9 @@ class locationplanCtrl extends jController
     /** Maximum number of documents of a user (or address) by hour */
     protected const MAX_DOCUMENTS_PER_HOUR = 30;
 
+    /** Maximum number of documents by day, all the anonymous users together */
+    protected const MAX_DOCUMENTS_PER_DAY = 500;
+
     /** Maximum length of the name of the applicant and of the purpose */
     protected const MAX_TEXT = 150;
 
@@ -71,11 +74,7 @@ class locationplanCtrl extends jController
             return $this->error($rep, 400, 'Invalid geometry', 'geometry');
         }
         $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
-        if ((new RequestCounter(jApp::tempPath('locationplancounters/')))->count(
-            RequestCounter::userKey($login, (string) $this->request->getIP()),
-            self::MAX_DOCUMENTS_PER_HOUR,
-            PHP_INT_MAX,
-        ) !== null) {
+        if (RequestCounter::countCurrentUser('locationplancounters', self::MAX_DOCUMENTS_PER_HOUR, self::MAX_DOCUMENTS_PER_DAY) !== null) {
             return $this->error($rep, 429, 'Too many documents, try again later', 'limit');
         }
         $owner = session_id();

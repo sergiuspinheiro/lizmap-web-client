@@ -60,11 +60,7 @@ class alertCtrl extends jController
             if ($values === null || $this->param('consent') !== '1') {
                 return $this->error($rep, 400, 'Invalid values');
             }
-            $limit = (new RequestCounter(jApp::tempPath('alertcounters/')))->count(
-                RequestCounter::userKey(null, (string) $this->request->getIP()),
-                self::MAX_BY_HOUR,
-                self::MAX_BY_DAY,
-            );
+            $limit = RequestCounter::countVisitor('alertcounters', self::MAX_BY_HOUR, self::MAX_BY_DAY);
             if ($limit !== null) {
                 return $this->error($rep, 429, 'Too many requests, try again later');
             }

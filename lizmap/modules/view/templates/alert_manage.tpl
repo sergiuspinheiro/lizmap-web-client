@@ -23,7 +23,7 @@
     <h3 class="h5">{$source['label']|eschtml}</h3>
     <p class="form-text">{$source['layer']|eschtml}</p>
     <p>{if $source['lastRun']}{$source['lastRun']}: {/if}{$source['result']|eschtml}</p>
-    <form method="post" action="{jurl 'view~alert:save'}">
+    <form method="post" action="{jurl 'view~alert:save'}" onsubmit="return confirm(`{@view~default.alerts.manage.remove.confirm@}`)">
       <input type="hidden" name="id" value="{$source['id']}">
       <button type="submit" name="do" value="delete" class="btn btn-danger">{@view~default.alerts.manage.remove@}</button>
     </form>

@@ -201,7 +201,13 @@ export default class Catalog extends HTMLElement {
             return;
         }
         try {
-            const response = await fetch(url);
+            const { repository, project } = globalThis.lizUrls?.params ?? {};
+            const address = new URL(url, location.href);
+            if (repository && project) {
+                address.searchParams.set('repository', repository);
+                address.searchParams.set('project', project);
+            }
+            const response = await fetch(address);
             if (response.ok) {
                 const data = await response.json();
                 this._ai.enabled = !!data.enabled;
@@ -2614,7 +2620,7 @@ export default class Catalog extends HTMLElement {
             </dl>
             ${this.hasExtent(layer) ? html`<button type="button" class="btn btn-sm catalog-zoom"
                 @click=${() => this.zoomToLayer(layer)}>${lizDict['catalog.layer.zoom']}</button>` : ''}
-            ${this._ai.enabled ? this._analysisTemplate(project, layer) : ''}
+            ${this._ai.enabled && project.assistant !== false ? this._analysisTemplate(project, layer) : ''}
         </div>`;
     }
 

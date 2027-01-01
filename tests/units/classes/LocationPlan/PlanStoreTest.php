@@ -40,6 +40,20 @@ class PlanStoreTest extends TestCase
         $this->assertEquals($year.'/00003', $this->store->create('ana', array())['number']);
     }
 
+    public function testNumbersWithoutCounter(): void
+    {
+        $year = date('Y');
+        foreach (array(1, 2) as $i) {
+            $plan = $this->store->create('ana', array());
+            $this->store->document($plan['id'], array('number' => $plan['number']), static fn () => '%PDF');
+        }
+        // The counter was not in the backup, or is older than the register
+        unlink($this->dir.'/register/counter-'.$year);
+        $this->assertEquals($year.'/00003', $this->store->create('ana', array())['number']);
+        file_put_contents($this->dir.'/register/counter-'.$year, '1');
+        $this->assertEquals($year.'/00003', $this->store->create('ana', array())['number']);
+    }
+
     public function testRead(): void
     {
         $id = $this->store->create('ana', array('map' => 'PDM', 'number' => 'forged'))['id'];

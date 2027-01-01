@@ -53,7 +53,7 @@ class PlanStore
         $year = date('Y');
         $count = $this->withLock(function () use ($year) {
             $file = $this->registerDir.'counter-'.$year;
-            $count = (int) @file_get_contents($file) + 1;
+            $count = max((int) @file_get_contents($file), $this->lastRegistered($year)) + 1;
             // Written before the number is used
             if (file_put_contents($file, (string) $count) === false) {
                 throw new \RuntimeException('The number of the location plan cannot be saved in '.$this->registerDir);
@@ -140,6 +140,34 @@ class PlanStore
 
             return $path;
         });
+    }
+
+    /**
+     * The last number in the register of a year: the numbers go on when the
+     * counter is lost, or older than the register after a restoration.
+     *
+     * @param string $year the year
+     */
+    protected function lastRegistered($year): int
+    {
+        $file = $this->registerDir.'register-'.$year.'.csv';
+        if (!is_file($file)) {
+            return 0;
+        }
+        $handle = @fopen($file, 'r');
+        if ($handle === false) {
+            throw new \RuntimeException('The register of the location plans cannot be read in '.$this->registerDir);
+        }
+        $last = 0;
+        $column = array_search('number', fgetcsv($handle, null, ';', '"', '') ?: array(), true);
+        while ($column !== false && ($line = fgetcsv($handle, null, ';', '"', '')) !== false) {
+            if (preg_match('~^'.$year.'/(\d+)$~', (string) ($line[$column] ?? ''), $match)) {
+                $last = max($last, (int) $match[1]);
+            }
+        }
+        fclose($handle);
+
+        return $last;
     }
 
     /**

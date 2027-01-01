@@ -48,11 +48,7 @@ class participationCtrl extends jController
             if ($values === null || $this->param('read') !== '1') {
                 return $this->error($rep, 400, 'Invalid values');
             }
-            $limit = (new RequestCounter(jApp::tempPath('participationcounters/')))->count(
-                RequestCounter::userKey(null, (string) $this->request->getIP()),
-                self::MAX_BY_HOUR,
-                self::MAX_BY_DAY,
-            );
+            $limit = RequestCounter::countVisitor('participationcounters', self::MAX_BY_HOUR, self::MAX_BY_DAY);
             $token = $limit === null ? ParticipationStore::contribute($participation->id, $values) : null;
             if ($token === null) {
                 return $this->error($rep, 429, 'Too many contributions, try again later');

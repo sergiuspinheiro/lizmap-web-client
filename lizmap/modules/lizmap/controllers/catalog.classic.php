@@ -29,8 +29,14 @@ class catalogCtrl extends jController
     /** @var int Maximum number of requests of a user to external services by hour */
     protected const MAX_PROXY_REQUESTS_PER_HOUR = 2000;
 
+    /** Maximum number of requests to the external services by day, all the anonymous users together */
+    protected const MAX_PROXY_REQUESTS_PER_DAY = 50000;
+
     /** @var int Maximum number of searches of features of a user by hour */
     protected const MAX_LOCATE_PER_HOUR = 300;
+
+    /** Maximum number of searches of features by day, all the anonymous users together */
+    protected const MAX_LOCATE_PER_DAY = 3000;
 
     /**
      * List the repositories and projects the user can access.
@@ -128,6 +134,8 @@ class catalogCtrl extends jController
             'title' => $project->getTitle(),
             'wmsUrl' => jUrl::getFull('lizmap~service:index', array('repository' => $repository, 'project' => $projectKey)),
             'mapUrl' => jUrl::get('view~map:index', array('repository' => $repository, 'project' => $projectKey)),
+            // The layers of some projects are never sent to the assistant
+            'assistant' => $this->canUseAssistant(),
             'layers' => $layers,
         );
 
@@ -213,12 +221,7 @@ class catalogCtrl extends jController
         }
 
         // The server is not an open proxy: a number of requests by user (or address) and hour
-        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
-        $limit = (new RequestCounter(jApp::tempPath('proxycounters/')))->count(
-            RequestCounter::userKey($login, (string) $this->request->getIP()),
-            self::MAX_PROXY_REQUESTS_PER_HOUR,
-            PHP_INT_MAX,
-        );
+        $limit = RequestCounter::countCurrentUser('proxycounters', self::MAX_PROXY_REQUESTS_PER_HOUR, self::MAX_PROXY_REQUESTS_PER_DAY);
         if ($limit !== null) {
             return $this->error($error, 429, 'Too many requests to external services, try again later');
         }
@@ -254,6 +257,8 @@ class catalogCtrl extends jController
     /**
      * Status of the AI assistant for the current user.
      *
+     * Optional parameters: repository and project, the map.
+     *
      * @return jResponseJson
      */
     public function assistant()
@@ -272,7 +277,8 @@ class catalogCtrl extends jController
     /**
      * Search the catalog layers with a question in natural language.
      *
-     * Parameter: q, the question (POST).
+     * Parameter: q, the question (POST). Optional: repository and project, the map.
+     * Only the layers of the projects given to the assistant are searched.
      *
      * @return jResponseJson
      */
@@ -576,11 +582,16 @@ class catalogCtrl extends jController
     }
 
     /**
-     * Is the current user one of the users allowed to use the assistant.
+     * Is the current user one of the users allowed to use the assistant, in the
+     * map of the parameters repository and project when they are given.
      */
     protected function canUseAssistant(): bool
     {
-        return (new ModulesConfig())->isEnabledFor('aiAssistant', null, null, jAuth::isConnected());
+        $repository = (string) $this->param('repository');
+        $project = (string) $this->param('project');
+        $inMap = $repository !== '' || $project !== '';
+
+        return (new ModulesConfig())->isEnabledFor('aiAssistant', $inMap ? $repository : null, $inMap ? $project : null, jAuth::isConnected());
     }
 
     /**
@@ -608,7 +619,7 @@ class catalogCtrl extends jController
             return array(403, 'Cross-site request refused');
         }
         // Limit the costs: a number of requests by user and hour, and by day
-        return RequestCounter::checkCurrentUser((string) $this->request->getIP());
+        return RequestCounter::checkCurrentUser();
     }
 
     /**
@@ -678,7 +689,10 @@ class catalogCtrl extends jController
         // The groups in the key: a change of the groups of the user is seen at once
         $groups = jAuth::isConnected() ? jAcl2DbUserGroup::getGroups() : array();
         sort($groups);
-        $key = 'lizmapAiIndex_'.sha1($login."\n".implode(',', $groups));
+        // And the projects given to the assistant
+        $config = new ModulesConfig();
+        $projects = json_encode(array($config->projects('aiAssistant'), $config->hiddenIn('aiAssistant')));
+        $key = 'lizmapAiIndex_'.sha1($login."\n".implode(',', $groups)."\n".$projects);
 
         try {
             $cached = jCache::get($key);
@@ -703,12 +717,13 @@ class catalogCtrl extends jController
     }
 
     /**
-     * The layers of every project the user can access, for the assistant.
+     * The layers of every project the user can access and given to the assistant.
      *
      * @return list<array>
      */
     protected function catalogIndex()
     {
+        $config = new ModulesConfig();
         $index = array();
         foreach (lizmap::getRepositoryList() as $repoKey) {
             if (!jAcl2::check('lizmap.repositories.view', $repoKey)) {
@@ -720,6 +735,9 @@ class catalogCtrl extends jController
             }
             foreach ($lrep->getProjectsMainData() as $meta) {
                 if ($meta->needsUpdateError() || !$meta->getAcl() || $meta->getHidden()) {
+                    continue;
+                }
+                if (!$config->isEnabledFor('aiAssistant', $repoKey, $meta->getId(), jAuth::isConnected())) {
                     continue;
                 }
                 try {
@@ -784,12 +802,7 @@ class catalogCtrl extends jController
             return $this->error($rep, 404, 'Unknown layer');
         }
         // Reading the features is long: a number of requests by user and hour
-        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
-        if ((new RequestCounter(jApp::tempPath('locatecounters/')))->count(
-            RequestCounter::userKey($login, (string) $this->request->getIP()),
-            self::MAX_LOCATE_PER_HOUR,
-            PHP_INT_MAX,
-        ) !== null) {
+        if (RequestCounter::countCurrentUser('locatecounters', self::MAX_LOCATE_PER_HOUR, self::MAX_LOCATE_PER_DAY) !== null) {
             return $this->error($rep, 429, 'Too many requests, try again later');
         }
         session_write_close();
