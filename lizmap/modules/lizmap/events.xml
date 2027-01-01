@@ -9,4 +9,7 @@
        <event name="LizLogItem" />
        <event name="AuthCanLogin" />
    </listener>
+   <listener name="userData">
+       <event name="AuthRemoveUser" />
+   </listener>
 </events>

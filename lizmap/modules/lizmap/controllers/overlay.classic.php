@@ -131,6 +131,15 @@ class overlayCtrl extends jController
             jLog::logEx($e, 'error');
             $result = array('status' => 'error');
         }
+        if ($result['status'] === 'ok') {
+            // The list can have the names of the owners: who read it, and when
+            jEvent::notify('LizLogItem', array(
+                'key' => 'neighbours',
+                'content' => 'layer='.$layer->name.', distance='.(float) $distance.' m, results='.count($result['features'] ?? array()),
+                'repository' => $project->getRepositoryKey(),
+                'project' => $project->getKey(),
+            ));
+        }
         $rep->data = $result + array(
             'map' => $project->getTitle(),
             'title' => $layer->title ?? $layer->name,

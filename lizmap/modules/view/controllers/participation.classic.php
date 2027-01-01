@@ -16,6 +16,7 @@ use Lizmap\App\SameOrigin;
 use Lizmap\App\SitePage;
 use Lizmap\Participation\Contribution;
 use Lizmap\Participation\ParticipationStore;
+use Lizmap\Participation\Retention;
 use Lizmap\Request\SiteInfo;
 
 class participationCtrl extends jController
@@ -104,6 +105,7 @@ class participationCtrl extends jController
         $tpl->assign('categories', Contribution::categories($participation->categories));
         $tpl->assign('maxText', Contribution::MAX_TEXT);
         $tpl->assign('privacy', $this->paragraphs($participation->privacy));
+        $tpl->assign('retention', $this->retention($participation));
         $tpl->assign('withSearch', count($searches) > 0);
         $tpl->assign('embedUrl', jUrl::get('view~embed:index', $params));
         $tpl->assign('mapUrl', jUrl::get('view~map:index', $params));
@@ -164,12 +166,14 @@ class participationCtrl extends jController
         $participation = ParticipationStore::get($this->intParam('id'));
 
         return $this->editPage($participation, $participation ? $this->values($participation) : array(
-            'title' => '', 'intro' => '', 'categories' => '', 'privacy' => '', 'opens' => '', 'closes' => '', 'published' => false, 'map' => '',
+            'title' => '', 'intro' => '', 'categories' => '', 'privacy' => '', 'opens' => '', 'closes' => '',
+            'retention' => '', 'privateRetention' => '', 'published' => false, 'map' => '',
         ));
     }
 
     /**
-     * Save a participation. Parameters (POST): id, title, intro, categories, privacy, opens, closes, published and map.
+     * Save a participation. Parameters (POST): id, title, intro, categories, privacy, opens, closes,
+     * retention, privateRetention, published and map.
      *
      * @return jResponseHtml|jResponseRedirect the form again when the values are not valid
      */
@@ -180,13 +184,15 @@ class participationCtrl extends jController
         }
         $participation = ParticipationStore::get($this->intParam('id'));
         $values = array('published' => $this->param('published') === '1');
-        foreach (array('title', 'intro', 'categories', 'privacy', 'opens', 'closes', 'map') as $name) {
+        foreach (array('title', 'intro', 'categories', 'privacy', 'opens', 'closes', 'retention', 'privateRetention', 'map') as $name) {
             $value = $this->param($name);
             $values[$name] = is_string($value) ? $value : '';
         }
         $id = ParticipationStore::save($participation, $values);
         if ($id === null) {
-            return $this->editPage($participation, $values, jLocale::get('view~default.participation.edit.invalid'));
+            $error = ParticipationStore::retentionError(ParticipationStore::get($this->intParam('id')), $values);
+
+            return $this->editPage($participation, $values, jLocale::get('view~default.participation.edit.'.($error ?? 'invalid')));
         }
         if ($values['published'] && Contribution::text($values['privacy']) === '') {
             return $this->editPage(
@@ -264,6 +270,7 @@ class participationCtrl extends jController
         $tpl = new jTpl();
         $tpl->assign('participation', $participation);
         $tpl->assign('period', $this->period($participation));
+        $tpl->assign('deadlines', $this->deadlines($participation));
         $tpl->assign('publicUrl', jUrl::getFull('view~participation:show', array('id' => $participation->id)));
         $tpl->assign('tabs', $tabs);
         $tpl->assign('status', $current);
@@ -368,6 +375,8 @@ class participationCtrl extends jController
             'privacy' => $participation->privacy,
             'opens' => $participation->opens,
             'closes' => $participation->closes,
+            'retention' => (string) $participation->retention,
+            'privateRetention' => (string) $participation->privateRetention,
             'published' => (bool) (int) $participation->published,
             'map' => $participation->repository.'/'.$participation->project,
         );
@@ -395,6 +404,7 @@ class participationCtrl extends jController
         $tpl->assign('id', $participation ? $participation->id : '');
         $tpl->assign('values', $values);
         $tpl->assign('maps', $maps);
+        $tpl->assign('months', Retention::MONTHS);
         $tpl->assign('timeZone', date_default_timezone_get().', '.date('H:i'));
         $tpl->assign('error', $error);
         $rep->body->assign('MAIN', $tpl->fetch('view~participation_edit'));
@@ -416,6 +426,45 @@ class participationCtrl extends jController
         }
 
         return jLocale::get('view~default.participation.period.'.$period, array((string) $day));
+    }
+
+    /**
+     * How long the contributions are kept, for the visitors.
+     *
+     * @param object $participation
+     */
+    protected function retention($participation): string
+    {
+        $all = Retention::lastDay($participation->closes, $participation->retention);
+        $private = Retention::lastDay($participation->closes, $participation->privateRetention);
+        $texts = array(jLocale::get('view~default.participation.retention.'.($all ? 'until' : 'always'), array((string) $all)));
+        if ($private && (!$all || $private < $all)) {
+            $texts[] = jLocale::get('view~default.participation.retention.private', array($private));
+        } elseif (!$all) {
+            $texts[] = jLocale::get('view~default.participation.retention.private.always');
+        }
+
+        return implode(' ', $texts);
+    }
+
+    /**
+     * What will be deleted and when, for the managers.
+     *
+     * @param object $participation
+     *
+     * @return string[]
+     */
+    protected function deadlines($participation): array
+    {
+        $texts = array();
+        foreach (array('all' => $participation->retention, 'private' => $participation->privateRetention) as $what => $months) {
+            $day = Retention::lastDay($participation->closes, $months);
+            if ($day) {
+                $texts[] = jLocale::get('view~default.participation.deadline.'.$what.($day < date('Y-m-d') ? '.over' : ''), array($day));
+            }
+        }
+
+        return $texts;
     }
 
     /**

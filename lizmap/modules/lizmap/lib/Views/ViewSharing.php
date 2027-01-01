@@ -222,7 +222,7 @@ class ViewSharing
     /**
      * The configuration of a view given to its recipients: without the files
      * of the profile of its owner, which nobody else can read, and without
-     * the external services having a password in their URL.
+     * the external services having a password or a key in their URL.
      *
      * @param array $config the configuration of the view
      *
@@ -234,13 +234,35 @@ class ViewSharing
         $external = is_array($config['external'] ?? null) ? $config['external'] : array();
         $kept = array_values(array_filter($external, static function ($layer) {
             $url = is_array($layer) ? ($layer['url'] ?? null) : null;
-            $parts = is_string($url) ? parse_url($url) : false;
 
-            return is_array($parts) && !isset($parts['user']) && !isset($parts['pass']);
+            return is_string($url) && !self::hasSecret($url);
         }));
         $removed = count($imports) + count($external) - count($kept);
 
         return array('config' => array('imports' => array(), 'external' => $kept) + $config, 'removed' => $removed);
+    }
+
+    /**
+     * Does an address give a password or a personal key.
+     *
+     * @param string $url
+     */
+    public static function hasSecret($url): bool
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
+            return true;
+        }
+        foreach (explode('&', str_replace('&amp;', '&', ($parts['query'] ?? '').'&'.($parts['fragment'] ?? ''))) as $pair) {
+            list($name, $value) = explode('=', $pair, 2) + array('', '');
+            // api_key, api-key and apiKey are the same
+            $name = preg_replace('/[^a-z]/', '', strtolower(urldecode($name)));
+            if ($value !== '' && preg_match('/^(key|sig|auth|pass|pw)$|token|passw|pwd|secret|apikey|accesskey|authkey|userkey|mapkey|licen[cs]ekey|subscriptionkey|signature|credential/', $name)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

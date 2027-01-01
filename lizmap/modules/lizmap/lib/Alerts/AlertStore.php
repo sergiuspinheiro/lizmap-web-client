@@ -13,6 +13,7 @@
 
 namespace Lizmap\Alerts;
 
+use Lizmap\App\DataCleaner;
 use Lizmap\App\ModuleProjects;
 use Lizmap\App\ModulesConfig;
 use Lizmap\Project\Project;
@@ -264,6 +265,17 @@ class AlertStore
         $dao->insert($record);
 
         return $record;
+    }
+
+    /**
+     * Delete the subscriptions expired or never confirmed.
+     *
+     * @return int their number
+     */
+    public static function clean(): int
+    {
+        return DataCleaner::hasTable(self::db(), 'lizmap_alert_subscription')
+            ? (int) self::subscriptionDao()->deleteExpired(date('Y-m-d H:i:s')) : 0;
     }
 
     /**

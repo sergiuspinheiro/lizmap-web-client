@@ -55,4 +55,15 @@ class ViewSharingTest extends TestCase
         // A view saved before
         $this->assertEquals(0, ViewSharing::sharedConfig(array())['removed']);
     }
+
+    public function testHasSecret(): void
+    {
+        foreach (array('api_key=1', 'apiKey=1', 'KEY=1', 'map=x&access_token=1', 'map=x&amp;token=1', 'PassWord=1', 'Ocp-Apim-Subscription-Key=1') as $query) {
+            $this->assertTrue(ViewSharing::hasSecret('https://example.org/wms?'.$query), $query);
+        }
+        foreach (array('', 'map=/keys/x.qgs', 'token=', 'keyword=rua', 'layers=monkey', 'pass_through=') as $query) {
+            $this->assertFalse(ViewSharing::hasSecret('https://example.org/wms?'.$query), $query);
+        }
+        $this->assertTrue(ViewSharing::hasSecret('https://me:secret@example.org/wms'));
+    }
 }

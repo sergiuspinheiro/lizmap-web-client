@@ -6,8 +6,8 @@
     <dt>{@view~default.participation.name@}</dt>
     <dd><a href="{jurl 'view~participation:show', array('id' => $participation->id)}">{$participation->title|eschtml}</a></dd>
     {if $contribution->category}<dt>{@view~default.participation.category@}</dt><dd>{$contribution->category|eschtml}</dd>{/if}
-    <dt>{@view~default.participation.text@}</dt>
-    <dd class="participation-text">{$contribution->text|eschtml}</dd>
+    {if $contribution->text !== ''}<dt>{@view~default.participation.text@}</dt>
+    <dd class="participation-text">{$contribution->text|eschtml}</dd>{/if}
     {if $edited}<dt>{@view~default.participation.publishedtext@}</dt><dd class="participation-text">{$edited|eschtml}</dd>{/if}
     {if $contribution->answer}<dt>{@view~default.participation.answer@}</dt><dd class="participation-text">{$contribution->answer|eschtml}</dd>{/if}
   </dl>

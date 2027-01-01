@@ -48,6 +48,13 @@ logDetail=on
 logIp=off
 logEmail=off
 
+[item:neighbours]
+label="List of neighbours"
+logCounter=on
+logDetail=on
+logIp=off
+logEmail=off
+
 [item:qgis-login]
 label="QGIS logs in"
 logCounter=on

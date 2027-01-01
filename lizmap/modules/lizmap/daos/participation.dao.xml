@@ -14,6 +14,8 @@
         <property name="opens" fieldname="opens" datatype="date"/>
         <property name="closes" fieldname="closes" datatype="date"/>
         <property name="published" fieldname="published" datatype="int" required="true"/>
+        <property name="retention" fieldname="retention" datatype="int"/>
+        <property name="privateRetention" fieldname="private_retention" datatype="int"/>
         <property name="created" fieldname="created" datatype="datetime" required="true"/>
     </record>
     <factory>

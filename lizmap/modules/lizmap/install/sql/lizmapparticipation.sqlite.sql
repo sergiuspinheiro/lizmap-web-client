@@ -9,7 +9,9 @@ CREATE TABLE IF NOT EXISTS lizmap_participation(
   opens text,
   closes text,
   published integer NOT NULL DEFAULT 0,
-  created text NOT NULL
+  created text NOT NULL,
+  retention integer,
+  private_retention integer
 );
 
 CREATE TABLE IF NOT EXISTS lizmap_contribution(

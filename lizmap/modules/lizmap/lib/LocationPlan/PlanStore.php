@@ -39,6 +39,14 @@ class PlanStore
     }
 
     /**
+     * The store of the site.
+     */
+    public static function ofSite(): self
+    {
+        return new self(\jApp::tempPath('locationplans/'), \jApp::varPath('location-plans/'));
+    }
+
+    /**
      * Keep a new plan and give it the next number of the year. A number is
      * never given twice, even when the plan is not finished.
      *
@@ -50,7 +58,7 @@ class PlanStore
      */
     public function create($owner, array $plan, $number = null): array
     {
-        $this->cleanup();
+        $this->clean();
         $number ??= $this->nextNumber();
         $id = bin2hex(random_bytes(16));
         self::makeDir($this->tempDir.$id);
@@ -270,13 +278,17 @@ class PlanStore
     /**
      * Delete the plans older than LIFETIME.
      */
-    protected function cleanup(): void
+    public function clean(): int
     {
+        $count = 0;
         foreach (glob($this->tempDir.'*/plan.json') ?: array() as $file) {
             if (filemtime($file) < time() - self::LIFETIME) {
                 array_map('unlink', glob(dirname($file).'/*') ?: array());
                 @rmdir(dirname($file));
+                ++$count;
             }
         }
+
+        return $count;
     }
 }
