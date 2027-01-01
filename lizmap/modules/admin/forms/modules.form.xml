@@ -372,8 +372,11 @@
     <input ref="view3dFolder" type="string" maxlength="300">
         <label locale="admin~modules.view3dFolder.label"/>
         <help locale="admin~modules.view3dFolder.help"/>
-        <alert type="invalid" locale="admin~modules.view3dFolder.invalid"/>
     </input>
+    <textarea ref="view3dOtherFolders" rows="3" maxlength="2000">
+        <label locale="admin~modules.view3dOtherFolders.label"/>
+        <help locale="admin~modules.view3dOtherFolders.help"/>
+    </textarea>
 
     <!-- search box of the map -->
     <input ref="placeSearchParcels" type="string" maxlength="200">

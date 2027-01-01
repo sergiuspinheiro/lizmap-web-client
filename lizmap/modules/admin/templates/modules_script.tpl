@@ -153,6 +153,8 @@
             }
             details.append(tools, list);
         });
+        // Given by another part of the page, e.g. the maps covered by the elevation data
+        cell.addEventListener('giveprojects', event => set(event.detail, true));
         const enabled = cell.closest('tr').querySelector('td:first-child input[type="checkbox"]');
         enabled.addEventListener('change', update);
         input.type = 'hidden';

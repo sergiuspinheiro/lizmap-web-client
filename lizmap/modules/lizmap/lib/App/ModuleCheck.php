@@ -24,11 +24,12 @@ use Lizmap\Project\Project;
 use Lizmap\Request\SiteInfo;
 use Lizmap\Routing\IsochroneService;
 use Lizmap\View3d\ElevationData;
+use Lizmap\View3d\MapArea;
 
 class ModuleCheck
 {
     /** The modules whose result depends on the layers of the map */
-    public const MODULES = array('overlay', 'neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'chartFilter');
+    public const MODULES = array('overlay', 'neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'chartFilter', 'view3d');
 
     /** The module works, or uses the layer */
     public const OK = 'ok';
@@ -75,7 +76,7 @@ class ModuleCheck
         if ($module === 'isochrones' && !(new IsochroneService($config->isochronesConfig()))->isConfigured()) {
             $missing[] = 'isochrones';
         }
-        if ($module === 'view3d' && (new ElevationData($config->view3dFolder()))->info() === null) {
+        if ($module === 'view3d' && !array_filter($config->view3dFolders(), static fn ($folder) => (new ElevationData($folder))->info() !== null)) {
             $missing[] = 'view3d';
         }
         if ($module === 'locationPlan' && $config->isEnabled('locationPlan') && !self::hasSheets($config)) {
@@ -218,6 +219,13 @@ class ModuleCheck
         if ($module === 'chartFilter') {
             $charts = count($project->getDatavizLayersConfig()['layers']);
             $notes[] = $charts ? self::note(self::OK, 'charts', $charts) : self::note(self::ERROR, 'nocharts');
+
+            return array('notes' => $notes, 'layers' => $layers);
+        }
+
+        if ($module === 'view3d') {
+            $info = MapArea::data($config->view3dFolders(), $project)?->info();
+            $notes[] = $info ? self::note(self::OK, 'covered', $info['source']) : self::note(self::ERROR, 'notcovered');
 
             return array('notes' => $notes, 'layers' => $layers);
         }

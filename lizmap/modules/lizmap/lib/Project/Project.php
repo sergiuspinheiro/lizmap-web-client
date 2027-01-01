@@ -19,7 +19,7 @@ use Lizmap\App\ModulesConfig;
 use Lizmap\LocationPlan\PlanSheet;
 use Lizmap\Routing\IsochroneService;
 use Lizmap\Server\Server;
-use Lizmap\View3d\ElevationData;
+use Lizmap\View3d\MapArea;
 
 /**
  * @phpstan-import-type MapLayerDef from QgisProject
@@ -2649,9 +2649,9 @@ class Project
             );
         }
 
-        // 3D view, with the elevation data set in the administration
+        // 3D view, in the maps covered by the elevation data set in the administration
         if ($modules->isEnabledFor('view3d', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected())) {
-            $elevation = (new ElevationData($modules->view3dFolder()))->info();
+            $elevation = MapArea::data($modules->view3dFolders(), $this)?->info();
             if ($elevation) {
                 $params = array('repository' => $this->getRepositoryKey(), 'project' => $this->getKey());
                 $tpl = new \jTpl();

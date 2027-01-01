@@ -56,10 +56,11 @@
 {elseif $current == 'view3d'}
 <p>{@admin~modules.section.view3d.help@}</p>
 <table class="table services-table">
-  {formcontrols array('view3dFolder')}
+  {formcontrols array('view3dFolder', 'view3dOtherFolders')}
     <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
   {/formcontrols}
 </table>
+{include 'admin~modules_view3d'}
 {elseif $current == 'isochrones'}
 <p>{@admin~modules.section.isochrones.help@}</p>
 <table class="table services-table">

@@ -49,7 +49,7 @@ class ElevationData
         }
         if ($this->info === null) {
             $path = $this->folder.'/info.json';
-            $info = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+            $info = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
             $this->info = is_array($info) ? $info : array();
         }
         $info = $this->info;
@@ -71,6 +71,60 @@ class ElevationData
             'buildings' => is_dir($this->folder.'/buildings'),
             // Changes when the data are prepared again: old parts must not be read from the cache
             'version' => (int) filemtime($this->folder.'/info.json'),
+        );
+    }
+
+    /**
+     * Why the data cannot be read.
+     *
+     * @return string folder (it does not exist), access (the web server cannot read it), info (no info.json: the preparation is not
+     *                finished), invalid (info.json is not the one of the preparation) or terrain (no terrain model), empty when they can be read
+     */
+    public function problem(): string
+    {
+        if ($this->info() !== null) {
+            return '';
+        }
+        if (!is_dir($this->folder)) {
+            return 'folder';
+        }
+        if (!is_readable($this->folder) || !is_executable($this->folder)) {
+            return 'access';
+        }
+        if (!is_file($this->folder.'/info.json')) {
+            return 'info';
+        }
+        if (!is_readable($this->folder.'/info.json')) {
+            return 'access';
+        }
+
+        return $this->path('terrain') === null ? 'terrain' : 'invalid';
+    }
+
+    /**
+     * What the administration shows of the data.
+     *
+     * @return array{folder: string, problem: string, unreadable: list<string>, terrain: bool, surface: bool, points: bool, buildings: int, resolution: float, area: float, crs: string, source: string, date: int}
+     *                                                                                                                                                                                                              unreadable: the files the web server cannot read; area in km²
+     */
+    public function diagnosis(): array
+    {
+        $info = $this->info();
+        $names = array_filter(array_keys(self::FILES), fn ($name) => $this->path($name) !== null && !is_readable((string) $this->path($name)));
+
+        return array(
+            'folder' => $this->folder,
+            'problem' => $this->problem(),
+            'unreadable' => array_values(array_map(static fn ($name) => self::FILES[$name], $names)),
+            'terrain' => $info !== null,
+            'surface' => $info['surface'] ?? false,
+            'points' => $info['points'] ?? false,
+            'buildings' => $info && $info['buildings'] ? (int) ($this->info['buildings'] ?? 0) : 0,
+            'resolution' => $info['resolution'] ?? 0.0,
+            'area' => $info ? ($info['extent'][2] - $info['extent'][0]) * ($info['extent'][3] - $info['extent'][1]) / 1e6 : 0.0,
+            'crs' => $info['crs'] ?? '',
+            'source' => $info['source'] ?? '',
+            'date' => $info['version'] ?? 0,
         );
     }
 

@@ -120,8 +120,9 @@ class ModuleSteps
             self::ENABLE,
         ),
         'view3d' => array(
-            array('server', '', 'missing:view3d'),
+            array('server', 'prepare', 'missing:view3d'),
             array('admin', 'setting:view3dFolder', 'missing:view3d'),
+            array('admin', 'maps', self::CONFIRM),
             self::ENABLE,
         ),
         'viewSharing' => array(

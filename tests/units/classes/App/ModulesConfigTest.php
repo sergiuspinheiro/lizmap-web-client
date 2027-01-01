@@ -475,6 +475,29 @@ class ModulesConfigTest extends TestCase
         $this->assertSame('Cadastro', $config->placeSearchConfig()['parcels']);
     }
 
+    public function testView3dFolders(): void
+    {
+        $folders = array();
+        foreach (array('a', 'b') as $name) {
+            $folders[] = $folder = sys_get_temp_dir().'/view3d-'.$name.uniqid();
+            mkdir($folder);
+            file_put_contents($folder.'/info.json', '{"crs": "EPSG:3763", "proj4": "+proj=tmerc", "extent": [0, 0, 1, 1]}');
+            touch($folder.'/terrain.tif');
+        }
+        $save = fn (string $others) => $this->config()->save(array('provider' => 'ollama', 'view3dFolder' => $folders[0], 'view3dOtherFolders' => $others));
+
+        try {
+            $this->assertSame(array(), $save("\n ".$folders[1]." \r\n"));
+            $this->assertSame($folders, $this->config()->view3dFolders());
+            $this->assertSame($folders[1], $this->config()->formValues()['view3dOtherFolders']);
+            $this->assertSame(array('view3dOtherFolders'), $save($folders[1]."\n/none"));
+            $this->assertSame(array(), $save(''));
+            $this->assertSame(array($folders[0]), $this->config()->view3dFolders());
+        } finally {
+            array_map(array('jFile', 'removeDir'), $folders);
+        }
+    }
+
     public function testView3dFolderNotReadableAnyMore(): void
     {
         $folder = sys_get_temp_dir().'/view3d-'.uniqid();

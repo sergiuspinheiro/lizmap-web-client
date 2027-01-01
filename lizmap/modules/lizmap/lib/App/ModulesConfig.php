@@ -50,7 +50,7 @@ class ModulesConfig
         'isochrones' => array('isochronesProvider', 'isochronesUrl', 'isochronesApiKey', 'isochronesRemoveApiKey'),
         'placeSearch' => array('placeSearchParcels', 'placeSearchParcelsFields', 'placeSearchAddresses', 'placeSearchAddressesFields', 'placeSearchMaps', 'placeSearchCadastre'),
         'locationPlan' => array('locationPlanParcels', 'locationPlanMaps', 'locationPlanOrganisation', 'locationPlanNotice', 'locationPlanCrs'),
-        'view3d' => array('view3dFolder'),
+        'view3d' => array('view3dFolder', 'view3dOtherFolders'),
         'aiAssistant' => array('provider', 'model', 'searchModel', 'url', 'apiKey', 'removeApiKey', 'sendStatistics', 'maxFeatures', 'sendFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay'),
     );
 
@@ -569,6 +569,26 @@ class ModulesConfig
     }
 
     /**
+     * The folders of the elevation data of the other areas.
+     *
+     * @return string[]
+     */
+    public function view3dOtherFolders(): array
+    {
+        return array_values(array_filter(explode('|', (string) ($this->read()['view3d']['otherFolders'] ?? '')), 'strlen'));
+    }
+
+    /**
+     * All the folders of elevation data: each map uses the one covering it, see MapArea.
+     *
+     * @return string[]
+     */
+    public function view3dFolders(): array
+    {
+        return array_values(array_unique(array_filter(array_merge(array($this->view3dFolder()), $this->view3dOtherFolders()), 'strlen')));
+    }
+
+    /**
      * The settings chosen for a single map.
      *
      * @return array<string, array<string, string>> by repository/project, the keys are the ones of ModuleMaps::KEYS
@@ -673,6 +693,7 @@ class ModulesConfig
             'simultaneousRequests' => (string) $this->simultaneousRequests(),
             'requestsPerDay' => (string) $this->requestsPerDay(),
             'view3dFolder' => $this->view3dFolder(),
+            'view3dOtherFolders' => implode("\n", $this->view3dOtherFolders()),
             'locationPlanParcels' => (string) ($this->read()['locationPlan']['parcels'] ?? ''),
             'locationPlanMaps' => ModuleMaps::toJson('locationPlan', $this->maps()),
             'locationPlanOrganisation' => $locationPlan['organisation'],
@@ -718,7 +739,7 @@ class ModulesConfig
      *                                projects, groups and users by module, ai settings,
      *                                apiKey (empty to keep the current one), removeApiKey,
      *                                isochrones (provider, url, apiKey and removeApiKey),
-     *                                view3dFolder, locationPlanParcels, locationPlanCrs,
+     *                                view3dFolder, view3dOtherFolders (one by line), locationPlanParcels, locationPlanCrs,
      *                                locationPlanOrganisation, locationPlanNotice,
      *                                maps (by module, JSON of ModuleMaps),
      *                                placeSearch (parcels, parcelsFields, addresses,
@@ -800,6 +821,15 @@ class ModulesConfig
         if ($folder !== '' && (preg_match('/["\x00-\x1f]/', $folder)
             || ($folder !== $this->view3dFolder() && (new ElevationData($folder))->info() === null))) {
             $errors[] = 'view3dFolder';
+        }
+        $otherFolders = array_values(array_filter(array_map('trim', explode("\n", (string) ($data['view3dOtherFolders'] ?? ''))), 'strlen'));
+        foreach ($otherFolders as $other) {
+            if (preg_match('/["|\x00-\x1f]/', $other)
+                || (!in_array($other, $this->view3dOtherFolders(), true) && (new ElevationData($other))->info() === null)) {
+                $errors[] = 'view3dOtherFolders';
+
+                break;
+            }
         }
         $locationPlan = array(
             'parcels' => trim((string) ($data['locationPlanParcels'] ?? '')),
@@ -914,7 +944,7 @@ class ModulesConfig
             $ini->setValues($isochrones, 'isochrones');
         }
         if ($isSaved('view3dFolder')) {
-            $ini->setValue('folder', $folder, 'view3d');
+            $ini->setValues(array('folder' => $folder, 'otherFolders' => implode('|', $otherFolders)), 'view3d');
         }
         if ($isSaved('locationPlanParcels')) {
             $ini->setValues($locationPlan, 'locationPlan');

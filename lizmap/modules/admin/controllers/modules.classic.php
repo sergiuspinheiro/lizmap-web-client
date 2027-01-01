@@ -22,6 +22,8 @@ use Lizmap\App\ModuleSteps;
 use Lizmap\LocationPlan\PlanSheet;
 use Lizmap\LocationPlan\PlanStore;
 use Lizmap\LocationPlan\SheetChoice;
+use Lizmap\View3d\ElevationData;
+use Lizmap\View3d\MapArea;
 
 class modulesCtrl extends jController
 {
@@ -202,6 +204,9 @@ class modulesCtrl extends jController
         if ($kind === 'access') {
             return $canUpdate ? array('#access', 'choose') : $nothing;
         }
+        if (in_array($kind, array('prepare', 'maps'), true)) {
+            return $canUpdate ? array('#view3d-'.$kind, 'open') : $nothing;
+        }
         if ($kind === 'check') {
             return array(jUrl::get('admin~modules:guide', array('name' => $module, 'check' => 'all')).'#check', 'check');
         }
@@ -282,6 +287,11 @@ class modulesCtrl extends jController
         if (isset(ModuleMaps::KEYS[$module])) {
             $tpl->assign('layersJson', json_encode($this->layersOptions($module, $config), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
         }
+        if ($module === 'view3d') {
+            $tpl->assign('elevation', array_map(static fn ($folder) => (new ElevationData($folder))->diagnosis(), $config->view3dFolders()));
+            $tpl->assign('covered', $this->coveredMaps($config));
+            $tpl->assign('script', realpath(jApp::appPath('scripts/view3d-prepare.py')));
+        }
         if ($module === 'locationPlan') {
             $tpl->assign('sheetsJson', json_encode($this->sheetsOptions(), JSON_UNESCAPED_UNICODE));
             $tpl->assign('modelsUrl', jApp::urlBasePath().'assets/location-plans/');
@@ -346,6 +356,51 @@ class modulesCtrl extends jController
             'fieldsUrl' => jUrl::get('admin~module_layers:fields'),
             'searchUrl' => jUrl::get('admin~module_layers:search'),
         );
+    }
+
+    /**
+     * The maps covered by the elevation data.
+     *
+     * @return list<array{id: string, title: string, given: bool}> given: is the module given to the map
+     */
+    protected function coveredMaps(ModulesConfig $config): array
+    {
+        $maps = array();
+        if (in_array('view3d', ModuleCheck::missingSettings('view3d', $config), true)) {
+            return $maps;
+        }
+        foreach (ModuleProjects::titles() as $id => $title) {
+            list($repository, $projectKey) = explode('/', $id, 2);
+
+            try {
+                $isCovered = MapArea::data($config->view3dFolders(), lizmap::getProject($repository.'~'.$projectKey)) !== null;
+            } catch (Exception $e) {
+                $isCovered = false;
+            }
+            if ($isCovered) {
+                $maps[] = array('id' => $id, 'title' => $title, 'given' => $config->isInProject('view3d', $repository, $projectKey));
+            }
+        }
+
+        return $maps;
+    }
+
+    /**
+     * Why the folders typed cannot be used.
+     *
+     * @param string $folders one by line
+     */
+    protected function folderError($folders): string
+    {
+        $errors = array();
+        foreach (array_filter(array_map('trim', explode("\n", $folders)), 'strlen') as $folder) {
+            $problem = (new ElevationData($folder))->problem();
+            if ($problem !== '') {
+                $errors[] = $folder.': '.jLocale::get('admin~modules.view3d.problem.'.$problem);
+            }
+        }
+
+        return implode(' ', $errors) ?: jLocale::get('admin~modules.error.invalid');
     }
 
     /**
@@ -525,6 +580,7 @@ class modulesCtrl extends jController
             'simultaneousRequests' => $get('simultaneousRequests'),
             'requestsPerDay' => $get('requestsPerDay'),
             'view3dFolder' => $get('view3dFolder'),
+            'view3dOtherFolders' => $get('view3dOtherFolders'),
             'locationPlanParcels' => $get('locationPlanParcels'),
             'locationPlanOrganisation' => $get('locationPlanOrganisation'),
             'locationPlanNotice' => $get('locationPlanNotice'),
@@ -548,7 +604,12 @@ class modulesCtrl extends jController
         ), $controls);
         if ($errors) {
             foreach ($errors as $control) {
-                $form->setErrorOn($control, jLocale::get(in_array($control, array('view3dFolder', 'locationPlanCrs', 'placeSearchParcelsFields', 'placeSearchAddressesFields'), true) ? 'admin~modules.'.$control.'.invalid' : 'admin~modules.error.invalid'));
+                if (in_array($control, array('view3dFolder', 'view3dOtherFolders'), true)) {
+                    $form->setErrorOn($control, $this->folderError((string) $form->getData($control)));
+
+                    continue;
+                }
+                $form->setErrorOn($control, jLocale::get(in_array($control, array('locationPlanCrs', 'placeSearchParcelsFields', 'placeSearchAddressesFields'), true) ? 'admin~modules.'.$control.'.invalid' : 'admin~modules.error.invalid'));
             }
             $rep->params['errors'] = '1';
 
@@ -568,7 +629,7 @@ class modulesCtrl extends jController
             jMessage::add(jLocale::get('admin~modules.projects.nowhere', array(implode(', ', $labels))), 'warning');
         }
         // Saved all the same: the data can come back, e.g. with a disk mounted again
-        if ($module === 'view3d' && $config->view3dFolder() !== '' && in_array('view3d', ModuleCheck::missingSettings('view3d', $config), true)) {
+        if ($module === 'view3d' && array_filter($config->view3dFolders(), static fn ($folder) => (new ElevationData($folder))->info() === null)) {
             jMessage::add(jLocale::get('admin~modules.view3dFolder.unreadable'), 'warning');
         }
         // Saved all the same: with LDAP or SAML, a user is created at the first connection
