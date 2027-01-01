@@ -16,7 +16,7 @@ namespace Lizmap\Import;
 
 class UserImports
 {
-    /** @var string Right to save imported files, per repository */
+    /** @var string Right to save imported files, per repository, of the previous versions: now the module userFiles of ModulesConfig */
     public const RIGHT = 'lizmap.tools.import.save';
 
     /** @var string Database profile of the users tables */
@@ -210,7 +210,7 @@ class UserImports
     }
 
     /**
-     * Create the table and the right on existing installations, once.
+     * Create the table on existing installations, once.
      */
     public static function ensureInstalled()
     {
@@ -224,11 +224,6 @@ class UserImports
             $file = \jApp::getModulePath('lizmap').'/install/sql/lizmapuserimport.'.$db->dbms.'.sql';
             if (file_exists($file)) {
                 $db->tools()->execSQLScript($file);
-            }
-
-            $subjects = \jDao::get('jacl2db~jacl2subject', 'jacl2_profile');
-            if (!$subjects->get(self::RIGHT)) {
-                \jAcl2DbManager::createRight(self::RIGHT, 'admin~jacl2.'.self::RIGHT, 'lizmap.grp');
             }
             file_put_contents($flag, '1');
         } catch (\Throwable $e) {

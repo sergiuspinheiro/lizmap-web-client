@@ -70,14 +70,6 @@ class configListener extends jEventListener
                 112,
                 'lizmap'
             );
-            // Reference documents linked to the data, for the AI assistant
-            $bloc->childItems[] = new masterAdminMenuItem(
-                'lizmap_documents',
-                jLocale::get('admin~documents.menu'),
-                jUrl::get('admin~documents:index'),
-                113,
-                'lizmap'
-            );
             // External services offered to the users in the data catalog
             $bloc->childItems[] = new masterAdminMenuItem(
                 'lizmap_catalog_services',

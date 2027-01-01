@@ -39,7 +39,7 @@ class userimportCtrl extends jController
             $files[] = array('id' => (int) $file->id, 'title' => $file->ititle, 'size' => (int) $file->isize);
         }
         $rep->data = array(
-            'canSave' => jAcl2::check(UserImports::RIGHT, $repository),
+            'canSave' => $this->canSave($repository),
             'quota' => UserImports::quota(),
             'files' => $files,
         );
@@ -101,7 +101,7 @@ class userimportCtrl extends jController
         if (\Lizmap\App\SameOrigin::isCrossSiteRequest($this->request)) {
             return $this->error($rep, 403, 'Cross-site request refused');
         }
-        if (!jAcl2::check(UserImports::RIGHT, $repository)) {
+        if (!$this->canSave($repository)) {
             return $this->error($rep, 403, 'Saving imported files is not allowed');
         }
         $title = trim(strip_tags((string) $this->param('title', '')));
@@ -343,6 +343,16 @@ class userimportCtrl extends jController
 
             return $this->error($this->getResponse('json'), 500, 'Server error, see the lizmap admin log');
         }
+    }
+
+    /**
+     * Can the current user save files in their profile from the map.
+     *
+     * @param string $repository
+     */
+    protected function canSave($repository): bool
+    {
+        return (new \Lizmap\App\ModulesConfig())->isEnabledFor('userFiles', $repository, (string) $this->param('project'), jAuth::isConnected());
     }
 
     /**

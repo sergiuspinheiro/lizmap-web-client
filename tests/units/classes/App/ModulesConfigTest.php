@@ -11,6 +11,18 @@ class ModulesConfigForTests extends ModulesConfig
 {
     public $user;
 
+    public $rights = array();
+
+    protected function importRights(): array
+    {
+        return $this->rights;
+    }
+
+    protected function hasImportRight($repository): bool
+    {
+        return in_array('gis', $this->rights[$repository]['groups'] ?? array(), true);
+    }
+
     protected function currentUser(): ?array
     {
         return $this->user;
@@ -76,8 +88,8 @@ class ModulesConfigTest extends TestCase
         $this->assertEquals(array(), $config->save(array(
             'provider' => 'ollama',
             'modules' => array_fill_keys(ModulesConfig::MODULES, true),
-            'connectedOnly' => array_fill_keys(ModulesConfig::CONNECTED_ONLY_MODULES, true),
-            'hiddenIn' => array_fill_keys(ModulesConfig::MODULES, 'repo/map'),
+            'connectedOnly' => array_fill_keys(ModulesConfig::MODULES, true),
+            'projects' => array_fill_keys(ModulesConfig::MODULES, 'repo/map'),
             'groups' => array_fill_keys(ModulesConfig::MODULES, array('gis')),
             'users' => array_fill_keys(ModulesConfig::MODULES, 'ana'),
         )));
@@ -85,12 +97,10 @@ class ModulesConfigTest extends TestCase
         $values = $this->config()->formValues();
         foreach (ModulesConfig::MODULES as $module) {
             $this->assertEquals('on', $values[$module] ?? null, $module);
-            $this->assertEquals('repo/map', $values[$module.'Hidden'] ?? null, $module);
+            $this->assertEquals('repo/map', $values[$module.'Projects'] ?? null, $module);
             $this->assertEquals(array('gis'), $values[$module.'Groups'] ?? null, $module);
             $this->assertEquals('ana', $values[$module.'Users'] ?? null, $module);
-        }
-        foreach (ModulesConfig::CONNECTED_ONLY_MODULES as $module) {
-            $this->assertEquals('on', $values[$module.'Connected'] ?? null, $module);
+            $this->assertEquals(in_array($module, ModulesConfig::ALWAYS_CONNECTED_MODULES, true) ? null : 'on', $values[$module.'Connected'] ?? null, $module);
         }
     }
 
@@ -172,7 +182,6 @@ class ModulesConfigTest extends TestCase
         $config = $this->config();
         // By default, a module enabled is shown in every map, to every user
         $this->assertTrue($config->isEnabledFor('overlay', 'pdm', 'obidos', false));
-        $this->assertEquals('', $config->formValues()['overlayHidden']);
 
         $this->assertEquals(array('pdm/obidos', 'publico/turismo'), ModulesConfig::parseProjectList("pdm/obidos, publico/turismo\npdm/obidos"));
         $this->assertNull(ModulesConfig::parseProjectList('pdm/../etc'));
@@ -181,15 +190,15 @@ class ModulesConfigTest extends TestCase
         $errors = $config->save(array(
             'modules' => array('catalog' => true, 'layerCompare' => true, 'overlay' => true, 'aiAssistant' => true),
             'provider' => 'ollama',
-            'hiddenIn' => array('catalog' => 'obidos'),
+            'projects' => array('catalog' => 'obidos'),
         ));
-        $this->assertEquals(array('catalogHidden'), $errors);
+        $this->assertEquals(array('catalogProjects'), $errors);
 
         $errors = $config->save(array(
             'modules' => array('catalog' => true, 'layerCompare' => true, 'overlay' => true, 'aiAssistant' => true),
             'provider' => 'ollama',
             'connectedOnly' => array('overlay' => true, 'aiAssistant' => true),
-            'hiddenIn' => array('layerCompare' => 'publico/turismo', 'aiAssistant' => 'publico/turismo, publico/praias'),
+            'projects' => array('overlay' => 'pdm/obidos', 'layerCompare' => 'pdm/obidos', 'aiAssistant' => 'publico/turismo, publico/Praias de Óbidos (2026)'),
         ));
         $this->assertEquals(array(), $errors);
         $config = $this->config();
@@ -198,15 +207,96 @@ class ModulesConfigTest extends TestCase
         $this->assertFalse($config->isEnabledFor('overlay', 'pdm', 'obidos', false));
         $this->assertTrue($config->isEnabledFor('overlay', 'pdm', 'obidos', true));
         $this->assertEquals('on', $config->formValues()['overlayConnected']);
-        // The AI assistant has its own setting for the anonymous users
-        $this->assertFalse($config->isConnectedOnly('aiAssistant'));
+        // The AI assistant keeps its own setting for the anonymous users
+        $this->assertTrue($config->isConnectedOnly('aiAssistant'));
+        $this->assertEquals('off', $config->aiConfig()['allowAnonymous']);
 
-        // Hidden in a project only
+        // Only in the projects chosen: not in a new one, nor anywhere without a choice
+        $this->assertFalse($config->isEnabledFor('catalog', 'pdm', 'obidos', true));
+        $this->assertSame(array(), $config->projects('catalog'));
         $this->assertFalse($config->isEnabledFor('layerCompare', 'publico', 'turismo', true));
         $this->assertTrue($config->isEnabledFor('layerCompare', 'pdm', 'obidos', true));
         // Without a project, only the user is checked
         $this->assertTrue($config->isEnabledFor('layerCompare', null, null, false));
-        $this->assertEquals('publico/turismo, publico/praias', $config->formValues()['aiAssistantHidden']);
+        $this->assertEquals('publico/turismo, publico/Praias de Óbidos (2026)', $config->formValues()['aiAssistantProjects']);
+        $this->assertTrue($config->isEnabledFor('aiAssistant', 'publico', 'Praias de Óbidos (2026)', true));
+        $this->assertFalse($config->isEnabledFor('aiAssistant', 'publico', 'turismo', false));
+    }
+
+    public function testAnonymousUsersOfTheAssistant(): void
+    {
+        // The setting of the previous versions is the value of the new column
+        file_put_contents($this->file, "[lizmapAi]\nallowAnonymous=on\n");
+        $config = $this->config();
+        $this->assertFalse($config->isConnectedOnly('aiAssistant'));
+        $this->assertEquals('off', $config->formValues()['aiAssistantConnected']);
+        $this->assertTrue($config->isEnabledFor('aiAssistant', 'pdm', 'obidos', false));
+        // The saved views and files belong to a user
+        foreach (ModulesConfig::ALWAYS_CONNECTED_MODULES as $module) {
+            $this->assertTrue($config->isConnectedOnly($module), $module);
+        }
+    }
+
+    public function testUpdateKeepsTheProjects(): void
+    {
+        // A file of the previous versions
+        file_put_contents($this->file, "[modules]\ncatalog=on\nlayerCompare=on\noverlay=off\nstories=off\n[modulesHiddenIn]\nlayerCompare=\"pdm/b\"\n");
+        $all = array('pdm/a', 'pdm/b', 'publico/c');
+        $config = $this->config();
+        $this->assertNull($config->projects('layerCompare'));
+        $this->assertFalse($config->isEnabledIn('layerCompare', 'pdm', 'b'));
+        $this->assertTrue($config->isEnabledIn('layerCompare', 'pdm', 'new'));
+
+        // The form has the same projects, and saving it stops the new ones
+        $values = $config->formValues($all);
+        $this->assertEquals('pdm/a, pdm/b, publico/c', $values['catalogProjects']);
+        $this->assertEquals('pdm/a, publico/c', $values['layerCompareProjects']);
+        $this->assertEquals('', $values['storiesProjects']);
+        $this->assertEquals('pdm/a, pdm/b, publico/c', $values['documentsProjects']);
+        $data = array('provider' => 'ollama');
+        foreach (ModulesConfig::MODULES as $module) {
+            $data['modules'][$module] = $values[$module] === 'on';
+            $data['projects'][$module] = $values[$module.'Projects'];
+        }
+        $this->assertEquals(array(), $config->save($data));
+        $config = $this->config();
+        $this->assertTrue($config->isEnabledIn('layerCompare', 'pdm', 'a'));
+        $this->assertFalse($config->isEnabledIn('layerCompare', 'pdm', 'b'));
+        $this->assertFalse($config->isEnabledIn('layerCompare', 'pdm', 'new'));
+        $this->assertFalse($config->isEnabledIn('catalog', 'pdm', 'new'));
+    }
+
+    public function testUserFilesKeepTheRightsOfTheRepositories(): void
+    {
+        $config = $this->config();
+        $this->assertFalse($config->isEnabled('userFiles'));
+
+        $config = $this->config();
+        $config->rights = array(
+            'pdm' => array('groups' => array('gis'), 'users' => array()),
+            'publico' => array('groups' => array('others'), 'users' => array('ana')),
+        );
+        // Until the module is saved, the right of each repository
+        $this->assertTrue($config->isEnabledFor('userFiles', 'pdm', 'a', true));
+        $this->assertFalse($config->isEnabledFor('userFiles', 'pdm', 'a', false));
+        $this->assertFalse($config->isEnabledFor('userFiles', 'publico', 'c', true));
+        $this->assertTrue($config->importRightsDiffer());
+
+        $values = $config->formValues(array('pdm/a', 'publico/c', 'other/d'));
+        $this->assertEquals('on', $values['userFiles']);
+        $this->assertEquals('pdm/a, publico/c', $values['userFilesProjects']);
+        $this->assertEquals(array('gis', 'others'), $values['userFilesGroups']);
+        $this->assertEquals('ana', $values['userFilesUsers']);
+
+        // Once saved, the setting of the module
+        $this->assertEquals(array(), $config->save(array(
+            'provider' => 'ollama', 'modules' => array('userFiles' => true),
+            'projects' => array('userFiles' => 'publico/c'), 'groups' => array('userFiles' => array('gis')),
+        )));
+        $config->user = array('login' => 'rui', 'groups' => array('gis'));
+        $this->assertFalse($config->importRightsDiffer());
+        $this->assertTrue($config->isEnabledFor('userFiles', 'publico', 'c', true));
+        $this->assertFalse($config->isEnabledFor('userFiles', 'pdm', 'a', true));
     }
 
     public function testAllowedGroupsAndUsers(): void
@@ -215,7 +305,7 @@ class ModulesConfigTest extends TestCase
             return $this->config()->save(array(
                 'provider' => 'ollama',
                 'modules' => array('overlay' => true, 'catalog' => true),
-                'hiddenIn' => array('overlay' => 'pdm/hidden'),
+                'projects' => array('overlay' => 'pdm/obidos', 'catalog' => 'pdm/obidos'),
                 'groups' => array('overlay' => $groups),
                 'users' => array('overlay' => $users),
             ));
@@ -297,7 +387,7 @@ class ModulesConfigTest extends TestCase
     public function testStatisticsDefaultByProvider(): void
     {
         $this->assertEquals('on', $this->config()->formValues()['sendStatistics']);
-        $config = new ModulesConfig($this->file, (object) array('lizmapAi' => array('provider' => 'claude')));
+        $config = new ModulesConfigForTests($this->file, (object) array('lizmapAi' => array('provider' => 'claude')));
         $this->assertEquals('off', $config->formValues()['sendStatistics']);
     }
 
@@ -307,7 +397,7 @@ class ModulesConfigTest extends TestCase
         $this->assertFalse($config->isEnabledFor('locationPlan', 'pdm', 'obidos', true));
         $this->assertEquals(array('parcels' => '', 'crs' => 'EPSG:3763'), $config->locationPlanConfig());
 
-        $this->assertEquals(array(), $config->save(array('provider' => 'ollama', 'modules' => array('locationPlan' => true), 'locationPlanParcels' => ' Cadastro predial ', 'locationPlanCrs' => 'epsg:5015')));
+        $this->assertEquals(array(), $config->save(array('provider' => 'ollama', 'modules' => array('locationPlan' => true), 'projects' => array('locationPlan' => 'pdm/obidos'), 'locationPlanParcels' => ' Cadastro predial ', 'locationPlanCrs' => 'epsg:5015')));
         $this->assertTrue($config->isEnabledFor('locationPlan', 'pdm', 'obidos', false));
         $this->assertEquals(array('parcels' => 'Cadastro predial', 'crs' => 'EPSG:5015'), $config->locationPlanConfig());
         $this->assertEquals('Cadastro predial', $config->formValues()['locationPlanParcels']);
@@ -326,7 +416,7 @@ class ModulesConfigTest extends TestCase
         $this->assertEquals(array('parcels' => '', 'parcelsFields' => array(), 'addresses' => '', 'addressesFields' => array(), 'cadastre' => true), $config->placeSearchConfig());
 
         $settings = array('parcels' => ' Cadastro predial ', 'parcelsFields' => 'artigo, seccao,freguesia', 'cadastre' => false);
-        $this->assertEquals(array(), $config->save(array('provider' => 'ollama', 'modules' => array('placeSearch' => true), 'placeSearch' => $settings)));
+        $this->assertEquals(array(), $config->save(array('provider' => 'ollama', 'modules' => array('placeSearch' => true), 'projects' => array('placeSearch' => 'pdm/obidos'), 'placeSearch' => $settings)));
         $this->assertTrue($config->isEnabledFor('placeSearch', 'pdm', 'obidos', false));
         $this->assertEquals(array('parcels' => 'Cadastro predial', 'parcelsFields' => array('artigo', 'seccao', 'freguesia'), 'addresses' => '', 'addressesFields' => array(), 'cadastre' => false), $config->placeSearchConfig());
         $this->assertEquals('artigo, seccao, freguesia', $config->formValues()['placeSearchParcelsFields']);

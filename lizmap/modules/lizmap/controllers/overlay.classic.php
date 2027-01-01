@@ -251,9 +251,10 @@ class overlayCtrl extends jController
 
         // The documents linked to the intersected layers, for the values of their features
         $store = new DocumentStore(jApp::varPath('documents/'));
+        $withDocuments = $config->isEnabledFor('documents', $repository, $projectKey, jAuth::isConnected());
         $linked = array();
         foreach ($overlay['layers'] as $layer) {
-            if ($layer['features'] && $store->linksOf($repository, $projectKey, $layer['name'])) {
+            if ($withDocuments && $layer['features'] && $store->linksOf($repository, $projectKey, $layer['name'])) {
                 $linked[] = $layer;
             }
         }

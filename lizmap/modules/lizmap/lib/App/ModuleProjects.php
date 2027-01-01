@@ -70,4 +70,40 @@ class ModuleProjects
 
         return $maps;
     }
+
+    /**
+     * Every project of the server, for the administration of the modules: the
+     * ones the administrator cannot see, or which have to be updated, too.
+     *
+     * @return list<array{label: string, projects: list<array{id: string, title: string}>}>
+     *                                                                                      the projects by repository, with their id (repository/project) and their title,
+     *                                                                                      empty when the administrator cannot see the project
+     */
+    public static function all(): array
+    {
+        $list = array();
+        foreach (\lizmap::getRepositoryList() as $key) {
+            $repository = \lizmap::getRepository($key);
+            if (!$repository || !is_dir((string) $repository->getPath())) {
+                continue;
+            }
+            $titles = array();
+            foreach ($repository->getProjectsMainData() as $project) {
+                $titles[$project->getId()] = strip_tags((string) $project->getTitle());
+            }
+            $projects = array();
+            foreach (scandir($repository->getPath()) ?: array() as $file) {
+                $name = substr($file, 0, -4);
+                if (substr($file, -4) !== '.qgs' || !is_file($repository->getPath().$file.'.cfg') || !ModulesConfig::isProject($key.'/'.$name)) {
+                    continue;
+                }
+                $projects[] = array('id' => $key.'/'.$name, 'title' => $titles[$name] ?? '');
+            }
+            if ($projects) {
+                $list[] = array('label' => (string) $repository->getLabel(), 'projects' => $projects);
+            }
+        }
+
+        return $list;
+    }
 }

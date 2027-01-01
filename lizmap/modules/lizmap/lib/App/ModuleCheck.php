@@ -18,6 +18,7 @@ namespace Lizmap\App;
 
 use Lizmap\Ai\Assistant;
 use Lizmap\Alerts\AlertStore;
+use Lizmap\Documents\DocumentStore;
 use Lizmap\LocationPlan\PlanSheet;
 use Lizmap\Project\Project;
 use Lizmap\Request\SiteInfo;
@@ -49,11 +50,25 @@ class ModuleCheck
      *
      * @param string $module one of ModulesConfig::MODULES
      *
-     * @return list<string> the missing settings: overlay, isochrones, view3d, ai, sender, sources, privacy
+     * @return list<string> the missing settings: projects, overlay, catalog, assistant, collections, isochrones, view3d, ai, sender, sources, privacy
      */
     public static function missingSettings($module, ModulesConfig $config): array
     {
         $missing = array();
+        if ($config->isEnabled($module) && $config->projects($module) === array()) {
+            $missing[] = 'projects';
+        }
+        if ($module === 'userFiles' && !$config->isEnabled('catalog')) {
+            $missing[] = 'catalog';
+        }
+        if ($module === 'documents') {
+            if (!$config->isEnabled('aiAssistant')) {
+                $missing[] = 'assistant';
+            }
+            if (!(new DocumentStore(\jApp::varPath('documents/')))->collections()) {
+                $missing[] = 'collections';
+            }
+        }
         if (in_array($module, array('neighbours', 'isochrones'), true) && !$config->isEnabled('overlay')) {
             $missing[] = 'overlay';
         }
@@ -100,8 +115,7 @@ class ModuleCheck
     {
         $notes = array();
         $layers = array();
-        $map = $project->getRepositoryKey().'/'.$project->getKey();
-        if (in_array($map, $config->hiddenIn($module), true)) {
+        if (!$config->isInProject($module, $project->getRepositoryKey(), $project->getKey())) {
             $notes[] = self::note(self::ERROR, 'hidden');
         }
 

@@ -19,6 +19,8 @@
 namespace Lizmap\App;
 
 use Jelix\IniFile\IniModifier;
+use Lizmap\Ai\Assistant;
+use Lizmap\Import\UserImports;
 use Lizmap\Routing\IsochroneService;
 use Lizmap\View3d\ElevationData;
 
@@ -28,13 +30,13 @@ class ModulesConfig
     public const FILE = 'lizmapModules.ini.php';
 
     /** The optional modules */
-    public const MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour', 'aiAssistant');
+    public const MODULES = array('catalog', 'userFiles', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour', 'aiAssistant', 'documents');
 
     /** The modules disabled until the administrator enables them */
-    public const DISABLED_BY_DEFAULT = array('neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour');
+    public const DISABLED_BY_DEFAULT = array('userFiles', 'neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'viewSharing', 'guidedTour');
 
-    /** The modules that can be kept for the connected users: the AI assistant has its own setting, allowAnonymous, and the views are only for them */
-    public const CONNECTED_ONLY_MODULES = array('catalog', 'layerCompare', 'overlay', 'neighbours', 'isochrones', 'siteInfo', 'placeSearch', 'locationPlan', 'alerts', 'participation', 'stories', 'chartFilter', 'view3d', 'guidedTour');
+    /** The modules which only exist for the connected users: what they keep belongs to a user. The other ones have a setting. */
+    public const ALWAYS_CONNECTED_MODULES = array('userFiles', 'viewSharing');
 
     /** The modules kept for the connected users until the administrator opens them: they list personal data */
     public const CONNECTED_ONLY_BY_DEFAULT = array('neighbours');
@@ -66,8 +68,11 @@ class ModulesConfig
     /** @var array the [catalogImport] section of localconfig.ini.php */
     protected $localImport;
 
+    /** @var null|array<string, array{groups: string[], users: string[]}> */
+    protected $importRights;
+
     /**
-     * @param null|string $path     the configuration file, by default var/config/lizmapModules.ini.php
+     * @param null|string $path      the configuration file, by default var/config/lizmapModules.ini.php
      * @param null|object $appConfig the application configuration, by default jApp::config()
      */
     public function __construct($path = null, $appConfig = null)
@@ -113,6 +118,9 @@ class ModulesConfig
     public function isEnabled($module): bool
     {
         $modules = $this->read()['modules'] ?? array();
+        if ($module === 'userFiles' && !$this->isSaved($module)) {
+            return $this->cachedImportRights() !== array();
+        }
         if ($module === 'aiAssistant') {
             return self::bool($modules['aiAssistant'] ?? null, self::bool($this->localAi['enabled'] ?? null, false));
         }
@@ -121,7 +129,17 @@ class ModulesConfig
     }
 
     /**
-     * Is a module enabled and not hidden in a project, whoever the user is.
+     * Is the setting of a module saved in the administration.
+     *
+     * @param string $module one of MODULES
+     */
+    public function isSaved($module): bool
+    {
+        return isset($this->read()['modules'][$module]);
+    }
+
+    /**
+     * Is a module enabled and given to a project, whoever the user is.
      *
      * @param string      $module     one of MODULES
      * @param null|string $repository the repository key, null to skip the check of the project
@@ -130,11 +148,36 @@ class ModulesConfig
     public function isEnabledIn($module, $repository, $project): bool
     {
         return $this->isEnabled($module)
-            && ($repository === null || !in_array($repository.'/'.$project, $this->hiddenIn($module), true));
+            && ($repository === null || $this->isInProject($module, $repository, $project));
     }
 
     /**
-     * Is a module shown in a map to the current user: enabled, not hidden in
+     * Is a module, enabled or not, given to a project.
+     *
+     * Until the projects are saved in the administration, a module is in every
+     * project but the ones where the previous versions hid it.
+     *
+     * @param string $module     one of MODULES
+     * @param string $repository the repository key
+     * @param string $project    the project key
+     */
+    public function isInProject($module, $repository, $project): bool
+    {
+        $projects = $this->projects($module);
+        if ($projects !== null) {
+            return in_array($repository.'/'.$project, $projects, true);
+        }
+        if ($module === 'userFiles') {
+            $rights = $this->cachedImportRights();
+
+            return isset($rights[$repository]) || isset($rights['-']);
+        }
+
+        return !in_array($repository.'/'.$project, $this->hiddenIn($module), true);
+    }
+
+    /**
+     * Is a module shown in a map to the current user: enabled, given to
      * this project, and the user is connected when the module is kept for the
      * connected users, and one of the users allowed when they are chosen.
      *
@@ -145,6 +188,9 @@ class ModulesConfig
      */
     public function isEnabledFor($module, $repository, $project, $connected): bool
     {
+        if ($module === 'userFiles' && !$this->isSaved($module)) {
+            return $connected && $this->hasImportRight($repository);
+        }
         if (!$this->isEnabledIn($module, $repository, $project)) {
             return false;
         }
@@ -164,6 +210,15 @@ class ModulesConfig
      */
     public function allowed($module): array
     {
+        if ($module === 'userFiles' && !$this->isSaved($module)) {
+            $rights = array_values($this->cachedImportRights());
+
+            return array(
+                'groups' => array_values(array_unique(array_merge(array(), ...array_column($rights, 'groups')))),
+                'users' => array_values(array_unique(array_merge(array(), ...array_column($rights, 'users')))),
+            );
+        }
+
         return array(
             'groups' => self::splitList($this->read()['modulesGroups'][$module] ?? ''),
             'users' => self::splitList($this->read()['modulesUsers'][$module] ?? ''),
@@ -219,15 +274,117 @@ class ModulesConfig
      */
     public function isConnectedOnly($module): bool
     {
-        if (!in_array($module, self::CONNECTED_ONLY_MODULES, true)) {
-            return false;
+        if (in_array($module, self::ALWAYS_CONNECTED_MODULES, true)) {
+            return true;
+        }
+        if ($module === 'aiAssistant') {
+            return !self::bool($this->aiConfig()['allowAnonymous'] ?? null, false);
         }
 
         return self::bool($this->read()['modulesConnectedOnly'][$module] ?? null, in_array($module, self::CONNECTED_ONLY_BY_DEFAULT, true));
     }
 
     /**
-     * The projects where a module is hidden.
+     * The right, by repository, to save the imported files in the user profile:
+     * the setting of the previous versions, used until the module userFiles is saved.
+     *
+     * @return array<string, array{groups: string[], users: string[]}> the groups and the logins by repository key
+     */
+    protected function importRights(): array
+    {
+        $db = \jDb::getConnection('jacl2_profile');
+        $rights = array();
+        $rows = $db->query('SELECT r.id_aclres, g.id_aclgrp, g.grouptype, g.ownerlogin'
+            .' FROM '.$db->prefixTable('jacl2_rights').' r'
+            .' INNER JOIN '.$db->prefixTable('jacl2_group').' g ON g.id_aclgrp = r.id_aclgrp'
+            .' WHERE r.canceled = 0 AND r.id_aclsbj = '.$db->quote(UserImports::RIGHT)
+            .' ORDER BY g.id_aclgrp');
+        foreach ($rows as $row) {
+            // The anonymous users have no profile
+            if ($row->id_aclgrp === '__anonymous') {
+                continue;
+            }
+            $rights += array($row->id_aclres => array('groups' => array(), 'users' => array()));
+            if ((int) $row->grouptype === \jAcl2DbUserGroup::GROUPTYPE_PRIVATE) {
+                $rights[$row->id_aclres]['users'][] = $row->ownerlogin;
+            } else {
+                $rights[$row->id_aclres]['groups'][] = $row->id_aclgrp;
+            }
+        }
+
+        return $rights;
+    }
+
+    /**
+     * @return array<string, array{groups: string[], users: string[]}> the result of importRights(), read once
+     */
+    protected function cachedImportRights(): array
+    {
+        return $this->importRights ??= $this->importRights();
+    }
+
+    /**
+     * Has the current user the right of the previous versions to save the imported files.
+     *
+     * @param null|string $repository the repository key
+     */
+    protected function hasImportRight($repository): bool
+    {
+        return \jAcl2::check(UserImports::RIGHT, $repository);
+    }
+
+    /**
+     * Would saving the module userFiles give it to more users: the groups with
+     * the right of the previous versions are not the same in every repository.
+     */
+    public function importRightsDiffer(): bool
+    {
+        return !$this->isSaved('userFiles')
+            && count(array_unique(array_map('serialize', $this->cachedImportRights()))) > 1;
+    }
+
+    /**
+     * The projects where a module can be used.
+     *
+     * @param string $module one of MODULES
+     *
+     * @return null|string[] the projects, as repository/project, null until they are saved in the administration
+     */
+    public function projects($module): ?array
+    {
+        $saved = $this->read()['modulesProjects'][$module] ?? null;
+
+        return $saved === null ? null : self::projectList((string) $saved);
+    }
+
+    /**
+     * The projects selected in the form of the administration: until they are
+     * saved, the ones where the module is now, so that saving changes nothing.
+     *
+     * @param string   $module      one of MODULES
+     * @param string[] $allProjects the projects of the server, as repository/project
+     *
+     * @return string[]
+     */
+    public function selectedProjects($module, array $allProjects): array
+    {
+        $projects = $this->projects($module);
+        if ($projects !== null) {
+            return $projects;
+        }
+        // Never used: its projects have to be chosen
+        if (!$this->isEnabled($module) && !$this->hiddenIn($module)) {
+            return array();
+        }
+
+        return array_values(array_filter($allProjects, function ($project) use ($module) {
+            return $this->isInProject($module, ...explode('/', $project, 2));
+        }));
+    }
+
+    /**
+     * The projects where the previous versions hid a module, used until its
+     * projects are saved.
      *
      * @param string $module one of MODULES
      *
@@ -239,8 +396,8 @@ class ModulesConfig
     }
 
     /**
-     * Read a list of projects typed in the administration: repository/project,
-     * separated by commas, spaces or new lines.
+     * Read a list of projects of the administration: repository/project,
+     * separated by commas, semicolons or new lines.
      *
      * @param string $value the list
      *
@@ -249,17 +406,24 @@ class ModulesConfig
     public static function parseProjectList($value): ?array
     {
         $projects = array();
-        foreach (preg_split('/[\s,;]+/', trim((string) $value)) ?: array() as $item) {
-            if ($item === '') {
-                continue;
-            }
-            if (!preg_match('#^[\w.-]+/[\w.-]+$#u', $item)) {
+        foreach (self::splitList($value) as $item) {
+            if (!self::isProject($item)) {
                 return null;
             }
             $projects[] = $item;
         }
 
-        return array_values(array_unique($projects));
+        return $projects;
+    }
+
+    /**
+     * Can a project be saved in a list: its name is the one of its file.
+     *
+     * @param string $project repository/project
+     */
+    public static function isProject($project): bool
+    {
+        return preg_match('#^[\w.-]+/[^/,;"\x00-\x1f]+$#u', $project) === 1;
     }
 
     /**
@@ -300,18 +464,16 @@ class ModulesConfig
      * The provider and the URL receiving the API key.
      *
      * @param array $config AI settings
-     *
-     * @return string
      */
     protected static function endpoint(array $config): string
     {
         $provider = strtolower(trim((string) ($config['provider'] ?? '')));
-        if (!array_key_exists($provider, \Lizmap\Ai\Assistant::PROVIDERS)) {
-            $provider = \Lizmap\Ai\Assistant::DEFAULT_PROVIDER;
+        if (!array_key_exists($provider, Assistant::PROVIDERS)) {
+            $provider = Assistant::DEFAULT_PROVIDER;
         }
         $url = rtrim(trim((string) ($config['url'] ?? ($config['ollamaUrl'] ?? ''))), '/');
 
-        return $provider.' '.($url ?: \Lizmap\Ai\Assistant::PROVIDERS[$provider]['url']);
+        return $provider.' '.($url ?: Assistant::PROVIDERS[$provider]['url']);
     }
 
     /**
@@ -415,7 +577,7 @@ class ModulesConfig
      * Settings of the search box of the map.
      *
      * @return array{parcels: string, parcelsFields: string[], addresses: string, addressesFields: string[], cadastre: bool}
-     *                                                                                                                      the names of the layers and of the fields searched, and the use of the national cadastre
+     *                                                                                                                       the names of the layers and of the fields searched, and the use of the national cadastre
      */
     public function placeSearchConfig(): array
     {
@@ -433,9 +595,11 @@ class ModulesConfig
     /**
      * Current values, for the form of the administration. The API key is not given.
      *
+     * @param string[] $allProjects the projects of the server, as repository/project
+     *
      * @return array the values
      */
-    public function formValues(): array
+    public function formValues(array $allProjects = array()): array
     {
         $ai = $this->aiConfig();
         $import = $this->importConfig();
@@ -449,30 +613,29 @@ class ModulesConfig
         $modules = array();
         foreach (self::MODULES as $module) {
             $modules[$module] = $this->isEnabled($module) ? 'on' : 'off';
-            $modules[$module.'Hidden'] = implode(', ', $this->hiddenIn($module));
+            $modules[$module.'Projects'] = implode(', ', $this->selectedProjects($module, $allProjects));
             $allowed = $this->allowed($module);
             $modules[$module.'Groups'] = $allowed['groups'];
             $modules[$module.'Users'] = implode(', ', $allowed['users']);
-        }
-        foreach (self::CONNECTED_ONLY_MODULES as $module) {
-            $modules[$module.'Connected'] = $this->isConnectedOnly($module) ? 'on' : 'off';
+            if (!in_array($module, self::ALWAYS_CONNECTED_MODULES, true)) {
+                $modules[$module.'Connected'] = $this->isConnectedOnly($module) ? 'on' : 'off';
+            }
         }
 
         return $modules + array(
-            'provider' => array_key_exists((string) ($ai['provider'] ?? ''), \Lizmap\Ai\Assistant::PROVIDERS)
-                ? $ai['provider'] : \Lizmap\Ai\Assistant::DEFAULT_PROVIDER,
+            'provider' => array_key_exists((string) ($ai['provider'] ?? ''), Assistant::PROVIDERS)
+                ? $ai['provider'] : Assistant::DEFAULT_PROVIDER,
             'model' => (string) ($ai['model'] ?? ''),
             'searchModel' => (string) ($ai['searchModel'] ?? ''),
             'url' => (string) ($ai['url'] ?? ($ai['ollamaUrl'] ?? '')),
-            'allowAnonymous' => $bool($ai['allowAnonymous'] ?? null, false),
             // By default, the most frequent values of the attributes are sent to a local model only
-            'sendStatistics' => $bool($ai['sendStatistics'] ?? null, \Lizmap\Ai\Assistant::isLocal(
-                (string) ($ai['provider'] ?? \Lizmap\Ai\Assistant::DEFAULT_PROVIDER),
-                (string) ($ai['url'] ?? '') ?: (\Lizmap\Ai\Assistant::PROVIDERS[$ai['provider'] ?? ''] ?? \Lizmap\Ai\Assistant::PROVIDERS[\Lizmap\Ai\Assistant::DEFAULT_PROVIDER])['url'],
+            'sendStatistics' => $bool($ai['sendStatistics'] ?? null, Assistant::isLocal(
+                (string) ($ai['provider'] ?? Assistant::DEFAULT_PROVIDER),
+                (string) ($ai['url'] ?? '') ?: (Assistant::PROVIDERS[$ai['provider'] ?? ''] ?? Assistant::PROVIDERS[Assistant::DEFAULT_PROVIDER])['url'],
             )),
             'maxFeatures' => (string) ($ai['maxFeatures'] ?? '1000'),
             // By default, the features are sent to a local model only
-            'sendFeatures' => $bool($ai['sendFeatures'] ?? null, ($ai['provider'] ?? \Lizmap\Ai\Assistant::DEFAULT_PROVIDER) === 'ollama'),
+            'sendFeatures' => $bool($ai['sendFeatures'] ?? null, ($ai['provider'] ?? Assistant::DEFAULT_PROVIDER) === 'ollama'),
             'maxRows' => (string) ($ai['maxRows'] ?? '100'),
             'contextLength' => (string) ($ai['contextLength'] ?? '8192'),
             'requestsPerHour' => (string) $this->requestsPerHour(),
@@ -497,7 +660,7 @@ class ModulesConfig
      * Check and save the settings of the administration.
      *
      * @param array $data the form data: modules (bool by module), connectedOnly,
-     *                    hiddenIn, groups and users by module, ai settings,
+     *                    projects, groups and users by module, ai settings,
      *                    apiKey (empty to keep the current one), removeApiKey,
      *                    isochrones (provider, url, apiKey and removeApiKey),
      *                    view3dFolder, locationPlanParcels, locationPlanCrs,
@@ -512,19 +675,20 @@ class ModulesConfig
         $errors = array();
         $modules = array();
         $connectedOnly = array();
-        $hiddenIn = array();
+        $projects = array();
         $groups = array();
         $users = array();
         foreach (self::MODULES as $module) {
             $modules[$module] = !empty($data['modules'][$module]) ? 'on' : 'off';
-            if (in_array($module, self::CONNECTED_ONLY_MODULES, true)) {
+            // The setting of the AI assistant is allowAnonymous
+            if ($module !== 'aiAssistant' && !in_array($module, self::ALWAYS_CONNECTED_MODULES, true)) {
                 $connectedOnly[$module] = !empty($data['connectedOnly'][$module]) ? 'on' : 'off';
             }
-            $projects = self::parseProjectList($data['hiddenIn'][$module] ?? '');
-            if ($projects === null) {
-                $errors[] = $module.'Hidden';
+            $list = self::parseProjectList($data['projects'][$module] ?? '');
+            if ($list === null) {
+                $errors[] = $module.'Projects';
             } else {
-                $hiddenIn[$module] = implode(',', $projects);
+                $projects[$module] = implode(',', $list);
             }
             $groups[$module] = implode(',', (array) ($data['groups'][$module] ?? array()));
             if (!preg_match('/^[\w.,-]*$/u', $groups[$module])) {
@@ -537,7 +701,7 @@ class ModulesConfig
         }
 
         $provider = (string) ($data['provider'] ?? '');
-        if (!array_key_exists($provider, \Lizmap\Ai\Assistant::PROVIDERS)) {
+        if (!array_key_exists($provider, Assistant::PROVIDERS)) {
             $errors[] = 'provider';
         }
         $url = trim((string) ($data['url'] ?? ''));
@@ -630,7 +794,7 @@ class ModulesConfig
             'model' => $model,
             'searchModel' => $searchModel,
             'url' => $url,
-            'allowAnonymous' => !empty($data['allowAnonymous']) ? 'on' : 'off',
+            'allowAnonymous' => empty($data['connectedOnly']['aiAssistant']) ? 'on' : 'off',
             'sendStatistics' => !empty($data['sendStatistics']) ? 'on' : 'off',
             'maxFeatures' => $values['maxFeatures'],
             'sendFeatures' => !empty($data['sendFeatures']) ? 'on' : 'off',
@@ -660,7 +824,7 @@ class ModulesConfig
         $ini = new IniModifier($this->path);
         $ini->setValues($modules, 'modules');
         $ini->setValues($connectedOnly, 'modulesConnectedOnly');
-        $ini->setValues($hiddenIn, 'modulesHiddenIn');
+        $ini->setValues($projects, 'modulesProjects');
         $ini->setValues($groups, 'modulesGroups');
         $ini->setValues($users, 'modulesUsers');
         $ini->setValues($ai, 'lizmapAi');

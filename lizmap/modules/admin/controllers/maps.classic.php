@@ -1,6 +1,7 @@
 <?php
 
 use Jelix\FileUtilities\Path;
+use Lizmap\Import\UserImports;
 use Lizmap\Project\Repository;
 use Lizmap\Project\UnknownLizmapProjectException;
 use Lizmap\Request\Proxy;
@@ -126,8 +127,8 @@ class mapsCtrl extends jController
         $daoright = jDao::get('jacl2db~jacl2rights', 'jacl2_profile');
         // Loop through the jacl2 subjects
         foreach ($daosubject->findAllSubject() as $subject) {
-            // Filter only lizmap subjects
-            if (preg_match('#^'.$this->lizmapClientPrefix.'#', $subject->id_aclsbj)) {
+            // Filter only lizmap subjects, without the one set in the optional modules
+            if (preg_match('#^'.$this->lizmapClientPrefix.'#', $subject->id_aclsbj) && $subject->id_aclsbj !== UserImports::RIGHT) {
                 // Create a new form control
                 $ctrl = new jFormsControlCheckboxes($subject->id_aclsbj);
                 $ctrl->label = $this->getLabel($subject->id_aclsbj, 'admin~jacl2.'.$subject->id_aclsbj);
