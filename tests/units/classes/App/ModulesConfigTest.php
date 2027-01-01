@@ -409,6 +409,25 @@ class ModulesConfigTest extends TestCase
         $this->assertEquals(array('locationPlanParcels'), $config->save(array('provider' => 'ollama', 'locationPlanParcels' => 'a"b')));
     }
 
+    public function testView3dFolderNotReadableAnyMore(): void
+    {
+        $folder = sys_get_temp_dir().'/view3d-'.uniqid();
+        mkdir($folder);
+        file_put_contents($folder.'/info.json', '{"crs": "EPSG:3763", "proj4": "+proj=tmerc", "extent": [0, 0, 1, 1]}');
+        touch($folder.'/terrain.tif');
+        $save = fn (string $view3dFolder, bool $overlay) => $this->config()->save(array('provider' => 'ollama', 'view3dFolder' => $view3dFolder, 'modules' => array('overlay' => $overlay)));
+        $this->assertSame(array(), $save($folder, true));
+        unlink($folder.'/terrain.tif');
+        unlink($folder.'/info.json');
+        rmdir($folder);
+
+        // The other modules can still be saved
+        $this->assertSame(array(), $save($folder, false));
+        $this->assertFalse($this->config()->isEnabled('overlay'));
+        $this->assertSame($folder, $this->config()->view3dFolder());
+        $this->assertSame(array('view3dFolder'), $save($folder.'-other', false));
+    }
+
     public function testPlaceSearch(): void
     {
         $config = $this->config();

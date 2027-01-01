@@ -41,6 +41,14 @@ class ModuleCheckTest extends TestCase
         $this->assertSame($status, ModuleCheck::status($reasons));
     }
 
+    public function testOtherGeocoder(): void
+    {
+        $search = (object) array('type' => 'PlaceSearch', 'service' => 'lizmapPlaceSearch');
+        $this->assertSame('', ModuleCheck::otherGeocoder(array()));
+        $this->assertSame('', ModuleCheck::otherGeocoder(array($search, (object) array('type' => 'externalSearch', 'service' => 'nominatim'))));
+        $this->assertSame('google', ModuleCheck::otherGeocoder(array((object) array('type' => 'externalSearch', 'service' => 'google'), $search)));
+    }
+
     public function testEveryModuleHasItsGuide(): void
     {
         $guides = array();

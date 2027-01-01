@@ -50,7 +50,7 @@ class ModuleCheck
      *
      * @param string $module one of ModulesConfig::MODULES
      *
-     * @return list<string> the missing settings: projects, overlay, catalog, assistant, collections, isochrones, view3d, ai, sender, sources, privacy
+     * @return list<string> the missing settings: projects, overlay, catalog, assistant, collections, isochrones, view3d, sheets, ai, sender, sources, privacy
      */
     public static function missingSettings($module, ModulesConfig $config): array
     {
@@ -78,6 +78,9 @@ class ModuleCheck
         if ($module === 'view3d' && (new ElevationData($config->view3dFolder()))->info() === null) {
             $missing[] = 'view3d';
         }
+        if ($module === 'locationPlan' && $config->isEnabled('locationPlan') && !self::hasSheets($config)) {
+            $missing[] = 'sheets';
+        }
         if ($module === 'aiAssistant') {
             // Enabled or not, is the service set
             if (!(new Assistant(array('enabled' => 'on') + $config->aiConfig()))->isEnabled()) {
@@ -104,6 +107,62 @@ class ModuleCheck
     }
 
     /**
+     * The settings a module can work without, but which make it more useful.
+     *
+     * @param string $module one of ModulesConfig::MODULES
+     *
+     * @return list<string> the settings: searched
+     */
+    public static function optionalSettings($module, ModulesConfig $config): array
+    {
+        $search = $config->placeSearchConfig();
+
+        return $module === 'placeSearch' && $search['parcels'] === '' && $search['addresses'] === '' ? array('searched') : array();
+    }
+
+    /**
+     * Has one of the maps of the location plans its sheets.
+     */
+    protected static function hasSheets(ModulesConfig $config): bool
+    {
+        foreach ($config->projects('locationPlan') ?? array_keys(ModuleProjects::titles()) as $map) {
+            list($repository, $projectKey) = explode('/', $map, 2);
+
+            try {
+                $project = \lizmap::getProject($repository.'~'.$projectKey);
+                if ($project && PlanSheet::fromTemplates($project->getUpdatedConfig()->printTemplates ?? array())) {
+                    return true;
+                }
+            } catch (\Exception $e) {
+                // A map which cannot be read has no sheet
+                continue;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The external search of a map that the single search box cannot use: with
+     * it, the map keeps its own search box. The same rule is in UnifiedSearch.js.
+     *
+     * @param iterable $searches the searches of the configuration of the map
+     *
+     * @return string the name of its service, empty when there is none
+     */
+    public static function otherGeocoder($searches): string
+    {
+        foreach ($searches as $search) {
+            $search = (object) $search;
+            if (($search->type ?? '') === 'externalSearch' && ($search->service ?? '') !== 'nominatim') {
+                return (string) ($search->service ?? '');
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * Check a map for a module.
      *
      * @param string $module one of MODULES
@@ -127,6 +186,10 @@ class ModuleCheck
         }
 
         if ($module === 'placeSearch') {
+            $geocoder = self::otherGeocoder($project->getUpdatedConfig()->options->searches ?? array());
+            if ($geocoder !== '') {
+                $notes[] = self::note(self::ERROR, 'geocoder', $geocoder);
+            }
             $settings = $config->placeSearchConfig();
             foreach (array('parcels', 'addresses') as $kind) {
                 $notes[] = self::searchedLayer($project, $kind, $settings[$kind], $settings[$kind.'Fields']);

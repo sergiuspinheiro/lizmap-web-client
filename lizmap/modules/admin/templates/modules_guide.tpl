@@ -24,6 +24,8 @@
     </div>
     {/if}
 
+    {foreach $advices as $advice}<p class="alert alert-info">{jlocale 'admin~modules_guide.optional.'.$advice}</p>{/foreach}
+
     <h3>{@admin~modules_guide.result@}</h3>
     <p>{jlocale 'admin~modules_guide.'.$current.'.result'}</p>
     {if $example}
@@ -37,7 +39,8 @@
     <h3>{@admin~modules_guide.steps@}</h3>
     <ol class="guide-steps">{locale_items 'admin~modules_guide.'.$current.'.steps'}</ol>
     <p class="guide-links">
-      <a class="btn btn-primary" href="{jurl 'admin~modules:index'}#module-{$current}">{@admin~modules_guide.settings@}</a>
+      {if $withSettings}<a class="btn btn-primary" href="{jurl 'admin~modules:index'}#settings-{$current}">{@admin~modules_guide.section@}</a>{/if}
+      <a class="btn {if $withSettings}btn-outline-secondary{else}btn-primary{/if}" href="{jurl 'admin~modules:index'}#module-{$current}">{@admin~modules_guide.settings@}</a>
       {if $page}<a class="btn btn-outline-secondary" href="{$page|eschtml}">{if $current == 'alerts'}{@admin~modules_guide.page.alerts@}{elseif $current == 'participation'}{@admin~modules_guide.page.participation@}{elseif $current == 'documents'}{@admin~modules_guide.page.documents@}{else}{@admin~modules_guide.page.stories@}{/if}</a>{/if}
     </p>
 

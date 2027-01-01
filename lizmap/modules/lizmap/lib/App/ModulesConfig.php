@@ -735,7 +735,10 @@ class ModulesConfig
             $errors[] = 'isochronesApiKey';
         }
         $folder = trim((string) ($data['view3dFolder'] ?? ''));
-        if ($folder !== '' && (preg_match('/["\x00-\x1f]/', $folder) || (new ElevationData($folder))->info() === null)) {
+        // The folder already saved is kept when its data cannot be read any more, e.g. a
+        // disk not mounted: it must not prevent from saving the other modules
+        if ($folder !== '' && (preg_match('/["\x00-\x1f]/', $folder)
+            || ($folder !== $this->view3dFolder() && (new ElevationData($folder))->info() === null))) {
             $errors[] = 'view3dFolder';
         }
         $locationPlan = array(

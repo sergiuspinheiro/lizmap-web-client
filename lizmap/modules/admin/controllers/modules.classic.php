@@ -27,6 +27,9 @@ class modulesCtrl extends jController
     /** The page where the content of a module is written, for the ones which have one */
     protected const PAGES = array('documents' => 'admin~documents:index', 'alerts' => 'view~alert:manage', 'participation' => 'view~participation:index', 'stories' => 'view~story:index');
 
+    /** The modules with their own settings, in a section of the page of the modules */
+    protected const SETTINGS = array('userFiles', 'placeSearch', 'locationPlan', 'view3d', 'isochrones', 'aiAssistant', 'documents');
+
     public $pluginParams = array(
         '*' => array('jacl2.right' => 'lizmap.admin.services.view'),
         'save' => array('jacl2.right' => 'lizmap.admin.services.update'),
@@ -122,6 +125,8 @@ class modulesCtrl extends jController
         $tpl = new jTpl();
         $tpl->assign('modules', $modules);
         $tpl->assign('current', $current);
+        $tpl->assign('advices', ModuleCheck::optionalSettings($current, $config));
+        $tpl->assign('withSettings', in_array($current, self::SETTINGS, true));
         $tpl->assign('example', in_array($current, self::EXAMPLES, true)
             ? jApp::urlBasePath().'assets/images/modules/'.$current.'.webp' : '');
         $tpl->assign('page', isset(self::PAGES[$current]) && ($current === 'documents' || $config->isEnabledFor($current, null, null, jAuth::isConnected()))
@@ -258,6 +263,10 @@ class modulesCtrl extends jController
         if ($nowhere) {
             $labels = array_map(static fn ($module) => jLocale::get('admin~modules.'.$module.'.label'), $nowhere);
             jMessage::add(jLocale::get('admin~modules.projects.nowhere', array(implode(', ', $labels))), 'warning');
+        }
+        // Saved all the same: the data can come back, e.g. with a disk mounted again
+        if (in_array('view3d', ModuleCheck::missingSettings('view3d', new ModulesConfig()), true) && trim((string) $form->getData('view3dFolder')) !== '') {
+            jMessage::add(jLocale::get('admin~modules.view3dFolder.unreadable'), 'warning');
         }
         // Saved all the same: with LDAP or SAML, a user is created at the first connection
         $unknown = array_filter(array_unique($users), static function ($login) {
