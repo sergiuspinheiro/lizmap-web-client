@@ -10,6 +10,8 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Funders
 
+* **[SMAVD](https://www.smavd.org/)**
+
 ### Important
 
 ### Breaking changes
@@ -26,10 +28,20 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * **Layer comparator**: new mini panel to compare two layers with a draggable vertical divider (swipe),
   with the base layers, the project layers or a layer of an external WMS service.
   Enabled per project with the `layerCompare` option of the Lizmap plugin
+* **Panels**: a new location in place of the map, `main`, for the panels of the modules and scripts,
+  with the `startupMainDock` option
+* Dataviz - Each trace can have its own name, unit, aggregation, value axis, and type to combine bars and lines in the same chart
+* Dataviz - Display the values of all the traces when hovering a bar or a scatter chart with several traces
+* Dataviz - Reverse the value axis of a trace, for example for rain bars hanging from the top
 
 ### Changed
 
 * **Embedded map**: only one panel is opened at a time, and the permalink panel closes after opening the full map
 * **Bottom panel**: its close button also deactivates the tool of the panel, like Panoramax
+* Dataviz - Light theme by default for the panel, when the project does not choose one
+
+### Fixed
+
+* Filter - Switching layer in the form filter panel no longer clears the filter applied to other layers (#6772)
 
 ### Backend

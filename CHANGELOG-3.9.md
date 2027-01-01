@@ -7,11 +7,34 @@ with some extra keywords: backend, tests, test, translation, funders, important
 -->
 
 ## Unreleased
+ 
+### Security
+
+* Fix regressions on rights checks on some admin pages. It was possible to access to some admin pages even if you didn't have rights.
+
+### Fixed
+
+* Mark QGIS Server requests coming from console commands #7701 fixes #7694
+* Read the short name of embedded layers from the parent project #7705⁠ fixes #7255
+* Geolocation: typo in the EPSG:4326 code #7726
+* Use Py-QGIS-Server URLs by default in lizmapConfig.ini.php.dist #7730
+
+### Tests
+
+* Checking access to admin pages #7719
+
+### Backend
+
+* Upgrade Jelix to version 1.8.35
+
+## 3.9.14 - 2026-12-18
 
 ### Funders
 
 * **[Klein und Leber GbR](https://www.gisgeometer.de/)** with @meyerlor
 * **[Conseil Départemental du Calvados](https://www.calvados.fr/)**
+* **[Municipality of Arraiolos](https://www.cm-arraiolos.pt/)** with @josemvm
+* **[L'Établissement Public Foncier Local des territoires Oise & Aisne](https://www.epflo.fr/)**
 
 ### Added
 
@@ -24,6 +47,28 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * lizmap-features-table: Read the attributes when the element is connected #7571
 * Selection, Attribute table and layer metadata: The export tooltips was not well managed #7574⁠
 * WFS - Keep the EXP_FILTER with FEATUREID and BBOX #7582⁠
+* When lizmap_search is not defined, the search input was still displayed #7594
+* Digitizing: convert circles to polygons on export #7591⁠ fixes #4235
+* Clean HTML esperluette #7472
+* Mobile locate-by-layer placeholder for 'Optional group by' selectors #7597 fixes #3841
+* Clear search button visibility and position in mobile mode #7598⁠ fixes #6759
+* Attribute table: add horizontal scrollbar to attribute table tabs #7613 fixes #1134
+* Popup: external WMS layers no longer block other popups #7619⁠
+* HTTP cache: keep the ETag when the web server compresses responses #7638
+* Add north arrow to reset and lock map rotation #7626
+* Proxy - Do not send the Content-Type header twice #7665⁠
+* Edition - Evaluate all the group visibility expressions of the forms #7659 fixes #7645
+
+### Tests
+
+* Upgrade Playwright to version 1.65
+* Enhancing admin page end2end tests
+
+### Backend
+
+* Upgrade Jelix to version 1.8.32
+* Upgrade rspack to version 2.3
+* Remove OL2 unload listeners, now blocked by Chrome #7618
 
 ## 3.9.13 - 2026-11-23
 

@@ -299,6 +299,15 @@ verifyNickname=off
 useJAuthDbAdminRights=on
 ;disableJPref = on
 
+;-------- users list of the administration (jauthdb_admin module)
+[jauthdb_admin]
+; columns of the list, the login being always the first one
+listProperties="login, firstname, lastname, organization, email, phonenumber, status"
+; properties used by the search field of the list
+filteredProperties="login, firstname, lastname, organization, email, phonenumber"
+; a click on a column sorts the list on this column only (the login being the second criteria)
+listOrderOnOneProperty=on
+
 ;-------- some parameters for the "multiauth" module
 [multiauth]
 providers[]=ldap:multiauth_ldap
@@ -409,10 +418,12 @@ jforms_html.js[]="$jelix/js/jforms_jquery.js|defer"
 jforms_datepicker_default.js[]="$jelix/jquery/ui/i18n/datepicker-$lang.js|defer"
 jforms_datepicker_default.js[]="$jelix/js/jforms/datepickers/default/ui.$lang.js|defer"
 jforms_datepicker_default.js[]="$jelix/js/jforms/datepickers/default/init.js|defer"
+jforms_datepicker_default.js[]="assets/js/datepicker-trigger-bs5.js|defer"
 
 jforms_datetimepicker_default.js[]="$jelix/jquery/jquery-ui-timepicker-addon.js|defer"
 jforms_datetimepicker_default.js[]="$jelix/jquery/jquery-ui-timepicker-addon-i18n.min.js|defer"
 jforms_datetimepicker_default.js[]="$jelix/js/jforms/datetimepickers/default/init.js|defer"
+jforms_datetimepicker_default.js[]="assets/js/datepicker-trigger-bs5.js|defer"
 
 jforms_imageupload.js[]="$jelix/js/cropper.min.js|defer"
 jforms_imageupload.js[]="$jelix/js/jforms/choice.js|defer"
