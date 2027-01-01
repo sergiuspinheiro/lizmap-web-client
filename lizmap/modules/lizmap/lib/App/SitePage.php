@@ -20,6 +20,12 @@ use Lizmap\Stories\StoryStore;
 
 class SitePage
 {
+    /** Key of the links of the visitors in the cache */
+    protected const LINKS_KEY = 'lizmap-site-links';
+
+    /** Time the links of the visitors are kept, in seconds */
+    protected const LINKS_LIFETIME = 60;
+
     /**
      * Prepare the response of a page.
      *
@@ -61,15 +67,40 @@ class SitePage
     public static function addLinks($rep)
     {
         DataCleaner::runSometimes();
+        foreach (self::links() as $name => $action) {
+            $rep->body->assign($name, \jUrl::get($action));
+        }
+    }
+
+    /**
+     * The pages the current user can see. It opens all their maps, so the
+     * answer is kept for the visitors, who are most of the requests. The
+     * connected users see the changes of the administration at once.
+     *
+     * @return array<string, string> the actions, by variable of the header
+     */
+    protected static function links(): array
+    {
+        $isVisitor = !\jAuth::isConnected();
+        $links = $isVisitor ? \jCache::get(self::LINKS_KEY) : null;
+        if (is_array($links)) {
+            return $links;
+        }
+        $links = array();
         if (AlertStore::isVisible()) {
-            $rep->body->assign('alertsUrl', \jUrl::get(AlertStore::isOpen() ? 'view~alert:index' : 'view~alert:manage'));
+            $links['alertsUrl'] = AlertStore::isOpen() ? 'view~alert:index' : 'view~alert:manage';
         }
         if (ParticipationStore::isVisible()) {
-            $rep->body->assign('participationUrl', \jUrl::get('view~participation:index'));
+            $links['participationUrl'] = 'view~participation:index';
         }
         if (StoryStore::hasStories()) {
-            $rep->body->assign('storiesUrl', \jUrl::get('view~story:index'));
+            $links['storiesUrl'] = 'view~story:index';
         }
+        if ($isVisitor) {
+            \jCache::set(self::LINKS_KEY, $links, self::LINKS_LIFETIME);
+        }
+
+        return $links;
     }
 
     /**

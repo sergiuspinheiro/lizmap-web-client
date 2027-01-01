@@ -155,6 +155,7 @@ class locationplanCtrl extends jController
             'organisation' => $config['organisation'] ?: (string) lizmap::getServices()->appName,
             'notice' => $config['notice'],
             'test' => $isTest,
+            'verifyUrl' => $isTest ? '' : jUrl::getFull('view~locationplan:verify'),
             'choice' => $config['sheets'],
             'map' => strip_tags($project->getTitle()),
             'applicant' => $this->text('applicant'),

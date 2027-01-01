@@ -11,7 +11,9 @@ CREATE TABLE IF NOT EXISTS lizmap_participation(
   published integer NOT NULL DEFAULT 0,
   created timestamp NOT NULL,
   retention integer,
-  private_retention integer
+  private_retention integer,
+  notify text,
+  notified timestamp
 );
 
 CREATE TABLE IF NOT EXISTS lizmap_contribution(

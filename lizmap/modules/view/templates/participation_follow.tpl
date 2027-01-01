@@ -1,7 +1,7 @@
 <main class="page-text">
   <h1 class="h2">{@view~default.participation.follow@}</h1>
   {if $contribution}
-  <p class="alert alert-success">{$status|eschtml}</p>
+  <p class="alert alert-{$color}">{$status|eschtml}</p>
   <dl>
     <dt>{@view~default.participation.name@}</dt>
     <dd><a href="{jurl 'view~participation:show', array('id' => $participation->id)}">{$participation->title|eschtml}</a></dd>

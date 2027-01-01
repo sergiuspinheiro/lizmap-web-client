@@ -124,4 +124,19 @@ class PlanStoreTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->store->create('ana', array());
     }
+
+    public function testFind(): void
+    {
+        $number = '';
+        foreach (array('%PDF a', '%PDF b') as $content) {
+            $plan = $this->store->create('ana', array());
+            $number = $plan['number'];
+            $this->store->document($plan['id'], array('number' => $number, 'date' => '2027-01-01'), static fn () => $content);
+        }
+        $this->assertSame($number, $this->store->find('sha256', hash('sha256', '%PDF b'))['number']);
+        $this->assertSame('2027-01-01', $this->store->find('number', $number)['date']);
+        $this->assertNull($this->store->find('sha256', hash('sha256', '%PDF c')));
+        $this->assertNull($this->store->find('number', ''));
+        $this->assertNull($this->store->find('unknown', '1'));
+    }
 }

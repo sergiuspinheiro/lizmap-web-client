@@ -35,6 +35,9 @@ class Subscription
     /** Duration of a subscription, then deleted */
     public const DURATION = '+2 years';
 
+    /** Time before the end when the visitor is asked to renew the subscription */
+    public const RENEWAL_DELAY = '+30 days';
+
     /** Maximum number of features described in an email */
     public const MAX_FEATURES = 50;
 
@@ -116,6 +119,17 @@ class Subscription
             'count' => $data['count'] + count($items),
             'items' => array_slice(array_merge($data['items'], $items), 0, self::MAX_FEATURES),
         ));
+    }
+
+    /**
+     * Is a subscription near its end: it can be renewed.
+     *
+     * @param object $subscription confirmed and expires
+     * @param int    $now          a timestamp
+     */
+    public static function isEnding($subscription, $now): bool
+    {
+        return (int) $subscription->confirmed && strtotime($subscription->expires) <= strtotime(self::RENEWAL_DELAY, $now);
     }
 
     /**

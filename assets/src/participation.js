@@ -21,6 +21,66 @@ const form = byId('participation-form');
 const status = byId('participation-status');
 const listElement = byId('participation-list');
 
+/** The text not sent yet, kept until the tab is closed: the computer may be shared */
+const draftKey = 'lizmap-participation-' + id;
+const count = byId('participation-count');
+
+/**
+ * Show how many characters are left
+ */
+function showCount() {
+    const { maxLength, value } = form.elements.text;
+    count.textContent = texts.left.replace('%s', maxLength - value.length);
+}
+
+/**
+ * Keep what is typed, so that a reload or the back button does not lose it
+ */
+function saveDraft() {
+    try {
+        sessionStorage.setItem(draftKey, JSON.stringify({
+            text: form.elements.text.value,
+            category: form.elements.category?.value ?? '',
+        }));
+    } catch (error) {
+        console.warn(error);
+    }
+}
+
+/**
+ * Put back what was typed before
+ */
+function restoreDraft() {
+    try {
+        const draft = JSON.parse(sessionStorage.getItem(draftKey) ?? 'null');
+        if (draft) {
+            form.elements.text.value = draft.text;
+            if (form.elements.category) {
+                form.elements.category.value = draft.category;
+            }
+        }
+    } catch (error) {
+        console.warn(error);
+    }
+}
+
+/**
+ * Copy the address to follow the contribution
+ * @param {Event} event - The click
+ */
+async function copyAddress(event) {
+    const button = event.currentTarget;
+    const input = byId('participation-address');
+    input.select();
+    try {
+        await navigator.clipboard.writeText(input.value);
+    } catch {
+        // Without HTTPS the address stays selected, ready to be copied
+        return;
+    }
+    button.textContent = texts.copied;
+}
+
 /** The contributions published, the last one first */
 let contributions = [];
 let shown = PAGE;
@@ -114,6 +174,15 @@ const picker = new PlacePicker({
     },
 });
 
+if (form) {
+    restoreDraft();
+    showCount();
+    form.addEventListener('input', () => {
+        showCount();
+        saveDraft();
+    });
+}
+
 form?.addEventListener('submit', async event => {
     event.preventDefault();
     if (!picker.place) {
@@ -139,7 +208,19 @@ form?.addEventListener('submit', async event => {
         if (response.ok) {
             const { url } = await response.json();
             form.hidden = true;
-            showStatus(html`${texts.sent}<br><a href=${url}>${texts['follow.link']}</a>`);
+            try {
+                sessionStorage.removeItem(draftKey);
+            } catch (error) {
+                console.warn(error);
+            }
+            render(html`
+                <p class="alert alert-success">${texts.sent}</p>
+                <label class="form-label" for="participation-address">${texts['follow.link']}</label>
+                <div class="siteinfo-field">
+                    <input id="participation-address" class="form-control" readonly .value=${url}>
+                    <button type="button" class="btn" @click=${copyAddress}>${texts.copy}</button>
+                </div>
+                <p class="form-text">${texts['follow.keep']} <a href=${url} target="_blank">${texts.follow}</a></p>`, status);
             return;
         }
         message = { 400: texts.invalid, 429: texts.limit }[response.status] ?? message;

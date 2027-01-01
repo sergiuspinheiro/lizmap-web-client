@@ -45,20 +45,6 @@
                 <orderitem property="id" way="desc" />
             </order>
         </method>
-        <method name="findPage" type="select">
-            <parameter name="participation" />
-            <parameter name="status" />
-            <parameter name="offset" />
-            <parameter name="count" />
-            <conditions>
-                <eq property="participation" expr="$participation" />
-                <eq property="status" expr="$status" />
-            </conditions>
-            <order>
-                <orderitem property="id" way="asc" />
-            </order>
-            <limit offset="$offset" count="$count" />
-        </method>
         <method name="countByParticipation" type="count">
             <parameter name="participation" />
             <conditions>

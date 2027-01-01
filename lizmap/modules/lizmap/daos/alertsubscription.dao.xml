@@ -16,6 +16,7 @@
         <property name="created" fieldname="created" datatype="datetime" required="true"/>
         <property name="expires" fieldname="expires" datatype="datetime" required="true"/>
         <property name="pending" fieldname="pending" datatype="text"/>
+        <property name="reminded" fieldname="reminded" datatype="int"/>
     </record>
     <factory>
         <method name="getByToken" type="selectfirst">
@@ -71,6 +72,27 @@
             <conditions>
                 <eq property="token" expr="$token" />
                 <eq property="confirmed" value="0" />
+            </conditions>
+        </method>
+        <method name="renew" type="update">
+            <parameter name="token" />
+            <parameter name="expires" />
+            <values>
+                <value property="expires" expr="$expires" />
+                <value property="reminded" value="0" />
+            </values>
+            <conditions>
+                <eq property="token" expr="$token" />
+                <eq property="confirmed" value="1" />
+            </conditions>
+        </method>
+        <method name="setReminded" type="update">
+            <parameter name="id" />
+            <values>
+                <value property="reminded" value="1" />
+            </values>
+            <conditions>
+                <eq property="id" expr="$id" />
             </conditions>
         </method>
         <method name="deleteByToken" type="delete">

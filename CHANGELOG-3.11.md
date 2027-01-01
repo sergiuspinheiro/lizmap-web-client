@@ -34,6 +34,10 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Changed
 
+* Public participation: an email tells the moderators that contributions are waiting, at most once by hour; the moderation has a search, a filter by subject, and decisions about several contributions at once, and tells when somebody else already decided; the text typed is not lost when the page is reloaded, and the address to follow the contribution can be copied
+* Alerts by email: an email proposes to renew a subscription 30 days before its end; the command `alerts:send` only reads the layers again for the subscriptions with something new near them
+* Location plan: a page open to everybody checks that a document was made by the site and was not changed
+* The links of the header are computed once by minute for the visitors, instead of opening all the maps for each page
 * Public participation: the managers choose how long the contributions are kept, without a deadline by default, as the history of the participation. What is not public (refused contributions, original text of the edited ones) can have its own deadline
 * Personal data of the modules: the views, files, services and bookmarks of a user are deleted with the account; the temporary location plans, the alerts never confirmed and the contributions at the end of their time are deleted by the pages, at most once by hour, or by the command `modules:clean`; each list of neighbours asked is in the Lizmap log; the views are shared without the services having a key in their address
 * Small screens: on a phone, the pages "What applies here?", alerts by email and public participation have the map between the search and the answer, and scroll to the answer when a place is chosen; the panels of the map leave a part of the map visible; the links of the home page to these pages have their own line; the administration of the modules has one field under the other

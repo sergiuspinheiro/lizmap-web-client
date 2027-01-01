@@ -93,4 +93,13 @@ class SubscriptionTest extends TestCase
         $this->assertEquals('#-9.002000,38.998000,-8.998000,39.002000', Subscription::hash(array(-9.0, 39.0, -9.0, 39.0)));
         $this->assertEquals('#-0.200000,-0.200000,1.200000,1.200000', Subscription::hash(array(0, 0, 1, 1)));
     }
+
+    public function testIsEnding(): void
+    {
+        $now = strtotime('2027-01-01 10:00:00');
+        $subscription = static fn ($confirmed, $expires) => (object) array('confirmed' => $confirmed, 'expires' => $expires);
+        $this->assertTrue(Subscription::isEnding($subscription(1, '2027-01-20 00:00:00'), $now));
+        $this->assertFalse(Subscription::isEnding($subscription(1, '2027-03-01 00:00:00'), $now));
+        $this->assertFalse(Subscription::isEnding($subscription(0, '2027-01-02 00:00:00'), $now));
+    }
 }

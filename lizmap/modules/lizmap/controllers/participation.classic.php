@@ -53,6 +53,7 @@ class participationCtrl extends jController
             if ($token === null) {
                 return $this->error($rep, 429, 'Too many contributions, try again later');
             }
+            ParticipationStore::notify($participation);
             $rep->data = array('url' => jUrl::getFull('view~participation:follow', array('token' => $token)));
 
             return $rep;

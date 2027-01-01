@@ -11,6 +11,7 @@
  * @license Mozilla Public License : http://www.mozilla.org/MPL/
  */
 
+use Lizmap\Alerts\AlertStore;
 use Lizmap\App\ModuleProjects;
 use Lizmap\App\SameOrigin;
 use Lizmap\App\SitePage;
@@ -21,13 +22,18 @@ use Lizmap\Request\SiteInfo;
 
 class participationCtrl extends jController
 {
+    /** The color of the state of a contribution, for its author */
+    protected const STATUS_COLORS = array(
+        Contribution::PENDING => 'info', Contribution::APPROVED => 'success', Contribution::REJECTED => 'secondary',
+    );
+
     /** The texts used by the script of the page */
     protected const TEXTS = array(
         'siteinfo.search.none', 'siteinfo.search.choose', 'siteinfo.search.error', 'siteinfo.locate.error', 'siteinfo.map.error', 'siteinfo.place',
-        'participation.noplace', 'participation.sending', 'participation.sent', 'participation.follow.link',
+        'participation.noplace', 'participation.sending', 'participation.sent', 'participation.follow.link', 'participation.follow',
         'participation.invalid', 'participation.limit', 'participation.error', 'participation.published',
         'participation.none', 'participation.answer', 'participation.edited', 'participation.show', 'participation.more',
-        'participation.list.error',
+        'participation.list.error', 'participation.left', 'participation.copy', 'participation.copied', 'participation.follow.keep',
     );
 
     /**
@@ -144,6 +150,7 @@ class participationCtrl extends jController
         $tpl->assign('contribution', $contribution);
         if ($contribution) {
             $tpl->assign('participation', ParticipationStore::get($contribution->participation));
+            $tpl->assign('color', self::STATUS_COLORS[$contribution->status] ?? 'info');
             $tpl->assign('status', jLocale::get('view~default.participation.status.'.$contribution->status));
             $tpl->assign('edited', $contribution->status === Contribution::APPROVED && Contribution::isEdited($contribution)
                 ? $contribution->publishedText : '');
@@ -167,13 +174,13 @@ class participationCtrl extends jController
 
         return $this->editPage($participation, $participation ? $this->values($participation) : array(
             'title' => '', 'intro' => '', 'categories' => '', 'privacy' => '', 'opens' => '', 'closes' => '',
-            'retention' => '', 'privateRetention' => '', 'published' => false, 'map' => '',
+            'retention' => '', 'privateRetention' => '', 'notify' => '', 'published' => false, 'map' => '',
         ));
     }
 
     /**
      * Save a participation. Parameters (POST): id, title, intro, categories, privacy, opens, closes,
-     * retention, privateRetention, published and map.
+     * retention, privateRetention, notify, published and map.
      *
      * @return jResponseHtml|jResponseRedirect the form again when the values are not valid
      */
@@ -184,13 +191,14 @@ class participationCtrl extends jController
         }
         $participation = ParticipationStore::get($this->intParam('id'));
         $values = array('published' => $this->param('published') === '1');
-        foreach (array('title', 'intro', 'categories', 'privacy', 'opens', 'closes', 'retention', 'privateRetention', 'map') as $name) {
+        foreach (array('title', 'intro', 'categories', 'privacy', 'opens', 'closes', 'retention', 'privateRetention', 'notify', 'map') as $name) {
             $value = $this->param($name);
             $values[$name] = is_string($value) ? $value : '';
         }
         $id = ParticipationStore::save($participation, $values);
         if ($id === null) {
-            $error = ParticipationStore::retentionError(ParticipationStore::get($this->intParam('id')), $values);
+            $error = ParticipationStore::emails($values['notify']) === null
+                ? 'email' : ParticipationStore::retentionError(ParticipationStore::get($this->intParam('id')), $values);
 
             return $this->editPage($participation, $values, jLocale::get('view~default.participation.edit.'.($error ?? 'invalid')));
         }
@@ -223,7 +231,7 @@ class participationCtrl extends jController
     }
 
     /**
-     * The moderation of a participation. Parameters: id, status and page.
+     * The moderation of a participation. Parameters: id, status, page, and to filter: search and category.
      *
      * @return jResponseHtml|jResponseRedirect
      */
@@ -244,16 +252,15 @@ class participationCtrl extends jController
                 'current' => $status === $current,
             );
         }
-        $count = $dao->countByStatus($participation->id, $current);
-        $pages = max(1, (int) ceil($count / ParticipationStore::PAGE));
-        // The last contribution of the last page was perhaps just moderated
-        $page = min(max(1, (int) $this->intParam('page', 1)), $pages);
+        list($search, $category) = $this->filters();
+        $found = ParticipationStore::search($participation->id, $current, $search, $category, $this->intParam('page', 1));
 
         $contributions = array();
         $params = array('repository' => $participation->repository, 'project' => $participation->project);
-        foreach ($dao->findPage($participation->id, $current, ($page - 1) * ParticipationStore::PAGE, ParticipationStore::PAGE) as $record) {
+        foreach ($found['records'] as $record) {
             $contributions[] = array(
                 'id' => $record->id,
+                'version' => ParticipationStore::version($record),
                 'date' => substr($record->created, 0, 16),
                 'category' => $record->category,
                 'text' => $record->text,
@@ -275,8 +282,16 @@ class participationCtrl extends jController
         $tpl->assign('tabs', $tabs);
         $tpl->assign('status', $current);
         $tpl->assign('contributions', $contributions);
-        $tpl->assign('page', $page);
-        $tpl->assign('pages', $pages);
+        $tpl->assign('page', $found['page']);
+        $tpl->assign('pages', $found['pages']);
+        $tpl->assign('count', $found['count']);
+        $tpl->assign('search', $search);
+        $tpl->assign('category', $category);
+        $tpl->assign('categories', array_unique(array_merge(
+            Contribution::categories($participation->categories),
+            // Another filter was chosen before the categories were changed
+            $category !== '' ? array($category) : array(),
+        )));
         $tpl->assign('maxText', Contribution::MAX_TEXT);
         $rep->body->assign('MAIN', $tpl->fetch('view~participation_moderate'));
 
@@ -286,8 +301,11 @@ class participationCtrl extends jController
     /**
      * Decide about a contribution.
      *
-     * Parameters (POST): id, text, answer, do (approved, rejected, pending or delete),
-     * and to come back to the same page: participation, status and page.
+     * Parameters (POST): id, text, answer, version, do (approved, rejected, pending or delete),
+     * and to come back to the same page: participation, status, page, search and category.
+     *
+     * Several contributions at once: selected (1) and versions, by identifier,
+     * with do=approved-all or rejected-all.
      *
      * @return jResponseRedirect
      */
@@ -299,15 +317,57 @@ class participationCtrl extends jController
         $do = (string) $this->param('do');
         if ($do === 'delete') {
             ParticipationStore::contributionDao()->delete($this->intParam('id'));
-        } elseif (!ParticipationStore::moderate($this->intParam('id'), $do, $this->param('text'), $this->param('answer'))) {
-            jMessage::add(jLocale::get('view~default.participation.moderate.invalid'), 'error');
+        } elseif (in_array($do, array('approved-all', 'rejected-all'), true)) {
+            $this->decideAll(substr($do, 0, -4));
+        } else {
+            $error = ParticipationStore::moderate($this->intParam('id'), $do, $this->param('text'), $this->param('answer'), $this->param('version'));
+            if ($error !== null) {
+                jMessage::add(jLocale::get('view~default.participation.moderate.'.$error), 'error');
+            }
         }
+        list($search, $category) = $this->filters();
 
         return $this->redirect('view~participation:moderate', array(
             'id' => $this->intParam('participation'),
             'status' => $this->status(),
             'page' => $this->intParam('page', 1),
-        ));
+        ) + array_filter(array('search' => $search, 'category' => $category), 'strlen'));
+    }
+
+    /**
+     * @param string $status
+     */
+    protected function decideAll($status): void
+    {
+        $selected = $this->param('selected');
+        $versions = $this->param('versions');
+        $versions = is_array($selected) && is_array($versions) ? array_intersect_key($versions, $selected) : array();
+        if (!$versions) {
+            jMessage::add(jLocale::get('view~default.participation.moderate.noselection'), 'error');
+
+            return;
+        }
+        $result = ParticipationStore::moderateAll($versions, $status);
+        jMessage::add(jLocale::get('view~default.participation.moderate.all.'.$status, array($result['done'])), 'ok');
+        if ($result['skipped']) {
+            jMessage::add(jLocale::get('view~default.participation.moderate.skipped', array($result['skipped'])), 'error');
+        }
+    }
+
+    /**
+     * The text searched and the category chosen in the moderation.
+     *
+     * @return array{string, string}
+     */
+    protected function filters(): array
+    {
+        $search = $this->param('search');
+        $category = $this->param('category');
+
+        return array(
+            is_string($search) ? mb_substr(Contribution::text($search), 0, 100) : '',
+            is_string($category) ? mb_substr(Contribution::text($category), 0, 100) : '',
+        );
     }
 
     /**
@@ -377,6 +437,7 @@ class participationCtrl extends jController
             'closes' => $participation->closes,
             'retention' => (string) $participation->retention,
             'privateRetention' => (string) $participation->privateRetention,
+            'notify' => (string) $participation->notify,
             'published' => (bool) (int) $participation->published,
             'map' => $participation->repository.'/'.$participation->project,
         );
@@ -405,6 +466,7 @@ class participationCtrl extends jController
         $tpl->assign('values', $values);
         $tpl->assign('maps', $maps);
         $tpl->assign('months', Retention::MONTHS);
+        $tpl->assign('hasSender', AlertStore::hasSender());
         $tpl->assign('timeZone', date_default_timezone_get().', '.date('H:i'));
         $tpl->assign('error', $error);
         $rep->body->assign('MAIN', $tpl->fetch('view~participation_edit'));

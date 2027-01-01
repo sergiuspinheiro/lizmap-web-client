@@ -24,6 +24,31 @@
   margin: 1.5rem 0 1rem;
 }
 
+.participation-filter,
+.participation-all {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+
+.participation-filter > div {
+  flex: 1 1 12rem;
+}
+
+.participation-all {
+  align-items: center;
+}
+
+.participation-all .form-text {
+  flex-basis: 100%;
+}
+
+.participation-count {
+  text-align: right;
+}
+
 .participation-delete {
   margin-top: 1.25rem;
 }

@@ -33,6 +33,7 @@
         {/if}
         <label class="form-label" for="participation-text">{@view~default.participation.text@}</label>
         <textarea class="form-control" id="participation-text" name="text" rows="6" maxlength="{$maxText}" aria-describedby="participation-hint" required></textarea>
+        <p id="participation-count" class="form-text participation-count"></p>
         <p id="participation-hint" class="form-text">{@view~default.participation.text.help@}</p>
         <details class="alert-privacy" open><summary>{@view~default.alerts.privacy@}</summary>
           {foreach $privacy as $paragraph}<p>{$paragraph|eschtml}</p>{/foreach}

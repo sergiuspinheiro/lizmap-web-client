@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS lizmap_alert_subscription(
   confirmed integer NOT NULL DEFAULT 0,
   created text NOT NULL,
   expires text NOT NULL,
-  pending text
+  pending text,
+  reminded integer
 );
 
 CREATE INDEX IF NOT EXISTS lizmap_alert_subscription_email_idx ON lizmap_alert_subscription( email );

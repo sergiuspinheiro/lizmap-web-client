@@ -13,8 +13,8 @@
 
 namespace Lizmap\Users;
 
-use Lizmap\App\DataCleaner;
 use Lizmap\App\ModulesConfig;
+use Lizmap\App\ModuleTables;
 use Lizmap\Import\SharedServices;
 
 class UserData
@@ -62,7 +62,7 @@ class UserData
     public static function deleteViews($db, $login): void
     {
         $user = $db->quote($login);
-        if (DataCleaner::hasTable($db, 'lizmap_map_view_share')) {
+        if (ModuleTables::exists($db, 'lizmap_map_view_share')) {
             $shares = $db->prefixTable('lizmap_map_view_share');
             $db->exec('DELETE FROM '.$shares.' WHERE target_type = \'user\' AND target = '.$user);
             $db->exec('DELETE FROM '.$shares.' WHERE view_id IN (SELECT id FROM '
@@ -78,7 +78,7 @@ class UserData
      */
     public static function deleteFrom($db, $table, $login): void
     {
-        if (DataCleaner::hasTable($db, $table)) {
+        if (ModuleTables::exists($db, $table)) {
             $db->exec('DELETE FROM '.$db->prefixTable($table).' WHERE usr_login = '.$db->quote($login));
         }
     }
