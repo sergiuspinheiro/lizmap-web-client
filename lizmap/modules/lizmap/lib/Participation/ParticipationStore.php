@@ -304,10 +304,10 @@ class ParticipationStore
         $db = \jDb::getConnection(self::PROFILE);
         $waiting = ' FROM '.$db->prefixTable('lizmap_contribution').' WHERE participation = '.(int) $participation->id
             .' AND status = '.$db->quote(Contribution::PENDING);
-        if (!(int) $db->query('SELECT COUNT(*) AS c'.$waiting.($last ? ' AND created > '.$db->quote($last) : ''))->fetch()->c) {
+        if (!(int) ($db->query('SELECT COUNT(*) AS c'.$waiting.($last ? ' AND created > '.$db->quote($last) : ''))->fetch()->c ?? 0)) {
             return false;
         }
-        $count = (int) $db->query('SELECT COUNT(*) AS c'.$waiting)->fetch()->c;
+        $count = (int) ($db->query('SELECT COUNT(*) AS c'.$waiting)->fetch()->c ?? 0);
         // Before the email: a mail server which does not answer does not slow down all the visitors
         $db->exec('UPDATE '.$db->prefixTable('lizmap_participation').' SET notified = '.$db->quote(date('Y-m-d H:i:s'))
             .' WHERE id = '.(int) $participation->id);
@@ -375,7 +375,7 @@ class ParticipationStore
             $sql .= ' AND (LOWER(text) '.$like.' OR LOWER(published_text) '.$like.' OR LOWER(answer) '.$like
                 .(preg_match('/^\d{1,9}$/', $search) ? ' OR id = '.(int) $search : '').')';
         }
-        $count = (int) $db->query('SELECT COUNT(*) AS c'.$sql)->fetch()->c;
+        $count = (int) ($db->query('SELECT COUNT(*) AS c'.$sql)->fetch()->c ?? 0);
         $pages = max(1, (int) ceil($count / self::PAGE));
         // The last contribution of the last page was perhaps just moderated
         $page = min(max(1, (int) $page), $pages);
