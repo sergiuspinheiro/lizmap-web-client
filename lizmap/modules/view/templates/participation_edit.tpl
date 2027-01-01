@@ -46,6 +46,9 @@
       <blockquote>{@view~default.participation.privacy.example@}</blockquote>
       <p class="form-text">{@view~default.privacy.example.help@}</p>
     </details>
+    <label class="form-label" for="participation-notify">{@view~default.participation.edit.notify@}</label>
+    <input class="form-control" id="participation-notify" name="notify" maxlength="1000" value="{$values['notify']|eschtml}" aria-describedby="participation-notify-help">
+    <p id="participation-notify-help" class="form-text">{@view~default.participation.edit.notify.help@}{if !$hasSender} {@view~default.participation.edit.notify.sender@}{/if}</p>
     <label class="form-check"><input class="form-check-input" type="checkbox" name="published" value="1" aria-describedby="participation-published-help"{if $values['published']} checked{/if}> {@view~default.participation.edit.published@}</label>
     <p id="participation-published-help" class="form-text">{@view~default.participation.edit.published.help@}</p>
     <button type="submit" class="btn btn-primary">{@view~default.alerts.manage.save@}</button>

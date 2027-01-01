@@ -1,6 +1,6 @@
 <?php
 
-use Lizmap\App\DataCleaner;
+use Lizmap\App\ModuleTables;
 use Lizmap\Participation\Contribution;
 use Lizmap\Participation\ParticipationStore;
 use Lizmap\Users\UserData;
@@ -40,7 +40,7 @@ class PersonalDataTest extends TestCase
 
     protected function tearDown(): void
     {
-        @unlink(jApp::tempPath('lizmap_participation2.created'));
+        @unlink(jApp::tempPath('lizmap_participation3.created'));
         jProfiles::clear();
         jApp::restoreContext();
         @unlink($this->file);
@@ -50,7 +50,7 @@ class PersonalDataTest extends TestCase
     {
         // The tables are created here, and the rights are not needed
         jFile::createDir(jApp::tempPath());
-        touch(jApp::tempPath('lizmap_participation2.created'));
+        touch(jApp::tempPath('lizmap_participation3.created'));
         $this->db->exec(self::OLD_TABLE);
         foreach (array(1, 2, 3) as $id) {
             $this->db->exec("INSERT INTO lizmap_participation VALUES ({$id}, 'r', 'p', 'T', '', '', 'x', NULL, '2026-01-31', 1, '2026-01-01 00:00:00')");
@@ -116,7 +116,35 @@ class PersonalDataTest extends TestCase
         $this->assertSame(array('2usereva', '2groupana'), $shares);
 
         // The module was never used
-        $this->assertFalse(DataCleaner::hasTable($this->db, 'lizmap_user_import'));
+        $this->assertFalse(ModuleTables::exists($this->db, 'lizmap_user_import'));
         UserData::deleteFrom($this->db, 'lizmap_user_import', "o'neil");
+    }
+
+    public function testSearchOfTheModeration(): void
+    {
+        $this->createParticipation();
+        $this->db->exec("UPDATE lizmap_contribution SET text = 'Mais 100% Árvores', category = 'Verde' WHERE id = 3");
+        $ids = static fn ($status, $search, $category = '') => array_map(
+            static fn ($record) => (int) $record->id,
+            ParticipationStore::search(1, $status, $search, $category, 1)['records']
+        );
+        $this->assertSame(array(1, 2), $ids('approved', ''));
+        $this->assertSame(array(2), $ids('approved', 'EDITED'));
+        $this->assertSame(array(3), $ids('pending', '100%'));
+        $this->assertSame(array(3), $ids('pending', '3'));
+        $this->assertSame(array(), $ids('pending', '1_0'));
+        $this->assertSame(array(), $ids('pending', "x' OR 1=1 --"));
+        $this->assertSame(array(3), $ids('pending', '', 'Verde'));
+        $this->assertSame(array(), $ids('pending', '', 'Outra'));
+        // After the last page
+        $this->assertSame(1, ParticipationStore::search(1, 'pending', '', '', 9)['page']);
+    }
+
+    public function testEmails(): void
+    {
+        $this->assertSame(array('a@example.org', 'b@example.org'), ParticipationStore::emails("a@example.org, b@example.org\na@example.org"));
+        $this->assertSame(array(), ParticipationStore::emails(''));
+        $this->assertNull(ParticipationStore::emails('a@example.org, b'));
+        $this->assertNull(ParticipationStore::emails('1@a.pt 2@a.pt 3@a.pt 4@a.pt 5@a.pt 6@a.pt'));
     }
 }

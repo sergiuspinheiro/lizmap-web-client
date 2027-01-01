@@ -13,9 +13,9 @@
 
 namespace Lizmap\Alerts;
 
-use Lizmap\App\DataCleaner;
 use Lizmap\App\ModuleProjects;
 use Lizmap\App\ModulesConfig;
+use Lizmap\App\ModuleTables;
 use Lizmap\Project\Project;
 use Lizmap\Request\SiteInfo;
 
@@ -274,7 +274,7 @@ class AlertStore
      */
     public static function clean(): int
     {
-        return DataCleaner::hasTable(self::db(), 'lizmap_alert_subscription')
+        return ModuleTables::exists(self::db(), 'lizmap_alert_subscription')
             ? (int) self::subscriptionDao()->deleteExpired(date('Y-m-d H:i:s')) : 0;
     }
 
@@ -296,6 +296,16 @@ class AlertStore
     public static function confirm($token): void
     {
         self::subscriptionDao()->confirm($token, date('Y-m-d H:i:s', strtotime(Subscription::DURATION)));
+    }
+
+    /**
+     * Keep a subscription for the same time as a new one.
+     *
+     * @param string $token
+     */
+    public static function renew($token): void
+    {
+        self::subscriptionDao()->renew($token, date('Y-m-d H:i:s', strtotime(Subscription::DURATION)));
     }
 
     /**
@@ -360,7 +370,7 @@ class AlertStore
      */
     public static function ensureInstalled(): void
     {
-        $flag = \jApp::tempPath('lizmap_alert.created');
+        $flag = \jApp::tempPath('lizmap_alert2.created');
         if (file_exists($flag)) {
             return;
         }
@@ -369,6 +379,7 @@ class AlertStore
         if (file_exists($file)) {
             $db->tools()->execSQLScript($file);
         }
+        ModuleTables::addColumns($db, 'lizmap_alert_subscription', array('reminded' => 'integer'));
 
         $rights = \jDao::get('jacl2db~jacl2subject', 'jacl2_profile');
         if (!$rights->get(self::RIGHT)) {

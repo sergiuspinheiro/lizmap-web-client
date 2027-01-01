@@ -11,6 +11,7 @@
   <form method="post" action="{jurl 'view~alert:subscription'}">
     <input type="hidden" name="token" value="{$subscription->token}">
     {if !$subscription->confirmed}<button type="submit" name="do" value="confirm" class="btn btn-primary">{@view~default.alerts.confirm@}</button>{/if}
+    {if $isEnding}<button type="submit" name="do" value="renew" class="btn btn-primary">{@view~default.alerts.renew@}</button>{/if}
     <button type="submit" name="do" value="delete" class="btn btn-danger">{@view~default.alerts.delete@}</button>
   </form>
   {elseif !$message}

@@ -122,6 +122,38 @@ class PlanStore
     }
 
     /**
+     * Find a document in the register.
+     *
+     * @param string $column number or sha256
+     * @param string $value
+     *
+     * @return null|array<string, string> its line, by column
+     */
+    public function find($column, $value): ?array
+    {
+        foreach (glob($this->registerDir.'register-*.csv') ?: array() as $file) {
+            $handle = @fopen($file, 'r');
+            if ($handle === false) {
+                throw new \RuntimeException('The register of the location plans cannot be read in '.$this->registerDir);
+            }
+
+            try {
+                $names = fgetcsv($handle, null, ';', '"', '') ?: array();
+                while (($line = fgetcsv($handle, null, ';', '"', '')) !== false) {
+                    $entry = count($line) === count($names) ? array_combine($names, $line) : array();
+                    if ($value !== '' && ($entry[$column] ?? null) === $value) {
+                        return $entry;
+                    }
+                }
+            } finally {
+                fclose($handle);
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @param string $id    the id of a plan
      * @param string $owner the session of the user
      *

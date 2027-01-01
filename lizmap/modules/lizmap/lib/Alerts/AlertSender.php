@@ -64,7 +64,13 @@ class AlertSender
             $ok = $ok && preg_match('/^(first|none|new:\d+)$/', $result);
         }
 
-        return $dryRun ? $ok : $this->sendPending() && $ok;
+        if ($dryRun) {
+            return $ok;
+        }
+        // Both are always sent
+        $sent = $this->sendPending();
+
+        return $this->sendReminders() && $sent && $ok;
     }
 
     /**
@@ -129,8 +135,13 @@ class AlertSender
         $qgisLayer = $project->getLayer($project->findLayerByTypeName($layer['typeName'])->id);
         $cnx = $qgisLayer->getDatasourceConnection();
         $pending = array();
+        $subscriptions = array_filter($subscriptions, static function ($subscription) use ($source) {
+            return in_array((string) $source->id, explode(',', $subscription->sources), true);
+        });
+        // One query for everybody, then one for each subscription with something new
+        $near = $this->request($project, $layer, $featureIds)->near($subscriptions);
         foreach ($subscriptions as $subscription) {
-            if (!in_array((string) $source->id, explode(',', $subscription->sources), true)) {
+            if (!in_array((int) $subscription->id, $near, true)) {
                 continue;
             }
             $place = array('type' => 'Point', 'coordinates' => array((float) $subscription->lon, (float) $subscription->lat));
@@ -198,6 +209,33 @@ class AlertSender
         ($this->log)($sent.' emails sent, '.$failed.' failed');
 
         return $failed === 0;
+    }
+
+    /**
+     * Ask the visitors to renew the subscriptions which end soon.
+     *
+     * @return bool false when an email was not sent
+     */
+    protected function sendReminders(): bool
+    {
+        $ok = true;
+        foreach (AlertStore::subscriptionDao()->findConfirmed() as $subscription) {
+            if ((int) $subscription->reminded || !Subscription::isEnding($subscription, time())) {
+                continue;
+            }
+            $locale = $subscription->locale;
+            $isSent = self::send($subscription, self::text('mail.renew.subject', $locale), array(
+                self::text('mail.renew.intro', $locale, array($subscription->radius, substr($subscription->expires, 0, 10))),
+                self::url('subscriptionUrl', array('token' => $subscription->token)),
+                self::text('mail.renew.ignore', $locale),
+            ));
+            if ($isSent) {
+                AlertStore::subscriptionDao()->setReminded($subscription->id);
+            }
+            $ok = $ok && $isSent;
+        }
+
+        return $ok;
     }
 
     /**

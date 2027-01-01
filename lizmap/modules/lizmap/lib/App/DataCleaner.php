@@ -34,6 +34,7 @@ class DataCleaner
         // Before the cleaning: the other pages do not wait for it
         touch($flag);
         self::run();
+        ParticipationStore::notifyAll();
     }
 
     /**
@@ -58,21 +59,5 @@ class DataCleaner
         }
 
         return $result;
-    }
-
-    /**
-     * Was the table of a module created: the modules create theirs when they are used.
-     *
-     * @param \jDbConnection $db
-     * @param string         $table
-     */
-    public static function hasTable($db, $table): bool
-    {
-        $name = $db->quote($db->prefixTable($table));
-        $record = $db->query($db->dbms === 'sqlite'
-            ? 'SELECT name AS found FROM sqlite_master WHERE type = \'table\' AND name = '.$name
-            : 'SELECT to_regclass('.$name.') AS found')->fetch();
-
-        return is_object($record) && $record->found !== null;
     }
 }

@@ -77,7 +77,7 @@ class alertCtrl extends jController
      * The page of a subscription, opened from the emails: confirm it or delete it.
      *
      * Nothing changes with a GET request: the mail servers open the links to check them.
-     * Parameters: token, and with POST: do (confirm or delete).
+     * Parameters: token, and with POST: do (confirm, renew or delete).
      *
      * @return jResponseHtml
      */
@@ -94,6 +94,9 @@ class alertCtrl extends jController
             } elseif ($this->param('do') === 'confirm' && AlertStore::subscription($token)) {
                 AlertStore::confirm($token);
                 $message = jLocale::get('view~default.alerts.confirmed');
+            } elseif ($this->param('do') === 'renew' && AlertStore::subscription($token)) {
+                AlertStore::renew($token);
+                $message = jLocale::get('view~default.alerts.renewed');
             }
         }
         $subscription = AlertStore::subscription($token);
@@ -115,6 +118,7 @@ class alertCtrl extends jController
                 }
             }
             $tpl->assign('labels', $labels);
+            $tpl->assign('isEnding', Subscription::isEnding($subscription, time()));
             $tpl->assign('expires', substr($subscription->expires, 0, 10));
         }
         $rep->body->assign('MAIN', $tpl->fetch('view~alert_subscription'));

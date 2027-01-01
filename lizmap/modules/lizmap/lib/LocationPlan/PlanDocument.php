@@ -33,7 +33,7 @@ class PlanDocument extends Fpdi
 
     /**
      * @param array    $plan      the data of the plan: number, date, organisation, map, area, crs, center,
-     *                            applicant, purpose, notice (empty for the usual one), test, sheets (title, scale, fixed) and layers (from LayerReport::make())
+     *                            applicant, purpose, notice (empty for the usual one), test, verifyUrl (page to check the document), sheets (title, scale, fixed) and layers (from LayerReport::make())
      * @param callable $translate gives a text from its key and its values
      */
     public function __construct(array $plan, callable $translate)
@@ -169,6 +169,14 @@ class PlanDocument extends Fpdi
         $this->title($this->tr('notes'));
         $this->SetFont('DejaVu', '', 8);
         $this->paragraph(($this->plan['notice'] ?? '') ?: $this->tr('warning'), 4);
+        if (!empty($this->plan['verifyUrl'])) {
+            $this->Ln(1);
+            $this->Write(4, $this->tr('verify').' ');
+            $this->SetTextColor(20, 70, 160);
+            $this->Write(4, $this->plan['verifyUrl'], $this->plan['verifyUrl'].'?'.http_build_query(array('number' => $this->plan['number'])));
+            $this->SetTextColor(0);
+            $this->Ln(4);
+        }
     }
 
     /**
