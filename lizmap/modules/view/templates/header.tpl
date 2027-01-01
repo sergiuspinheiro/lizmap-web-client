@@ -12,17 +12,17 @@
       <ul class="navbar-nav header-pages">
         {if isset($alertsUrl)}
         <li class="alerts nav-item">
-          <a class="nav-link" href="{$alertsUrl|eschtml}"{if isset($currentPage) && $currentPage == 'alerts'} aria-current="page"{/if}><span class="text"><b>{@view~default.alerts.title@}</b></span></a>
+          <a class="nav-link" href="{$alertsUrl|eschtml}"{if isset($currentPage) && $currentPage == 'alerts'} aria-current="page"{/if}><span class="icon"></span> <span class="text"><b>{@view~default.alerts.title@}</b></span></a>
         </li>
         {/if}
         {if isset($participationUrl)}
         <li class="participation nav-item">
-          <a class="nav-link" href="{$participationUrl|eschtml}"{if isset($currentPage) && $currentPage == 'participation'} aria-current="page"{/if}><span class="text"><b>{@view~default.participation.title@}</b></span></a>
+          <a class="nav-link" href="{$participationUrl|eschtml}"{if isset($currentPage) && $currentPage == 'participation'} aria-current="page"{/if}><span class="icon"></span> <span class="text"><b>{@view~default.participation.title@}</b></span></a>
         </li>
         {/if}
         {if isset($storiesUrl)}
         <li class="stories nav-item">
-          <a class="nav-link" href="{$storiesUrl|eschtml}"{if isset($currentPage) && $currentPage == 'stories'} aria-current="page"{/if}><span class="text"><b>{@view~default.stories.title@}</b></span></a>
+          <a class="nav-link" href="{$storiesUrl|eschtml}"{if isset($currentPage) && $currentPage == 'stories'} aria-current="page"{/if}><span class="icon"></span> <span class="text"><b>{@view~default.stories.title@}</b></span></a>
         </li>
         {/if}
       </ul>
