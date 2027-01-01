@@ -19,6 +19,9 @@ use Lizmap\App\ModuleMaps;
 use Lizmap\App\ModuleProjects;
 use Lizmap\App\ModulesConfig;
 use Lizmap\App\ModuleSteps;
+use Lizmap\LocationPlan\PlanSheet;
+use Lizmap\LocationPlan\PlanStore;
+use Lizmap\LocationPlan\SheetChoice;
 
 class modulesCtrl extends jController
 {
@@ -279,6 +282,13 @@ class modulesCtrl extends jController
         if (isset(ModuleMaps::KEYS[$module])) {
             $tpl->assign('layersJson', json_encode($this->layersOptions($module, $config), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
         }
+        if ($module === 'locationPlan') {
+            $tpl->assign('sheetsJson', json_encode($this->sheetsOptions(), JSON_UNESCAPED_UNICODE));
+            $tpl->assign('modelsUrl', jApp::urlBasePath().'assets/location-plans/');
+            $tpl->assign('register', (new PlanStore(jApp::tempPath('locationplans/'), jApp::varPath('location-plans/')))->state());
+            $tpl->assign('serverTime', date(jLocale::get('view~locationplan.date.format')));
+            $tpl->assign('timezone', date_default_timezone_get());
+        }
         if ($module === 'aiAssistant') {
             $tpl->assign('hasApiKey', $config->hasApiKey());
             // The models installed in Ollama, to choose one
@@ -335,6 +345,30 @@ class modulesCtrl extends jController
             'layersUrl' => jUrl::get('admin~module_layers:index'),
             'fieldsUrl' => jUrl::get('admin~module_layers:fields'),
             'searchUrl' => jUrl::get('admin~module_layers:search'),
+        );
+    }
+
+    /**
+     * What the choice of the sheets of the location plans needs, see modules_sheets.tpl.
+     */
+    protected function sheetsOptions(): array
+    {
+        $texts = array();
+        foreach (array('scale', 'theme', 'locked', 'notheme', 'missing', 'complete', 'sheetTitle', 'up', 'down', 'max', 'empty', 'nolayout', 'failed', 'reason.map', 'reason.plugin',
+            'testing', 'printing', 'testDone', 'testFailed', 'testFailed.place', 'testFailed.sheet', 'testFailed.large', 'testFailed.limit', 'testApplicant', 'testPurpose') as $key) {
+            $texts[$key] = jLocale::get('admin~modules.sheets.'.$key);
+        }
+
+        return array(
+            'texts' => $texts,
+            'labels' => SheetChoice::LABELS,
+            'max' => PlanSheet::MAX_SHEETS,
+            'urls' => array(
+                'sheets' => jUrl::get('admin~location_plan:sheets'),
+                'start' => jUrl::get('lizmap~locationplan:start'),
+                'sheet' => jUrl::get('lizmap~locationplan:sheet'),
+                'document' => jUrl::get('lizmap~locationplan:document'),
+            ),
         );
     }
 
@@ -492,6 +526,8 @@ class modulesCtrl extends jController
             'requestsPerDay' => $get('requestsPerDay'),
             'view3dFolder' => $get('view3dFolder'),
             'locationPlanParcels' => $get('locationPlanParcels'),
+            'locationPlanOrganisation' => $get('locationPlanOrganisation'),
+            'locationPlanNotice' => $get('locationPlanNotice'),
             'locationPlanCrs' => $get('locationPlanCrs'),
             'maps' => array('placeSearch' => $get('placeSearchMaps'), 'locationPlan' => $get('locationPlanMaps')),
             'placeSearch' => array(

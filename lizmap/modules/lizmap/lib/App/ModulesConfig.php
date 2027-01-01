@@ -49,7 +49,7 @@ class ModulesConfig
         'userFiles' => array('quotaSize', 'quotaLayers'),
         'isochrones' => array('isochronesProvider', 'isochronesUrl', 'isochronesApiKey', 'isochronesRemoveApiKey'),
         'placeSearch' => array('placeSearchParcels', 'placeSearchParcelsFields', 'placeSearchAddresses', 'placeSearchAddressesFields', 'placeSearchMaps', 'placeSearchCadastre'),
-        'locationPlan' => array('locationPlanParcels', 'locationPlanMaps', 'locationPlanCrs'),
+        'locationPlan' => array('locationPlanParcels', 'locationPlanMaps', 'locationPlanOrganisation', 'locationPlanNotice', 'locationPlanCrs'),
         'view3d' => array('view3dFolder'),
         'aiAssistant' => array('provider', 'model', 'searchModel', 'url', 'apiKey', 'removeApiKey', 'sendStatistics', 'maxFeatures', 'sendFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay'),
     );
@@ -583,8 +583,10 @@ class ModulesConfig
      *
      * @param null|string $map the map, as repository/project, or null for the settings common to all the maps
      *
-     * @return array{parcels: string, crs: string} the name of the layer of the parcels, by default the one of the search box,
-     *                                             and the CRS of the plans, in meters
+     * @return array{parcels: string, sheets: string, organisation: string, notice: string, crs: string}
+     *                                                                                                   the name of the layer of the parcels, by default the one of the search box,
+     *                                                                                                   the sheets chosen in this map (see SheetChoice), the name of the entity and the legal
+     *                                                                                                   notice, empty for the usual ones, and the CRS of the plans, in meters
      */
     public function locationPlanConfig($map = null): array
     {
@@ -593,6 +595,9 @@ class ModulesConfig
 
         return array(
             'parcels' => (string) (($ofMap['planParcels'] ?? '') ?: ($saved['parcels'] ?? '') ?: $this->placeSearchConfig($map)['parcels']),
+            'sheets' => (string) ($ofMap['planSheets'] ?? ''),
+            'organisation' => (string) ($saved['organisation'] ?? ''),
+            'notice' => (string) ($saved['notice'] ?? ''),
             'crs' => (string) (($saved['crs'] ?? '') ?: self::DEFAULT_LOCATION_PLAN_CRS),
         );
     }
@@ -670,6 +675,8 @@ class ModulesConfig
             'view3dFolder' => $this->view3dFolder(),
             'locationPlanParcels' => (string) ($this->read()['locationPlan']['parcels'] ?? ''),
             'locationPlanMaps' => ModuleMaps::toJson('locationPlan', $this->maps()),
+            'locationPlanOrganisation' => $locationPlan['organisation'],
+            'locationPlanNotice' => $locationPlan['notice'],
             'locationPlanCrs' => $locationPlan['crs'],
             'placeSearchParcels' => $placeSearch['parcels'],
             'placeSearchParcelsFields' => implode(', ', $placeSearch['parcelsFields']),
@@ -712,6 +719,7 @@ class ModulesConfig
      *                                apiKey (empty to keep the current one), removeApiKey,
      *                                isochrones (provider, url, apiKey and removeApiKey),
      *                                view3dFolder, locationPlanParcels, locationPlanCrs,
+     *                                locationPlanOrganisation, locationPlanNotice,
      *                                maps (by module, JSON of ModuleMaps),
      *                                placeSearch (parcels, parcelsFields, addresses,
      *                                addressesFields and cadastre),
@@ -797,6 +805,14 @@ class ModulesConfig
             'parcels' => trim((string) ($data['locationPlanParcels'] ?? '')),
             'crs' => strtoupper(trim((string) ($data['locationPlanCrs'] ?? ''))),
         );
+        foreach (array('organisation' => 200, 'notice' => 1500) as $key => $length) {
+            // On one line, without the quotes which cannot be in the configuration file
+            $text = trim((string) preg_replace('/[\s\p{C}]+/u', ' ', (string) ($data['locationPlan'.ucfirst($key)] ?? '')));
+            $locationPlan[$key] = str_replace('"', '”', (string) preg_replace('/"([^"]*)"/', '“$1”', $text));
+            if (mb_strlen($text) > $length) {
+                $errors[] = 'locationPlan'.ucfirst($key);
+            }
+        }
         if (mb_strlen($locationPlan['parcels']) > 200 || preg_match('/["\x00-\x1f]/', $locationPlan['parcels'])) {
             $errors[] = 'locationPlanParcels';
         }

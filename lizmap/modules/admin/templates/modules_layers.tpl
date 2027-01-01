@@ -62,6 +62,8 @@ document.addEventListener('DOMContentLoaded', () => {
     root.append(mapRow, scope.label, scopeHelp, blocks);
 
     const current = () => mapSelect.value;
+    // A map can also have settings which are not layers
+    const isOwn = (map = current()) => kinds.some(kind => kind.key in (own[map] ?? {}));
     const common = kind => ({layer: field(kind.layer).value.trim(), fields: kind.fields ? split(field(kind.fields).value) : []});
     const chosen = kind => {
         const settings = own[current()];
@@ -72,11 +74,11 @@ document.addEventListener('DOMContentLoaded', () => {
         mapsInput.value = JSON.stringify(own);
         for (const option of mapSelect.options) {
             const title = maps.find(map => map.id === option.value).title;
-            option.text = own[option.value] ? title + ' — ' + texts.own : title;
+            option.text = isOwn(option.value) ? title + ' — ' + texts.own : title;
         }
     };
     const set = (kind, layer, fields) => {
-        if (own[current()]) {
+        if (isOwn()) {
             own[current()][kind.key] = layer;
             if (kind.fields) {
                 own[current()][kind.key + 'Fields'] = fields.join(',');
@@ -93,7 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let absents = {};
     const setOwn = on => {
         if (on) {
-            const settings = {};
+            const settings = own[current()] ?? {};
             for (const kind of kinds) {
                 const {layer, fields} = absents[kind.key] ? {layer: '', fields: []} : chosen(kind);
                 settings[kind.key] = layer;
@@ -103,13 +105,16 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             own[current()] = settings;
         } else {
-            delete own[current()];
+            for (const kind of kinds) {
+                delete own[current()]?.[kind.key];
+                delete own[current()]?.[kind.key + 'Fields'];
+            }
         }
         store();
     };
     const showScope = absent => {
-        scope.input.checked = Boolean(own[current()]);
-        scopeHelp.textContent = own[current()] ? texts.onlyOn : absent ? replace(texts.absent, {layer: absent}) : texts.onlyOff;
+        scope.input.checked = isOwn();
+        scopeHelp.textContent = isOwn() ? texts.onlyOn : absent ? replace(texts.absent, {layer: absent}) : texts.onlyOff;
     };
 
     let turn = 0;
@@ -240,16 +245,16 @@ document.addEventListener('DOMContentLoaded', () => {
             select.append(option);
         }
         const absent = layer !== '' && !layers.some(item => item.name === layer) ? layer : '';
-        absents[kind.key] = absent !== '' && !own[current()];
-        if (absent && own[current()]) {
+        absents[kind.key] = absent !== '' && !isOwn();
+        if (absent && isOwn()) {
             select.append(new Option(absent + ' — ' + texts.gone, absent));
         }
-        select.value = absent && !own[current()] ? '' : layer;
+        select.value = absent && !isOwn() ? '' : layer;
         const body = create('div');
         body.dataset.layer = select.value;
         select.addEventListener('change', () => {
             // The layer common to the maps is not in this one: another choice is only for this map
-            if (absents[kind.key] && !own[current()]) {
+            if (absents[kind.key] && !isOwn()) {
                 setOwn(true);
                 showScope('');
             }
@@ -268,6 +273,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const mine = turn;
         showScope('');
         blocks.replaceChildren();
+        const map = current();
+        root.dispatchEvent(new CustomEvent('mapchange', {detail: {
+            map,
+            value: own[map]?.planSheets ?? '',
+            set: value => {
+                own[map] = {...own[map], planSheets: value};
+                if (value === '') {
+                    delete own[map].planSheets;
+                }
+                store();
+            },
+        }}));
         const names = await Promise.all(kinds.map(kind => {
             const block = create('div', 'module-layers-kind', texts.loading);
             blocks.append(block);
@@ -283,7 +300,8 @@ document.addEventListener('DOMContentLoaded', () => {
         show();
     });
     store();
-    show();
+    // After the scripts which wait for mapchange
+    setTimeout(show);
 });
 {/literal}
 </script>

@@ -410,6 +410,14 @@
     <input ref="locationPlanMaps" type="string">
         <label locale="admin~modules.layers.maps"/>
     </input>
+    <input ref="locationPlanOrganisation" type="string" maxlength="200">
+        <label locale="admin~modules.locationPlanOrganisation.label"/>
+        <help locale="admin~modules.locationPlanOrganisation.help"/>
+    </input>
+    <textarea ref="locationPlanNotice" rows="4" maxlength="1500">
+        <label locale="admin~modules.locationPlanNotice.label"/>
+        <help locale="admin~modules.locationPlanNotice.help"/>
+    </textarea>
     <input ref="locationPlanCrs" type="string" maxlength="20">
         <label locale="admin~modules.locationPlanCrs.label"/>
         <help locale="admin~modules.locationPlanCrs.help"/>

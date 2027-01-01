@@ -33,7 +33,7 @@ class PlanDocument extends Fpdi
 
     /**
      * @param array    $plan      the data of the plan: number, date, organisation, map, area, crs, center,
-     *                            applicant, purpose, sheets (title, scale, fixed) and layers (from LayerReport::make())
+     *                            applicant, purpose, notice (empty for the usual one), test, sheets (title, scale, fixed) and layers (from LayerReport::make())
      * @param callable $translate gives a text from its key and its values
      */
     public function __construct(array $plan, callable $translate)
@@ -91,6 +91,27 @@ class PlanDocument extends Fpdi
         $this->Cell($width / 2, 4, $this->tr('title').' '.$this->tr('number', $this->plan['number']), 0, 0, 'L');
         $this->Cell($width / 2, 4, $this->tr('page', $this->PageNo(), '{nb}'), 0, 0, 'R');
         $this->SetTextColor(0);
+        if (!empty($this->plan['test'])) {
+            $this->testMark();
+        }
+    }
+
+    /**
+     * A large outlined text across the page: a test is not a document, but what is under stays readable.
+     */
+    protected function testMark(): void
+    {
+        $text = $this->tr('test');
+        $this->SetFont('DejaVu', 'B', 110);
+        $x = $this->GetPageWidth() / 2 * $this->k;
+        $y = $this->GetPageHeight() / 2 * $this->k;
+        $angle = atan2($this->GetPageHeight(), $this->GetPageWidth());
+        $this->SetDrawColor(200, 30, 30);
+        $this->_out(sprintf('q 1 Tr 1 w %.5F %.5F %.5F %.5F %.2F %.2F cm', cos($angle), sin($angle), -sin($angle), cos($angle), $x, $y));
+        // Around the center: the origin of Text() is the top of the page
+        $this->Text(-$this->GetStringWidth($text) / 2, $this->GetPageHeight() + 13, $text);
+        $this->_out('Q');
+        $this->SetDrawColor(0);
     }
 
     protected function report(): void
@@ -147,7 +168,7 @@ class PlanDocument extends Fpdi
 
         $this->title($this->tr('notes'));
         $this->SetFont('DejaVu', '', 8);
-        $this->paragraph($this->tr('warning'), 4);
+        $this->paragraph(($this->plan['notice'] ?? '') ?: $this->tr('warning'), 4);
     }
 
     /**

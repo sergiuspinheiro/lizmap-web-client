@@ -37,6 +37,9 @@ class PlanSheet
     /** @var string */
     protected $layout;
 
+    /** @var string the title chosen, empty for the name of the layout */
+    protected $title;
+
     /** @var string */
     protected $mapId;
 
@@ -53,17 +56,19 @@ class PlanSheet
     protected $hasGrid;
 
     /**
-     * @param array $template a print template of the configuration of the project
+     * @param array  $template a print template of the configuration of the project
+     * @param string $title    the title of the sheet, by default from the name of the layout
      *
      * @throws \InvalidArgumentException when the layout has no map
      */
-    public function __construct(array $template)
+    public function __construct(array $template, $title = '')
     {
         $map = self::mainMap($template);
         if ($map === null) {
             throw new \InvalidArgumentException('The layout '.$template['title'].' has no map');
         }
         $this->layout = $template['title'];
+        $this->title = $title;
         $this->mapId = $map['id'];
         $this->width = (float) $map['width'];
         $this->height = (float) $map['height'];
@@ -72,24 +77,45 @@ class PlanSheet
     }
 
     /**
-     * The sheets of a project, in the order of its layouts.
+     * The sheets of a project: the layouts chosen or, without choice, the ones
+     * with the prefix, in the order of the layouts.
      *
      * @param iterable $templates the print templates of the configuration of the project, already filtered for the user
+     * @param string   $choice    the sheets chosen in the administration, see SheetChoice::parse()
      *
      * @return list<PlanSheet>
      */
-    public static function fromTemplates($templates): array
+    public static function fromTemplates($templates, $choice = ''): array
     {
+        $chosen = SheetChoice::parse($choice) ?? array();
         $sheets = array();
         foreach ($templates as $template) {
             $template = json_decode((string) json_encode($template), true);
-            if (stripos($template['title'] ?? '', self::PREFIX) !== 0 || self::mainMap($template) === null) {
+            $name = (string) ($template['title'] ?? '');
+            if ($chosen ? !isset($chosen[$name]) : stripos($name, self::PREFIX) !== 0) {
                 continue;
             }
-            $sheets[] = new self($template);
+            $sheet = self::fromTemplate($template, $chosen[$name] ?? '');
+            if ($sheet) {
+                $sheets[$name] = $sheet;
+            }
+        }
+        if ($chosen) {
+            $sheets = array_replace(array_intersect_key($chosen, $sheets), $sheets);
         }
 
-        return array_slice($sheets, 0, self::MAX_SHEETS);
+        return array_slice(array_values($sheets), 0, self::MAX_SHEETS);
+    }
+
+    /**
+     * @param array  $template a print template of the configuration of the project
+     * @param string $title    the title of the sheet, by default from the name of the layout
+     *
+     * @return null|PlanSheet null when the layout has no map
+     */
+    public static function fromTemplate(array $template, $title = ''): ?self
+    {
+        return self::mainMap($template) === null ? null : new self($template, $title);
     }
 
     /**
@@ -142,11 +168,31 @@ class PlanSheet
     }
 
     /**
-     * The title of the sheet: the name of the layout without the prefix.
+     * The scale of the map in the layout.
+     */
+    public function layoutScale(): int
+    {
+        return $this->layoutScale;
+    }
+
+    /**
+     * The index of the map of the sheet among the maps of the layout.
+     */
+    public function mapIndex(): int
+    {
+        return (int) substr($this->mapId, 3);
+    }
+
+    /**
+     * The title of the sheet: the one chosen, or the name of the layout without the prefix.
      */
     public function title(): string
     {
-        $title = trim(str_replace('_', ' ', substr($this->layout, strlen(self::PREFIX))));
+        if ($this->title !== '') {
+            return $this->title;
+        }
+        $name = stripos($this->layout, self::PREFIX) === 0 ? substr($this->layout, strlen(self::PREFIX)) : $this->layout;
+        $title = trim(str_replace('_', ' ', $name));
 
         return $title === '' ? $this->layout : mb_strtoupper(mb_substr($title, 0, 1)).mb_substr($title, 1);
     }

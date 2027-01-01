@@ -82,4 +82,17 @@ class PlanDocumentTest extends TestCase
         }))->make(array());
         $this->assertContains('nothing', $keys);
     }
+
+    public function testTestMark(): void
+    {
+        $keys = array();
+        $translate = static function ($key) use (&$keys) {
+            $keys[$key] = ($keys[$key] ?? 0) + 1;
+
+            return $key;
+        };
+        (new PlanDocument(array('test' => true, 'notice' => 'Nota do município') + $this->plan(array()), $translate))->make(array());
+        $this->assertSame(1, $keys['test']);
+        $this->assertArrayNotHasKey('warning', $keys);
+    }
 }

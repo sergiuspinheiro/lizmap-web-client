@@ -319,6 +319,20 @@
   min-width: 12rem;
 }
 
+.module-sheets-list {
+  padding: 0;
+  list-style: none;
+}
+
+.module-sheets-item {
+  padding: 0.5rem 0;
+  border-top: 1px solid #dee2e6;
+}
+
+.module-sheets-item .module-layers-try {
+  margin: 0.25rem 0;
+}
+
 /* On a phone, the chosen module comes before the list */
 @media (width <= 767px) {
   .guide-modules {

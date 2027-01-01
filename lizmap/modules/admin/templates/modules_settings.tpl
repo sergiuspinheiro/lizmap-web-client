@@ -36,11 +36,23 @@
 {elseif $current == 'locationPlan'}
 <p>{@admin~modules.section.locationPlan.help@}</p>
 {include 'admin~modules_layers'}
+{include 'admin~modules_sheets'}
 <table class="table services-table">
-  {formcontrols array('locationPlanParcels', 'locationPlanMaps', 'locationPlanCrs')}
+  {formcontrols array('locationPlanParcels', 'locationPlanMaps', 'locationPlanOrganisation', 'locationPlanNotice')}
+    <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
+  {/formcontrols}
+  <tr><th>{@admin~modules.register@}</th>
+    <td>{if $register['writable']}{@admin~modules.register.ok@}{else}<span class="text-danger">{@admin~modules.register.unwritable@}</span>{/if}
+      <br>{jlocale 'admin~modules.register.time', array($serverTime, $timezone)}{if $timezone == 'UTC'} <span class="text-danger">{@admin~modules.register.utc@}</span>{/if}
+      {foreach $register['years'] as $year => $count}<br><a href="{jurl 'admin~location_plan:register', array('year' => $year)}">{jlocale 'admin~modules.register.download', array($year, $count)}</a>{/foreach}</td></tr>
+</table>
+<details{if $form->getErrors()} open{/if}><summary>{@admin~modules.advanced@}</summary>
+<table class="table services-table">
+  {formcontrols array('locationPlanCrs')}
     <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
   {/formcontrols}
 </table>
+</details>
 {elseif $current == 'view3d'}
 <p>{@admin~modules.section.view3d.help@}</p>
 <table class="table services-table">

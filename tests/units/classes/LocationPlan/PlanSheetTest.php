@@ -43,6 +43,16 @@ class PlanSheetTest extends TestCase
         $this->assertCount(PlanSheet::MAX_SHEETS, PlanSheet::fromTemplates($many));
     }
 
+    public function testChosenSheets(): void
+    {
+        $templates = array($this->template('planta_ordenamento'), $this->template('A4 landscape'), $this->template('REN & RAN'), array('title' => 'sem mapa', 'maps' => array()));
+        $sheets = PlanSheet::fromTemplates($templates, 'REN%20%26%20RAN=Condicionantes&A4%20landscape=&deleted=Old&sem%20mapa=x');
+        $this->assertSame(array('REN & RAN', 'A4 landscape'), array_map(fn ($sheet) => $sheet->layout(), $sheets));
+        $this->assertSame(array('Condicionantes', 'A4 landscape'), array_map(fn ($sheet) => $sheet->title(), $sheets));
+        $this->assertSame(5000, $sheets[0]->layoutScale());
+        $this->assertSame(0, $sheets[0]->mapIndex());
+    }
+
     public function testNoMap(): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -2630,10 +2630,11 @@ class Project
         }
 
         // Location plan: the sheets are print layouts of the project
+        $locationPlan = $modules->locationPlanConfig($this->getRepositoryKey().'/'.$this->getKey());
         if ($modules->isEnabledFor('locationPlan', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected())
             && $this->getWfsLayerIds()
-            && PlanSheet::fromTemplates($this->getUpdatedConfig()->printTemplates ?? array())) {
-            $parcels = $modules->locationPlanConfig($this->getRepositoryKey().'/'.$this->getKey())['parcels'];
+            && PlanSheet::fromTemplates($this->getUpdatedConfig()->printTemplates ?? array(), $locationPlan['sheets'])) {
+            $parcels = $locationPlan['parcels'];
             $params = array('repository' => $this->getRepositoryKey(), 'project' => $this->getKey());
             $tpl = new \jTpl();
             $tpl->assign('withParcels', $parcels !== '' && $this->findLayerByName($parcels) !== null);

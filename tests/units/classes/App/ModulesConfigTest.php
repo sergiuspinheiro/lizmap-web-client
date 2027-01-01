@@ -395,11 +395,11 @@ class ModulesConfigTest extends TestCase
     {
         $config = $this->config();
         $this->assertFalse($config->isEnabledFor('locationPlan', 'pdm', 'obidos', true));
-        $this->assertEquals(array('parcels' => '', 'crs' => 'EPSG:3763'), $config->locationPlanConfig());
+        $this->assertEquals(array('parcels' => '', 'sheets' => '', 'organisation' => '', 'notice' => '', 'crs' => 'EPSG:3763'), $config->locationPlanConfig());
 
-        $this->assertEquals(array(), $config->save(array('provider' => 'ollama', 'modules' => array('locationPlan' => true), 'projects' => array('locationPlan' => 'pdm/obidos'), 'locationPlanParcels' => ' Cadastro predial ', 'locationPlanCrs' => 'epsg:5015')));
+        $this->assertEquals(array(), $config->save(array('provider' => 'ollama', 'modules' => array('locationPlan' => true), 'projects' => array('locationPlan' => 'pdm/obidos'), 'locationPlanParcels' => ' Cadastro predial ', 'locationPlanCrs' => 'epsg:5015', 'locationPlanOrganisation' => 'Município de "Óbidos"', 'locationPlanNotice' => "Nota\nlegal.")));
         $this->assertTrue($config->isEnabledFor('locationPlan', 'pdm', 'obidos', false));
-        $this->assertEquals(array('parcels' => 'Cadastro predial', 'crs' => 'EPSG:5015'), $config->locationPlanConfig());
+        $this->assertEquals(array('parcels' => 'Cadastro predial', 'sheets' => '', 'organisation' => 'Município de “Óbidos”', 'notice' => 'Nota legal.', 'crs' => 'EPSG:5015'), $config->locationPlanConfig());
         $this->assertEquals('Cadastro predial', $config->formValues()['locationPlanParcels']);
 
         // A scale is not true in degrees nor in the projection of the web maps

@@ -75,6 +75,23 @@ class PlanStoreTest extends TestCase
         ), $lines);
     }
 
+    public function testTestPlan(): void
+    {
+        mkdir($this->dir);
+        $created = $this->store->create('ana', array('test' => true), 'TESTE');
+        $this->assertSame('TESTE', $created['number']);
+        $this->store->document($created['id'], null, static fn () => '%PDF');
+        // No number is taken and nothing is registered
+        $this->assertSame(array('writable' => true, 'years' => array()), $this->store->state());
+        $this->assertNull($this->store->registerPath(date('Y')));
+        $real = $this->store->create('ana', array());
+        $this->assertSame(date('Y').'/00001', $real['number']);
+        $this->store->document($real['id'], array('number' => $real['number']), static fn () => '%PDF');
+        $this->assertSame(array((int) date('Y') => 1), $this->store->state()['years']);
+        $this->assertSame($this->dir.'/register/register-'.date('Y').'.csv', $this->store->registerPath(date('Y')));
+        $this->assertNull($this->store->registerPath('../2026'));
+    }
+
     public function testOldPlansDeleted(): void
     {
         $old = $this->store->create('ana', array())['id'];

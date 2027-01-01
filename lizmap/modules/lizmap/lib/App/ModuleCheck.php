@@ -139,7 +139,7 @@ class ModuleCheck
 
             try {
                 $project = \lizmap::getProject($repository.'~'.$projectKey);
-                if ($project && PlanSheet::fromTemplates($project->getUpdatedConfig()->printTemplates ?? array())) {
+                if ($project && PlanSheet::fromTemplates($project->getUpdatedConfig()->printTemplates ?? array(), $config->locationPlanConfig($map)['sheets'])) {
                     return true;
                 }
             } catch (\Exception $e) {
@@ -261,7 +261,7 @@ class ModuleCheck
             $notes[] = self::note(self::ADVICE, 'nosearch');
         }
         if ($module === 'locationPlan') {
-            $sheets = array_map(static fn ($sheet) => $sheet->title(), PlanSheet::fromTemplates($options->printTemplates ?? array()));
+            $sheets = array_map(static fn ($sheet) => $sheet->title(), PlanSheet::fromTemplates($options->printTemplates ?? array(), $config->locationPlanConfig($map)['sheets']));
             $notes[] = $sheets ? self::note(self::OK, 'sheets', implode(', ', $sheets)) : self::note(self::ERROR, 'nosheets');
             if ($parcels === '') {
                 $notes[] = self::note(self::ADVICE, 'noparcels');

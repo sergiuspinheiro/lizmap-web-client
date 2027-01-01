@@ -200,6 +200,29 @@ class PlaceSearchRequest extends OverlayRequest
     }
 
     /**
+     * A point in the first feature of the layer, to try what is done with a parcel.
+     *
+     * @return null|array GeoJSON in EPSG:4326, null when the layer has no feature or cannot be read
+     */
+    public function firstPoint(): ?array
+    {
+        if ($this->openLayer() !== 'ok') {
+            return null;
+        }
+        $cnx = $this->qgisLayer->getDatasourceConnection();
+        $where = $this->getWhereClause($cnx, $this->parameters());
+        if ($where === false) {
+            return null;
+        }
+        $geometry = $cnx->encloseName($this->datasource->geocol);
+        $sql = 'SELECT ST_AsGeoJSON(ST_Transform(ST_PointOnSurface('.$geometry.'), 4326), 7) AS geojson FROM '.$this->datasource->table.$where
+            .' AND '.$geometry.' IS NOT NULL AND NOT ST_IsEmpty('.$geometry.') LIMIT 1';
+        $record = self::withTimeout($cnx, static fn () => $cnx->query($sql)->fetch());
+
+        return $record && $record->geojson ? json_decode($record->geojson, true) : null;
+    }
+
+    /**
      * Search the features of the layer (TYPENAME parameter).
      *
      * @param list<string> $names the names of the fields searched

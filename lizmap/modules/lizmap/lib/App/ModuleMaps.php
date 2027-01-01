@@ -14,15 +14,17 @@
 
 namespace Lizmap\App;
 
+use Lizmap\LocationPlan\SheetChoice;
+
 class ModuleMaps
 {
     /** Prefix of the sections of lizmapModules.ini.php, followed by repository/project */
     public const SECTION = 'map:';
 
-    /** The settings by module: a name, or a list of fields separated by commas */
+    /** The settings by module: a name, a list of fields separated by commas, or sheets, see SheetChoice */
     public const KEYS = array(
         'placeSearch' => array('parcels' => 'name', 'parcelsFields' => 'list', 'addresses' => 'name', 'addressesFields' => 'list'),
-        'locationPlan' => array('planParcels' => 'name'),
+        'locationPlan' => array('planParcels' => 'name', 'planSheets' => 'sheets'),
     );
 
     /** The characters of a project which cannot be in the name of a section */
@@ -98,7 +100,8 @@ class ModuleMaps
                     continue;
                 }
                 $value = $settings[$key];
-                if (!is_string($value) || mb_strlen($value) > 2000 || preg_match('/["\x00-\x1f]/', $value)) {
+                if (!is_string($value) || mb_strlen($value) > 5000 || preg_match('/["\x00-\x1f]/', $value)
+                    || ($type === 'sheets' && SheetChoice::parse($value) === null)) {
                     return null;
                 }
                 $values[$key] = $type === 'list' ? implode(',', ModulesConfig::splitList($value)) : trim($value);
