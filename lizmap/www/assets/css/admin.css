@@ -336,6 +336,11 @@ table.lizmap_project_list tr td.lizmap-project-qgis-log pre {
 }
 
 /* Projects of each optional module */
+.modules-group th {
+  padding-top: 1.5rem;
+  font-size: 1.15em;
+}
+
 .modules-by-project {
   display: flex;
   flex-wrap: wrap;

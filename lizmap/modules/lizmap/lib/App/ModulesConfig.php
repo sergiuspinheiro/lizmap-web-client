@@ -44,6 +44,16 @@ class ModulesConfig
     /** CRS of the location plans: PT-TM06/ETRS89, the one of the official maps of mainland Portugal */
     public const DEFAULT_LOCATION_PLAN_CRS = 'EPSG:3763';
 
+    /** The settings of the modules, apart from who can use them: the controls of the form of the administration */
+    public const SETTINGS = array(
+        'userFiles' => array('quotaSize', 'quotaLayers'),
+        'isochrones' => array('isochronesProvider', 'isochronesUrl', 'isochronesApiKey', 'isochronesRemoveApiKey'),
+        'placeSearch' => array('placeSearchParcels', 'placeSearchParcelsFields', 'placeSearchAddresses', 'placeSearchAddressesFields', 'placeSearchCadastre'),
+        'locationPlan' => array('locationPlanParcels', 'locationPlanCrs'),
+        'view3d' => array('view3dFolder'),
+        'aiAssistant' => array('provider', 'model', 'searchModel', 'url', 'apiKey', 'removeApiKey', 'sendStatistics', 'maxFeatures', 'sendFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay'),
+    );
+
     /** Settings of the AI assistant editable in the administration */
     public const AI_SETTINGS = array('provider', 'model', 'searchModel', 'url', 'allowAnonymous', 'sendStatistics', 'sendFeatures', 'maxFeatures', 'maxRows', 'contextLength', 'requestsPerHour', 'simultaneousRequests', 'requestsPerDay');
 
@@ -657,21 +667,44 @@ class ModulesConfig
     }
 
     /**
+     * The controls of the form of the administration saved together.
+     *
+     * @param null|string $module one of MODULES, or null for who can use each module and where
+     *
+     * @return string[]
+     */
+    public static function controls($module): array
+    {
+        $controls = self::SETTINGS[$module] ?? array();
+        foreach ($module === null ? self::MODULES : array($module) as $name) {
+            array_push($controls, $name, $name.'Projects', $name.'Groups', $name.'Users');
+            if (!in_array($name, self::ALWAYS_CONNECTED_MODULES, true)) {
+                $controls[] = $name.'Connected';
+            }
+        }
+
+        return $controls;
+    }
+
+    /**
      * Check and save the settings of the administration.
      *
-     * @param array $data the form data: modules (bool by module), connectedOnly,
-     *                    projects, groups and users by module, ai settings,
-     *                    apiKey (empty to keep the current one), removeApiKey,
-     *                    isochrones (provider, url, apiKey and removeApiKey),
-     *                    view3dFolder, locationPlanParcels, locationPlanCrs,
-     *                    placeSearch (parcels, parcelsFields, addresses,
-     *                    addressesFields and cadastre),
-     *                    quotaSize and quotaLayers
+     * @param array         $data     the form data: modules (bool by module), connectedOnly,
+     *                                projects, groups and users by module, ai settings,
+     *                                apiKey (empty to keep the current one), removeApiKey,
+     *                                isochrones (provider, url, apiKey and removeApiKey),
+     *                                view3dFolder, locationPlanParcels, locationPlanCrs,
+     *                                placeSearch (parcels, parcelsFields, addresses,
+     *                                addressesFields and cadastre),
+     *                                quotaSize and quotaLayers
+     * @param null|string[] $controls what is checked and saved, from controls(), by default everything:
+     *                                the rest of the data is ignored and stays as it is in the file
      *
      * @return string[] the errors, the settings are saved when there is none
      */
-    public function save(array $data): array
+    public function save(array $data, ?array $controls = null): array
     {
+        $isSaved = static fn ($control) => $controls === null || in_array($control, $controls, true);
         $errors = array();
         $modules = array();
         $connectedOnly = array();
@@ -783,10 +816,12 @@ class ModulesConfig
             }
             $values[$key] = $value;
         }
+        $errors = array_values(array_filter($errors, $isSaved));
         if ($errors) {
             return $errors;
         }
 
+        $quotas = array('quotaSize' => $values['quotaSize'], 'quotaLayers' => $values['quotaLayers']);
         $current = $this->read()['lizmapAi'] ?? array();
         // A new provider or URL would receive the saved key: it must be given again
         $sameEndpoint = self::endpoint(array('provider' => $provider, 'url' => $url))
@@ -825,17 +860,29 @@ class ModulesConfig
             @chmod($this->path, 0640);
         }
         $ini = new IniModifier($this->path);
-        $ini->setValues($modules, 'modules');
-        $ini->setValues($connectedOnly, 'modulesConnectedOnly');
-        $ini->setValues($projects, 'modulesProjects');
-        $ini->setValues($groups, 'modulesGroups');
-        $ini->setValues($users, 'modulesUsers');
-        $ini->setValues($ai, 'lizmapAi');
-        $ini->setValues($isochrones, 'isochrones');
-        $ini->setValue('folder', $folder, 'view3d');
-        $ini->setValues($locationPlan, 'locationPlan');
-        $ini->setValues($placeSearch, 'placeSearch');
-        $ini->setValues(array('quotaSize' => $values['quotaSize'], 'quotaLayers' => $values['quotaLayers']), 'catalogImport');
+        foreach (array('modules' => $modules, 'modulesConnectedOnly' => $connectedOnly, 'modulesProjects' => $projects, 'modulesGroups' => $groups, 'modulesUsers' => $users) as $section => $values) {
+            $ini->setValues(array_filter($values, $isSaved, ARRAY_FILTER_USE_KEY), $section);
+        }
+        if ($isSaved('provider')) {
+            $ini->setValues($ai, 'lizmapAi');
+        } elseif ($isSaved('aiAssistant')) {
+            $ini->setValue('allowAnonymous', $ai['allowAnonymous'], 'lizmapAi');
+        }
+        if ($isSaved('isochronesProvider')) {
+            $ini->setValues($isochrones, 'isochrones');
+        }
+        if ($isSaved('view3dFolder')) {
+            $ini->setValue('folder', $folder, 'view3d');
+        }
+        if ($isSaved('locationPlanParcels')) {
+            $ini->setValues($locationPlan, 'locationPlan');
+        }
+        if ($isSaved('placeSearchParcels')) {
+            $ini->setValues($placeSearch, 'placeSearch');
+        }
+        if ($isSaved('quotaSize')) {
+            $ini->setValues($quotas, 'catalogImport');
+        }
         $ini->save();
         unset(self::$cache[$this->path]);
 

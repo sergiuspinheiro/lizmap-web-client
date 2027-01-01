@@ -2,6 +2,7 @@
 
 use Lizmap\App\ModuleCheck;
 use Lizmap\App\ModulesConfig;
+use Lizmap\App\ModuleSteps;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -49,8 +50,37 @@ class ModuleCheckTest extends TestCase
         $this->assertSame('google', ModuleCheck::otherGeocoder(array((object) array('type' => 'externalSearch', 'service' => 'google'), $search)));
     }
 
+    public function testSummary(): void
+    {
+        $note = fn (string $status) => array('status' => $status, 'key' => $status, 'value' => '');
+        $layer = fn (string $status) => array('title' => '', 'name' => '', 'status' => $status, 'reasons' => array());
+        $this->assertSame(array('status' => ModuleCheck::OK, 'note' => null, 'ready' => 1, 'layers' => 2), ModuleCheck::summary(array(
+            'notes' => array($note(ModuleCheck::OK)), 'layers' => array($layer(ModuleCheck::OK), $layer(ModuleCheck::IGNORED)),
+        )));
+        $this->assertSame(array('status' => ModuleCheck::ERROR, 'note' => $note(ModuleCheck::ERROR), 'ready' => 0, 'layers' => 0), ModuleCheck::summary(array(
+            'notes' => array($note(ModuleCheck::ADVICE), $note(ModuleCheck::ERROR)), 'layers' => array(),
+        )));
+        $this->assertSame(ModuleCheck::ADVICE, ModuleCheck::summary(array('notes' => array(), 'layers' => array($layer(ModuleCheck::OK), $layer(ModuleCheck::ERROR))))['status']);
+    }
+
+    public function testStateOfSteps(): void
+    {
+        $this->assertSame(ModuleSteps::DONE, ModuleSteps::state('enabled', true, array(), array()));
+        $this->assertSame(ModuleSteps::TODO, ModuleSteps::state('enabled', true, array('projects'), array()));
+        $this->assertSame(ModuleSteps::TODO, ModuleSteps::state('enabled', false, array(), array()));
+        $this->assertSame(ModuleSteps::CONFIRM, ModuleSteps::state(ModuleSteps::CONFIRM, true, array(), array()));
+        $this->assertSame(ModuleSteps::TODO, ModuleSteps::state('missing:sheets', true, array('sheets'), array()));
+        $this->assertSame(ModuleSteps::DONE, ModuleSteps::state('missing:sheets', true, array(), array()));
+        // Not checked while the module is disabled
+        $this->assertSame(ModuleSteps::CONFIRM, ModuleSteps::state('missing:sheets', false, array(), array()));
+        $this->assertSame(ModuleSteps::OPTIONAL, ModuleSteps::state('optional:parcels', true, array(), array('parcels')));
+        $this->assertSame(ModuleSteps::DONE, ModuleSteps::state('optional:parcels', true, array(), array()));
+    }
+
     public function testEveryModuleHasItsGuide(): void
     {
+        $grouped = array_merge(...array_values(ModuleSteps::GROUPS));
+        $this->assertEqualsCanonicalizing(ModulesConfig::MODULES, $grouped);
         $guides = array();
         foreach (array('modules/admin/locales/en_US', 'app/locales/pt_PT/admin/locales') as $folder) {
             $content = file_get_contents(__DIR__.'/../../../../lizmap/'.$folder.'/modules_guide.UTF-8.properties');
@@ -59,6 +89,9 @@ class ModuleCheckTest extends TestCase
                 foreach (array('result', 'where', 'steps', 'tips') as $part) {
                     $this->assertContains($module.'.'.$part, $matches[1], $folder);
                 }
+                // A text by step, but the one to enable the module
+                preg_match('/^'.$module.'\.steps=(.+)$/m', $content, $steps);
+                $this->assertCount(count(array_filter(ModuleSteps::STEPS[$module], fn ($step) => $step !== ModuleSteps::ENABLE)), explode('\n', $steps[1]), $module);
             }
             $guides[] = $matches[1];
         }

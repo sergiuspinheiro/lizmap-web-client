@@ -409,6 +409,38 @@ class ModulesConfigTest extends TestCase
         $this->assertEquals(array('locationPlanParcels'), $config->save(array('provider' => 'ollama', 'locationPlanParcels' => 'a"b')));
     }
 
+    public function testSaveASingleModule(): void
+    {
+        $this->config()->save(array(
+            'provider' => 'ollama', 'model' => 'gemma3:4b', 'modules' => array('overlay' => true), 'projects' => array('overlay' => 'pdm/obidos'),
+            'locationPlanParcels' => 'Cadastro', 'quotaSize' => '30',
+        ));
+
+        $data = array('provider' => 'wrong', 'modules' => array('placeSearch' => true), 'projects' => array('placeSearch' => 'pdm/obidos', 'overlay' => ''),
+            'placeSearch' => array('parcels' => 'Cadastro', 'parcelsFields' => 'artigo'), 'locationPlanCrs' => 'EPSG:4326');
+        $this->assertSame(array(), $this->config()->save($data, ModulesConfig::controls('placeSearch')));
+        $config = $this->config();
+        $this->assertTrue($config->isEnabled('placeSearch'));
+        $this->assertSame('Cadastro', $config->placeSearchConfig()['parcels']);
+        // The other modules stay as they were, whatever is sent
+        $this->assertTrue($config->isEnabled('overlay'));
+        $this->assertSame(array('pdm/obidos'), $config->projects('overlay'));
+        $this->assertSame('Cadastro', $config->locationPlanConfig()['parcels']);
+        $this->assertSame('gemma3:4b', $config->aiConfig()['model']);
+        $this->assertSame('30', $config->importConfig()['quotaSize']);
+
+        // Its own errors are given
+        $this->assertSame(array('locationPlanCrs'), $this->config()->save($data, ModulesConfig::controls('locationPlan')));
+
+        // Who can use the modules, without their settings
+        $this->assertSame(array(), $this->config()->save(array('modules' => array('aiAssistant' => true)) + $data, ModulesConfig::controls(null)));
+        $config = $this->config();
+        $this->assertFalse($config->isEnabled('overlay'));
+        $this->assertTrue($config->isEnabledFor('aiAssistant', null, null, false));
+        $this->assertSame('ollama', $config->aiConfig()['provider']);
+        $this->assertSame('Cadastro', $config->placeSearchConfig()['parcels']);
+    }
+
     public function testView3dFolderNotReadableAnyMore(): void
     {
         $folder = sys_get_temp_dir().'/view3d-'.uniqid();

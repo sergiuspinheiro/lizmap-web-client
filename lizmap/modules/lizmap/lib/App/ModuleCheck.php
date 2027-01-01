@@ -111,10 +111,13 @@ class ModuleCheck
      *
      * @param string $module one of ModulesConfig::MODULES
      *
-     * @return list<string> the settings: searched
+     * @return list<string> the settings: searched, parcels
      */
     public static function optionalSettings($module, ModulesConfig $config): array
     {
+        if ($module === 'locationPlan') {
+            return $config->locationPlanConfig()['parcels'] === '' ? array('parcels') : array();
+        }
         $search = $config->placeSearchConfig();
 
         return $module === 'placeSearch' && $search['parcels'] === '' && $search['addresses'] === '' ? array('searched') : array();
@@ -160,6 +163,33 @@ class ModuleCheck
         }
 
         return '';
+    }
+
+    /**
+     * The result of a check in a line.
+     *
+     * @param array{notes: list<array{status: string, key: string, value: string}>, layers: list<array{title: string, name: string, status: string, reasons: list<string>}>} $check from project()
+     *
+     * @return array{status: string, note: null|array{status: string, key: string, value: string}, ready: int, layers: int}
+     *                                                                                                                      OK, ADVICE or ERROR, the first note with this status, the number of layers used and of layers checked
+     */
+    public static function summary(array $check): array
+    {
+        $ready = count(array_filter($check['layers'], static fn ($layer) => in_array($layer['status'], array(self::OK, self::ADVICE), true)));
+        $status = self::OK;
+        foreach (array(self::ERROR, self::ADVICE) as $level) {
+            foreach ($check['notes'] as $note) {
+                if ($note['status'] === $level) {
+                    return array('status' => $level, 'note' => $note, 'ready' => $ready, 'layers' => count($check['layers']));
+                }
+            }
+        }
+        // A layer not used does not stop the module
+        if (array_diff(array_column($check['layers'], 'status'), array(self::OK, self::IGNORED))) {
+            $status = self::ADVICE;
+        }
+
+        return array('status' => $status, 'note' => null, 'ready' => $ready, 'layers' => count($check['layers']));
     }
 
     /**
