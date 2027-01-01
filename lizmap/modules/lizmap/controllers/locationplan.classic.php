@@ -81,7 +81,7 @@ class locationplanCtrl extends jController
         $owner = session_id();
         session_write_close();
 
-        $config = (new ModulesConfig())->locationPlanConfig();
+        $config = (new ModulesConfig())->locationPlanConfig($project->getRepositoryKey().'/'.$project->getKey());
         // The layer of the parcels locates the parcel, it is not a constraint
         $layers = array_values(array_filter(SiteInfo::layers($projectConfig->layers), static function ($layer) use ($config) {
             return $layer['name'] !== $config['parcels'];

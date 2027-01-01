@@ -15,6 +15,7 @@
 
 use Lizmap\Ai\Assistant;
 use Lizmap\App\ModuleCheck;
+use Lizmap\App\ModuleMaps;
 use Lizmap\App\ModuleProjects;
 use Lizmap\App\ModulesConfig;
 use Lizmap\App\ModuleSteps;
@@ -192,7 +193,8 @@ class modulesCtrl extends jController
         list($kind, $name) = explode(':', $target, 2) + array('', '');
         $canUpdate = jAcl2::check('lizmap.admin.services.update');
         if ($kind === 'setting') {
-            return $canUpdate ? array('#jforms_admin_modules_'.$name, 'set') : $nothing;
+            // The layers are chosen in a list, over the fields of the form
+            return $canUpdate ? array(isset(ModuleMaps::KEYS[$module]) ? '#options' : '#jforms_admin_modules_'.$name, 'set') : $nothing;
         }
         if ($kind === 'access') {
             return $canUpdate ? array('#access', 'choose') : $nothing;
@@ -274,6 +276,9 @@ class modulesCtrl extends jController
         if ($module === 'isochrones') {
             $tpl->assign('hasIsochronesKey', $config->isochronesConfig()['apiKey'] !== '');
         }
+        if (isset(ModuleMaps::KEYS[$module])) {
+            $tpl->assign('layersJson', json_encode($this->layersOptions($module, $config), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+        }
         if ($module === 'aiAssistant') {
             $tpl->assign('hasApiKey', $config->hasApiKey());
             // The models installed in Ollama, to choose one
@@ -282,6 +287,55 @@ class modulesCtrl extends jController
             $tpl->assign('models', $models ?? array());
             $tpl->assign('modelsJson', json_encode($models ?? array(), JSON_UNESCAPED_UNICODE));
         }
+    }
+
+    /**
+     * What the choice of the layers and of the fields needs, see modules_layers.tpl.
+     *
+     * @param string $module a module of ModuleMaps::KEYS
+     */
+    protected function layersOptions($module, ModulesConfig $config): array
+    {
+        $titles = ModuleProjects::titles();
+        // The maps of the module, all of them until they are chosen
+        $maps = array_filter($titles, static fn ($map) => $config->isInProject($module, ...explode('/', $map, 2)), ARRAY_FILTER_USE_KEY) ?: $titles;
+        $texts = array();
+        foreach (array('map', 'only', 'onlyOn', 'onlyOff', 'absent', 'own', 'none', 'inherited', 'suggested', 'fields', 'example', 'personal', 'personalChosen', 'nofield', 'gone',
+            'try', 'found', 'nothing', 'loading', 'failed', 'reason.postgres', 'reason.table', 'reason.wfs', 'reason.fields', 'reason.polygon') as $key) {
+            $texts[$key] = jLocale::get('admin~modules.layers.'.$key);
+        }
+        $kinds = array();
+        if ($module === 'locationPlan') {
+            $inherited = array('' => $config->placeSearchConfig()['parcels']);
+            foreach (array_keys($config->maps()) as $map) {
+                $inherited[$map] = $config->placeSearchConfig($map)['parcels'];
+            }
+            $kinds[] = array(
+                'kind' => 'planParcels', 'key' => 'planParcels', 'layer' => 'locationPlanParcels', 'fields' => null,
+                'label' => jLocale::get('admin~modules.locationPlanParcels.label'),
+                // The layer of the search box is used when none is chosen here
+                'inherited' => $inherited,
+            );
+        } else {
+            foreach (array('parcels' => 'placeSearchParcels', 'addresses' => 'placeSearchAddresses') as $kind => $control) {
+                $kinds[] = array(
+                    'kind' => $kind, 'key' => $kind, 'layer' => $control, 'fields' => $control.'Fields',
+                    'label' => jLocale::get('admin~modules.'.$control.'.label'),
+                    'example' => jLocale::get('admin~modules.layers.try.'.$kind),
+                    'notsearched' => jLocale::get('admin~modules.layers.notsearched.'.$kind),
+                );
+            }
+        }
+
+        return array(
+            'control' => $module.'Maps',
+            'kinds' => $kinds,
+            'maps' => array_map(static fn ($id, $title) => array('id' => $id, 'title' => $title), array_keys($maps), $maps),
+            'texts' => $texts,
+            'layersUrl' => jUrl::get('admin~module_layers:index'),
+            'fieldsUrl' => jUrl::get('admin~module_layers:fields'),
+            'searchUrl' => jUrl::get('admin~module_layers:search'),
+        );
     }
 
     /**
@@ -439,6 +493,7 @@ class modulesCtrl extends jController
             'view3dFolder' => $get('view3dFolder'),
             'locationPlanParcels' => $get('locationPlanParcels'),
             'locationPlanCrs' => $get('locationPlanCrs'),
+            'maps' => array('placeSearch' => $get('placeSearchMaps'), 'locationPlan' => $get('locationPlanMaps')),
             'placeSearch' => array(
                 'parcels' => $get('placeSearchParcels'),
                 'parcelsFields' => $get('placeSearchParcelsFields'),

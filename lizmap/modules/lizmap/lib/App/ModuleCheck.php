@@ -115,12 +115,18 @@ class ModuleCheck
      */
     public static function optionalSettings($module, ModulesConfig $config): array
     {
-        if ($module === 'locationPlan') {
-            return $config->locationPlanConfig()['parcels'] === '' ? array('parcels') : array();
+        if (!in_array($module, array('placeSearch', 'locationPlan'), true)) {
+            return array();
         }
-        $search = $config->placeSearchConfig();
+        // Chosen for all the maps or for one of them
+        foreach (array_merge(array(null), array_keys($config->maps())) as $map) {
+            $settings = $module === 'locationPlan' ? $config->locationPlanConfig($map) : $config->placeSearchConfig($map);
+            if ($settings['parcels'] !== '' || ($settings['addresses'] ?? '') !== '') {
+                return array();
+            }
+        }
 
-        return $module === 'placeSearch' && $search['parcels'] === '' && $search['addresses'] === '' ? array('searched') : array();
+        return array($module === 'locationPlan' ? 'parcels' : 'searched');
     }
 
     /**
@@ -204,6 +210,7 @@ class ModuleCheck
     {
         $notes = array();
         $layers = array();
+        $map = $project->getRepositoryKey().'/'.$project->getKey();
         if (!$config->isInProject($module, $project->getRepositoryKey(), $project->getKey())) {
             $notes[] = self::note(self::ERROR, 'hidden');
         }
@@ -220,7 +227,7 @@ class ModuleCheck
             if ($geocoder !== '') {
                 $notes[] = self::note(self::ERROR, 'geocoder', $geocoder);
             }
-            $settings = $config->placeSearchConfig();
+            $settings = $config->placeSearchConfig($map);
             foreach (array('parcels', 'addresses') as $kind) {
                 $notes[] = self::searchedLayer($project, $kind, $settings[$kind], $settings[$kind.'Fields']);
             }
@@ -229,7 +236,7 @@ class ModuleCheck
         }
 
         $options = $project->getUpdatedConfig();
-        $parcels = $module === 'locationPlan' ? $config->locationPlanConfig()['parcels'] : '';
+        $parcels = $module === 'locationPlan' ? $config->locationPlanConfig($map)['parcels'] : '';
         foreach ($options->layers as $name => $layer) {
             if (($layer->type ?? '') !== 'layer' || (string) $name === $parcels) {
                 continue;
@@ -329,7 +336,7 @@ class ModuleCheck
      *
      * @return array{popup: bool, wfs: bool, postgres: bool, table: bool, key: bool, fields: bool, abstract: bool}
      */
-    protected static function facts(Project $project, $name, $config): array
+    public static function facts(Project $project, $name, $config): array
     {
         $layer = $project->getLayer($config->id ?? '');
         $isPostgres = $layer instanceof \qgisVectorLayer && $layer->getProvider() === 'postgres';

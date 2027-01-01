@@ -409,6 +409,40 @@ class ModulesConfigTest extends TestCase
         $this->assertEquals(array('locationPlanParcels'), $config->save(array('provider' => 'ollama', 'locationPlanParcels' => 'a"b')));
     }
 
+    public function testSettingsOfAMap(): void
+    {
+        $save = fn (array $maps) => $this->config()->save(array(
+            'provider' => 'ollama',
+            'placeSearch' => array('parcels' => 'Cadastro', 'parcelsFields' => 'artigo', 'addresses' => 'Moradas', 'addressesFields' => 'rua', 'cadastre' => true),
+            'maps' => $maps,
+        ));
+        $this->assertSame(array(), $save(array(
+            'placeSearch' => '{"pdm/obidos [2024]":{"parcels":"Prédios","parcelsFields":"art, freguesia","addresses":"","addressesFields":""}}',
+            'locationPlan' => '{"pdm/gaeiras":{"planParcels":"Artigos"}}',
+        )));
+        $config = $this->config();
+        $this->assertSame(array('pdm/obidos [2024]', 'pdm/gaeiras'), array_keys($config->maps()));
+        $ofMap = $config->placeSearchConfig('pdm/obidos [2024]');
+        $this->assertSame(array('Prédios', array('art', 'freguesia'), '', true), array($ofMap['parcels'], $ofMap['parcelsFields'], $ofMap['addresses'], $ofMap['cadastre']));
+        // The other maps have the common settings
+        $this->assertSame($config->placeSearchConfig(), $config->placeSearchConfig('pdm/gaeiras'));
+        // The location plan has its own layer, or the one of the search box
+        $this->assertSame('Artigos', $config->locationPlanConfig('pdm/gaeiras')['parcels']);
+        $this->assertSame('Prédios', $config->locationPlanConfig('pdm/obidos [2024]')['parcels']);
+        $this->assertSame('Cadastro', $config->locationPlanConfig()['parcels']);
+        $this->assertSame('', $config->formValues()['locationPlanParcels']);
+
+        foreach (array('{', '{"obidos":{"parcels":""}}', '{"pdm/obidos":{"parcels":"Prédios","parcelsFields":""}}', '{"pdm/obidos":{"parcels":"a\\"b","parcelsFields":"c"}}') as $wrong) {
+            $this->assertSame(array('placeSearchMaps'), $save(array('placeSearch' => $wrong)), $wrong);
+        }
+        // Sent again as they are
+        $values = $config->formValues();
+        $save(array('placeSearch' => $values['placeSearchMaps'], 'locationPlan' => $values['locationPlanMaps']));
+        $this->assertSame($config->maps(), $this->config()->maps());
+        $save(array());
+        $this->assertSame(array(), $this->config()->maps());
+    }
+
     public function testSaveASingleModule(): void
     {
         $this->config()->save(array(

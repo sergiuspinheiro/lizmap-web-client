@@ -27,15 +27,17 @@
 </table>
 {elseif $current == 'placeSearch'}
 <p>{@admin~modules.section.placeSearch.help@}</p>
+{include 'admin~modules_layers'}
 <table class="table services-table">
-  {formcontrols array('placeSearchParcels', 'placeSearchParcelsFields', 'placeSearchAddresses', 'placeSearchAddressesFields', 'placeSearchCadastre')}
+  {formcontrols array('placeSearchParcels', 'placeSearchParcelsFields', 'placeSearchAddresses', 'placeSearchAddressesFields', 'placeSearchMaps', 'placeSearchCadastre')}
     <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
   {/formcontrols}
 </table>
 {elseif $current == 'locationPlan'}
 <p>{@admin~modules.section.locationPlan.help@}</p>
+{include 'admin~modules_layers'}
 <table class="table services-table">
-  {formcontrols array('locationPlanParcels', 'locationPlanCrs')}
+  {formcontrols array('locationPlanParcels', 'locationPlanMaps', 'locationPlanCrs')}
     <tr><th>{ctrl_label}</th><td>{ctrl_control}</td></tr>
   {/formcontrols}
 </table>

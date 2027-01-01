@@ -13,8 +13,13 @@
 
 namespace Lizmap\Project;
 
+use Lizmap\Ai\Assistant;
 use Lizmap\App;
+use Lizmap\App\ModulesConfig;
+use Lizmap\LocationPlan\PlanSheet;
+use Lizmap\Routing\IsochroneService;
 use Lizmap\Server\Server;
+use Lizmap\View3d\ElevationData;
 
 /**
  * @phpstan-import-type MapLayerDef from QgisProject
@@ -1760,7 +1765,7 @@ class Project
         }
 
         // A click on a chart filters its layer, when enabled in the administration
-        $modules = new \Lizmap\App\ModulesConfig();
+        $modules = new ModulesConfig();
         if ($modules->isEnabledFor('chartFilter', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected())) {
             $config['dataviz']['filter_on_click'] = true;
         }
@@ -1999,7 +2004,7 @@ class Project
             );
         }
         // Search of parcels, addresses and coordinates, set in the administration
-        if ((new \Lizmap\App\ModulesConfig())->isEnabledFor('placeSearch', $this->repository->getKey(), $this->getKey(), $this->appContext->UserIsConnected())) {
+        if ((new ModulesConfig())->isEnabledFor('placeSearch', $this->repository->getKey(), $this->getKey(), $this->appContext->UserIsConnected())) {
             $configJson->options->searches[] = (object) array(
                 'type' => 'PlaceSearch',
                 'service' => 'lizmapPlaceSearch',
@@ -2459,7 +2464,7 @@ class Project
             'wmtsGetCapabilitiesUrl' => $wmtsGetCapabilitiesUrl,
             'wfsGetCapabilitiesUrl' => $wfsGetCapabilitiesUrl,
         ), $wmsInfo));
-        $modules = new \Lizmap\App\ModulesConfig();
+        $modules = new ModulesConfig();
         $connected = $this->appContext->UserIsConnected();
         $metadataTpl->assign('withTour', $modules->isEnabledFor('guidedTour', $this->getRepositoryKey(), $this->getKey(), $connected));
         $dockable[] = new \lizmapMapDockItem(
@@ -2481,7 +2486,7 @@ class Project
         }
 
         // AI assistant: its own dock, when configured for the user
-        $assistant = new \Lizmap\Ai\Assistant($modules->aiConfig());
+        $assistant = new Assistant($modules->aiConfig());
         if ($assistant->isAllowed($connected) && $modules->isEnabledFor('aiAssistant', $this->getRepositoryKey(), $this->getKey(), $connected)) {
             $assistantTpl = new \jTpl();
             $dockable[] = new \lizmapMapDockItem(
@@ -2613,7 +2618,7 @@ class Project
             );
         }
 
-        $modules = new \Lizmap\App\ModulesConfig();
+        $modules = new ModulesConfig();
         if ($modules->isEnabledFor('layerCompare', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected()) && $this->hasLayerCompareEnabled()) {
             $tpl = new \jTpl();
             $dockable[] = new \lizmapMapDockItem(
@@ -2627,8 +2632,8 @@ class Project
         // Location plan: the sheets are print layouts of the project
         if ($modules->isEnabledFor('locationPlan', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected())
             && $this->getWfsLayerIds()
-            && \Lizmap\LocationPlan\PlanSheet::fromTemplates($this->getUpdatedConfig()->printTemplates ?? array())) {
-            $parcels = $modules->locationPlanConfig()['parcels'];
+            && PlanSheet::fromTemplates($this->getUpdatedConfig()->printTemplates ?? array())) {
+            $parcels = $modules->locationPlanConfig($this->getRepositoryKey().'/'.$this->getKey())['parcels'];
             $params = array('repository' => $this->getRepositoryKey(), 'project' => $this->getKey());
             $tpl = new \jTpl();
             $tpl->assign('withParcels', $parcels !== '' && $this->findLayerByName($parcels) !== null);
@@ -2645,7 +2650,7 @@ class Project
 
         // 3D view, with the elevation data set in the administration
         if ($modules->isEnabledFor('view3d', $this->getRepositoryKey(), $this->getKey(), $this->appContext->UserIsConnected())) {
-            $elevation = (new \Lizmap\View3d\ElevationData($modules->view3dFolder()))->info();
+            $elevation = (new ElevationData($modules->view3dFolder()))->info();
             if ($elevation) {
                 $params = array('repository' => $this->getRepositoryKey(), 'project' => $this->getKey());
                 $tpl = new \jTpl();
@@ -2795,7 +2800,7 @@ class Project
 
         // Attribute table of the layers added from the data catalog: a tab of
         // the attribute layers dock when the project has one, else its own dock
-        $modules = new \Lizmap\App\ModulesConfig();
+        $modules = new ModulesConfig();
         $connected = $this->appContext->UserIsConnected();
         if (!$this->hasAttributeLayers(true) && $modules->isEnabledFor('catalog', $this->getRepositoryKey(), $this->getKey(), $connected)) {
             $dockable[] = new \lizmapMapDockItem(
@@ -2828,14 +2833,14 @@ class Project
         $dockable = array();
 
         // Overlay analysis: the features of the layers intersecting an area drawn by the user
-        $modules = new \Lizmap\App\ModulesConfig();
+        $modules = new ModulesConfig();
         $connected = $this->appContext->UserIsConnected();
         if ($modules->isEnabledFor('overlay', $this->getRepositoryKey(), $this->getKey(), $connected) && $this->getWfsLayerIds()) {
-            $assistant = new \Lizmap\Ai\Assistant($modules->aiConfig());
+            $assistant = new Assistant($modules->aiConfig());
             $tpl = new \jTpl();
             $tpl->assign('withNeighbours', $modules->isEnabledFor('neighbours', $this->getRepositoryKey(), $this->getKey(), $connected));
             $tpl->assign('withIsochrones', $modules->isEnabledFor('isochrones', $this->getRepositoryKey(), $this->getKey(), $connected)
-                && (new \Lizmap\Routing\IsochroneService($modules->isochronesConfig()))->isConfigured());
+                && (new IsochroneService($modules->isochronesConfig()))->isConfigured());
             $tpl->assign('withAssistant', $assistant->isAllowed($connected) && $assistant->canSendFeatures() && $modules->isEnabledFor('aiAssistant', $this->getRepositoryKey(), $this->getKey(), $connected));
             $dockable[] = new \lizmapMapDockItem(
                 'overlay',

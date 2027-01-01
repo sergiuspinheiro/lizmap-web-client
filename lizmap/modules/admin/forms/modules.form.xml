@@ -394,6 +394,9 @@
         <help locale="admin~modules.placeSearchAddressesFields.help"/>
         <alert type="invalid" locale="admin~modules.placeSearchAddressesFields.invalid"/>
     </input>
+    <input ref="placeSearchMaps" type="string">
+        <label locale="admin~modules.layers.maps"/>
+    </input>
     <checkbox ref="placeSearchCadastre" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.placeSearchCadastre.label"/>
         <help locale="admin~modules.placeSearchCadastre.help"/>
@@ -403,6 +406,9 @@
     <input ref="locationPlanParcels" type="string" maxlength="200">
         <label locale="admin~modules.locationPlanParcels.label"/>
         <help locale="admin~modules.locationPlanParcels.help"/>
+    </input>
+    <input ref="locationPlanMaps" type="string">
+        <label locale="admin~modules.layers.maps"/>
     </input>
     <input ref="locationPlanCrs" type="string" maxlength="20">
         <label locale="admin~modules.locationPlanCrs.label"/>

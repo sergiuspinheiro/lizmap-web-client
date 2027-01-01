@@ -59,7 +59,7 @@ class placesearchCtrl extends jController
         }
         session_write_close();
 
-        $config = $modules->placeSearchConfig();
+        $config = $modules->placeSearchConfig($repository.'/'.$projectKey);
         $data = array(
             'parcels' => $this->search($project, $config['parcels'], $config['parcelsFields'], $query, PlaceSearchRequest::PARCELS),
             'cadastre' => $config['cadastre'] ? $this->cadastre($query) : null,
@@ -83,19 +83,13 @@ class placesearchCtrl extends jController
      */
     protected function search($project, $name, array $fields, $query, $kind)
     {
-        $layer = $name !== '' ? $project->findLayerByName($name) : null;
-        if (!$layer) {
+        $request = PlaceSearchRequest::ofLayer($project, $name);
+        if (!$request) {
             return null;
         }
 
         try {
-            $result = (new PlaceSearchRequest($project, array(
-                'SERVICE' => 'WFS',
-                'VERSION' => '1.0.0',
-                'REQUEST' => 'GetFeature',
-                'TYPENAME' => str_replace(' ', '_', empty($layer->shortname) ? $layer->name : $layer->shortname),
-                'OUTPUTFORMAT' => 'GeoJSON',
-            ), lizmap::getServices()))->search($fields, $query, $kind);
+            $result = $request->search($fields, $query, $kind);
         } catch (Throwable $e) {
             jLog::logEx($e, 'error');
 
