@@ -1,6 +1,6 @@
-<main class="alert-page siteinfo-panel">
-  <h1>{@view~default.alerts.title@}</h1>
-  {if $message}<p role="status" class="alert-message">{$message|eschtml}</p>{/if}
+<main class="page-text">
+  <h1 class="h2">{@view~default.alerts.title@}</h1>
+  {if $message}<p role="status" class="alert alert-success">{$message|eschtml}</p>{/if}
   {if $subscription}
   <dl>
     <dt>{@view~default.alerts.email@}</dt><dd>{$subscription->email|eschtml}</dd>
@@ -10,11 +10,10 @@
   </dl>
   <form method="post" action="{jurl 'view~alert:subscription'}">
     <input type="hidden" name="token" value="{$subscription->token}">
-    {if !$subscription->confirmed}<button type="submit" name="do" value="confirm">{@view~default.alerts.confirm@}</button>{/if}
-    <button type="submit" name="do" value="delete" class="siteinfo-secondary">{@view~default.alerts.delete@}</button>
+    {if !$subscription->confirmed}<button type="submit" name="do" value="confirm" class="btn btn-primary">{@view~default.alerts.confirm@}</button>{/if}
+    <button type="submit" name="do" value="delete" class="btn btn-danger">{@view~default.alerts.delete@}</button>
   </form>
   {elseif !$message}
   <p>{@view~default.alerts.unknown@}</p>
   {/if}
-  <p><a href="{jurl 'view~default:index'}">{@view~default.home.menu@}</a></p>
 </main>

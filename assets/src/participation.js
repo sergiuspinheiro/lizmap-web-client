@@ -34,18 +34,18 @@ let layer = null;
 function showList() {
     const visible = contributions.slice(0, shown);
     render(html`
-        <h2>${texts.published} (${contributions.length})</h2>
+        <h2 class="h4">${texts.published} (${contributions.length})</h2>
         ${contributions.length === 0 ? html`<p>${texts.none}</p>` : nothing}
         ${visible.map(item => html`
-            <article id=${'contribution-' + item.id} class=${'siteinfo-card' + (item.id === selected ? ' participation-selected' : '')}>
-                <p class="siteinfo-hint">${item.date}${item.category ? ' · ' + item.category : nothing}</p>
+            <article id=${'contribution-' + item.id} class=${'card card-body mb-3' + (item.id === selected ? ' participation-selected' : '')}>
+                <p class="form-text">${item.date}${item.category ? ' · ' + item.category : nothing}</p>
                 <p class="participation-text">${item.text}</p>
-                ${item.edited ? html`<p class="siteinfo-hint">${texts.edited}</p>` : nothing}
+                ${item.edited ? html`<p class="form-text">${texts.edited}</p>` : nothing}
                 ${item.answer ? html`<div class="participation-answer"><p><strong>${texts.answer}</strong></p><p class="participation-text">${item.answer}</p></div>` : nothing}
-                <button type="button" class="siteinfo-secondary" @click=${() => select(item.id, true)}>${texts.show}</button>
+                <button type="button" class="btn" @click=${() => select(item.id, true)}>${texts.show}</button>
             </article>`)}
         ${contributions.length > shown ? html`
-            <button type="button" class="siteinfo-secondary" @click=${() => { shown += PAGE; showList(); }}>${texts.more}</button>` : nothing}
+            <button type="button" class="btn" @click=${() => { shown += PAGE; showList(); }}>${texts.more}</button>` : nothing}
     `, listElement);
 }
 
@@ -68,7 +68,7 @@ function select(contribution, isFromList) {
  * @param {boolean} isError - It is an error
  */
 function showStatus(content, isError = false) {
-    render(html`<p class=${isError ? 'siteinfo-error' : ''}>${content}</p>`, status);
+    render(html`<p class=${isError ? 'text-danger' : ''}>${content}</p>`, status);
 }
 
 const published = fetch(publishedUrl).then(response => {
@@ -82,7 +82,7 @@ published.then(collection => {
     showList();
 }).catch(error => {
     console.error(error);
-    render(html`<p class="siteinfo-error">${texts['list.error']}</p>`, listElement);
+    render(html`<p class="text-danger">${texts['list.error']}</p>`, listElement);
 });
 
 const picker = new PlacePicker({

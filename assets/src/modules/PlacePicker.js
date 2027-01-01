@@ -214,7 +214,7 @@ export default class PlacePicker {
         render(html`
             <p role="status">${texts['search.choose']}</p>
             <ul class="siteinfo-places">${places.map(place => html`
-                <li><button type="button" @click=${() => this._choose(place.coordinates)}>${place.label}</button></li>`)}
+                <li><button type="button" class="btn" @click=${() => this._choose(place.coordinates)}>${place.label}</button></li>`)}
             </ul>`, this._elements.places);
     }
 

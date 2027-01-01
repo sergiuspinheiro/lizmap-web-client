@@ -15,6 +15,7 @@ use Lizmap\Alerts\AlertStore;
 use Lizmap\Alerts\Subscription;
 use Lizmap\App\ModuleProjects;
 use Lizmap\App\SameOrigin;
+use Lizmap\App\SitePage;
 use Lizmap\Request\SiteInfo;
 
 class alertCtrl extends jController
@@ -48,7 +49,7 @@ class alertCtrl extends jController
         foreach (self::TEXTS as $key) {
             $texts[preg_replace('/^(siteinfo|alerts)\./', '', $key)] = jLocale::get('view~default.'.$key);
         }
-        $rep = $this->page(jLocale::get('view~default.alerts.title'));
+        $rep = $this->page(jLocale::get('view~default.alerts.title'), array('full' => true));
         $rep->addJSLink(jApp::urlBasePath().'assets/js/alert.js', array('defer' => ''));
         $rep->addJsVariable('lizmapAlert', array(
             'url' => jUrl::get('lizmap~alert:subscribe'),
@@ -97,7 +98,7 @@ class alertCtrl extends jController
         }
         $subscription = AlertStore::subscription($token);
 
-        $rep = $this->page(jLocale::get('view~default.alerts.title'));
+        $rep = $this->page(jLocale::get('view~default.alerts.title'), array('private' => true));
         $rep->addHeadContent('<meta name="robots" content="noindex">');
         // The address of the page gives access to the subscription
         $rep->addHeadContent('<meta name="referrer" content="no-referrer">');
@@ -240,19 +241,22 @@ class alertCtrl extends jController
     }
 
     /**
-     * @param string $title
+     * @param string $title   the title of the page
+     * @param array  $options the options of SitePage::prepare()
      *
-     * @return simpleHtmlResponse
+     * @return myHtmlResponse
      */
-    protected function page($title)
+    protected function page($title, $options = array())
     {
-        /** @var simpleHtmlResponse $rep */
-        $rep = $this->getResponse('htmlsimple');
-        $rep->title = $title.' - '.lizmap::getServices()->appName;
-        $rep->addHeadContent('<meta name="viewport" content="width=device-width, initial-scale=1">');
-        $rep->addCSSLink(jApp::urlBasePath().'assets/css/siteinfo.css');
-        $rep->addCSSLink(jApp::urlBasePath().'assets/css/alert.css');
-        $rep->addCSSLink(jApp::urlBasePath().'assets/css/guide.css');
+        /** @var myHtmlResponse $rep */
+        $rep = $this->getResponse('html');
+        SitePage::prepare(
+            $rep,
+            $title,
+            jLocale::get('view~default.alerts.title'),
+            array('siteinfo', 'alert', 'guide'),
+            $options + array('current' => 'alerts')
+        );
 
         return $rep;
     }

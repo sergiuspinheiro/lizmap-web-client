@@ -13,6 +13,7 @@
 
 use Lizmap\App\ModuleProjects;
 use Lizmap\App\SameOrigin;
+use Lizmap\App\SitePage;
 use Lizmap\Participation\Contribution;
 use Lizmap\Participation\ParticipationStore;
 use Lizmap\Request\SiteInfo;
@@ -82,7 +83,7 @@ class participationCtrl extends jController
             $texts[preg_replace('/^(siteinfo|participation)\./', '', $key)] = jLocale::get('view~default.'.$key);
         }
         $id = array('id' => $participation->id);
-        $rep = $this->page($participation->title);
+        $rep = $this->page($participation->title, array('full' => true));
         $rep->addJSLink(jApp::urlBasePath().'assets/js/participation.js', array('defer' => ''));
         $rep->addJsVariable('lizmapParticipation', array(
             'id' => (int) $participation->id,
@@ -131,7 +132,7 @@ class participationCtrl extends jController
             $deleted = true;
         }
 
-        $rep = $this->page(jLocale::get('view~default.participation.follow'));
+        $rep = $this->page(jLocale::get('view~default.participation.follow'), array('private' => true));
         $rep->addHeadContent('<meta name="robots" content="noindex">');
         // The address of the page gives access to the contribution
         $rep->addHeadContent('<meta name="referrer" content="no-referrer">');
@@ -439,19 +440,22 @@ class participationCtrl extends jController
     }
 
     /**
-     * @param string $title
+     * @param string $title   the title of the page
+     * @param array  $options the options of SitePage::prepare()
      *
-     * @return simpleHtmlResponse
+     * @return myHtmlResponse
      */
-    protected function page($title)
+    protected function page($title, $options = array())
     {
-        /** @var simpleHtmlResponse $rep */
-        $rep = $this->getResponse('htmlsimple');
-        $rep->title = $title.' - '.lizmap::getServices()->appName;
-        $rep->addHeadContent('<meta name="viewport" content="width=device-width, initial-scale=1">');
-        foreach (array('siteinfo', 'alert', 'participation', 'guide') as $css) {
-            $rep->addCSSLink(jApp::urlBasePath().'assets/css/'.$css.'.css');
-        }
+        /** @var myHtmlResponse $rep */
+        $rep = $this->getResponse('html');
+        SitePage::prepare(
+            $rep,
+            $title,
+            jLocale::get('view~default.participation.title'),
+            array('siteinfo', 'alert', 'participation', 'guide'),
+            $options + array('current' => 'participation')
+        );
 
         return $rep;
     }
