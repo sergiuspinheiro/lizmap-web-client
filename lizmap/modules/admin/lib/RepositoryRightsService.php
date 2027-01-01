@@ -2,6 +2,8 @@
 
 namespace LizmapAdmin;
 
+use Lizmap\Import\UserImports;
+
 class RepositoryRightsService
 {
     /**
@@ -22,6 +24,8 @@ class RepositoryRightsService
         $sql .= ' WHERE (g.grouptype = 0 OR g.grouptype = 1)';
         $sql .= ' AND id_aclres='.$cnx->quote($repo);
         // $sql.= " GROUP BY r.id_aclsbj;";
+        // Set in the optional modules, no more by repository
+        $sql .= ' AND id_aclsbj <> '.$cnx->quote(UserImports::RIGHT);
         $sql .= ' ORDER BY g.name';
         $rights = $cnx->query($sql);
 

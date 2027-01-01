@@ -364,7 +364,8 @@ class catalogCtrl extends jController
 
         // Reference documents linked to the layer (regulations, notes...)
         $documentStore = new DocumentStore(jApp::varPath('documents/'));
-        $hasDocuments = count($documentStore->linksOf($repository, $projectKey, $layer['name'])) > 0;
+        $hasDocuments = (new ModulesConfig())->isEnabledFor('documents', $repository, $projectKey, jAuth::isConnected())
+            && count($documentStore->linksOf($repository, $projectKey, $layer['name'])) > 0;
 
         $statistics = null;
         $sample = null;
@@ -621,7 +622,11 @@ class catalogCtrl extends jController
     protected function withDocuments(array $index)
     {
         $store = new DocumentStore(jApp::varPath('documents/'));
-        $links = $store->links();
+        $config = new ModulesConfig();
+        $connected = jAuth::isConnected();
+        $links = array_filter($store->links(), static function ($link) use ($config, $connected) {
+            return $config->isEnabledFor('documents', $link['repository'], $link['project'], $connected);
+        });
         if (count($links) === 0) {
             return $index;
         }

@@ -38,7 +38,7 @@
     <ol class="guide-steps">{locale_items 'admin~modules_guide.'.$current.'.steps'}</ol>
     <p class="guide-links">
       <a class="btn btn-primary" href="{jurl 'admin~modules:index'}#module-{$current}">{@admin~modules_guide.settings@}</a>
-      {if $page}<a class="btn btn-outline-secondary" href="{$page|eschtml}">{if $current == 'alerts'}{@admin~modules_guide.page.alerts@}{elseif $current == 'participation'}{@admin~modules_guide.page.participation@}{else}{@admin~modules_guide.page.stories@}{/if}</a>{/if}
+      {if $page}<a class="btn btn-outline-secondary" href="{$page|eschtml}">{if $current == 'alerts'}{@admin~modules_guide.page.alerts@}{elseif $current == 'participation'}{@admin~modules_guide.page.participation@}{elseif $current == 'documents'}{@admin~modules_guide.page.documents@}{else}{@admin~modules_guide.page.stories@}{/if}</a>{/if}
     </p>
 
     {if $withCheck}

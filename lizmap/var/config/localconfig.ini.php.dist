@@ -26,7 +26,7 @@
 
 ;[catalogImport]
 ; Quota of the files imported in the data catalog and saved in the user
-; profile (needs the right "lizmap.tools.import.save" on the repository)
+; profile (module of the administration, in Modules)
 ; maximum size of the saved files of a user, in MB
 ;quotaSize=20
 ; maximum number of saved files of a user

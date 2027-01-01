@@ -610,7 +610,7 @@ class documentsCtrl extends jController
         $tpl->assign('token', $this->token());
         $tpl->assign('canUpdate', jAcl2::check('lizmap.admin.services.update'));
         $rep->body->assign('MAIN', $tpl->fetch($template));
-        $rep->body->assign('selectedMenuItem', 'lizmap_documents');
+        $rep->body->assign('selectedMenuItem', 'lizmap_modules');
 
         return $rep;
     }

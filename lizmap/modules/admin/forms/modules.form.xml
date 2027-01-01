@@ -6,6 +6,10 @@
         <label locale="admin~modules.catalog.label"/>
         <help locale="admin~modules.catalog.help"/>
     </checkbox>
+    <checkbox ref="userFiles" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.userFiles.label"/>
+        <help locale="admin~modules.userFiles.help"/>
+    </checkbox>
     <checkbox ref="layerCompare" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.layerCompare.label"/>
         <help locale="admin~modules.layerCompare.help"/>
@@ -66,6 +70,10 @@
         <label locale="admin~modules.aiAssistant.label"/>
         <help locale="admin~modules.aiAssistant.help"/>
     </checkbox>
+    <checkbox ref="documents" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.documents.label"/>
+        <help locale="admin~modules.documents.help"/>
+    </checkbox>
     <!-- by project and user -->
     <checkbox ref="catalogConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
@@ -109,53 +117,65 @@
     <checkbox ref="guidedTourConnected" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.connectedOnly.label"/>
     </checkbox>
-    <input ref="catalogHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <checkbox ref="aiAssistantConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
+    <checkbox ref="documentsConnected" valueoncheck="on" valueonuncheck="off">
+        <label locale="admin~modules.connectedOnly.label"/>
+    </checkbox>
+    <input ref="catalogProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="layerCompareHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="userFilesProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="overlayHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="layerCompareProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="neighboursHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="overlayProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="isochronesHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="neighboursProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="siteInfoHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="isochronesProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="placeSearchHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="siteInfoProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="locationPlanHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="placeSearchProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="alertsHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="locationPlanProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="participationHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="alertsProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="storiesHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="participationProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="chartFilterHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="storiesProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="view3dHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="chartFilterProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="viewSharingHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="view3dProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="guidedTourHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="viewSharingProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
-    <input ref="aiAssistantHidden" type="string" maxlength="2000">
-        <label locale="admin~modules.hiddenIn.label"/>
+    <input ref="guidedTourProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
+    </input>
+    <input ref="aiAssistantProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
+    </input>
+    <input ref="documentsProjects" type="string">
+        <label locale="admin~modules.projects.label"/>
     </input>
 
     <!-- groups and users allowed, by module -->
@@ -164,6 +184,13 @@
         <datasource class="admin~listModuleGroupDatasource"/>
     </checkboxes>
     <input ref="catalogUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
+    <checkboxes ref="userFilesGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="userFilesUsers" type="string" maxlength="2000">
         <label locale="admin~modules.users.label"/>
     </input>
     <checkboxes ref="layerCompareGroups">
@@ -271,6 +298,13 @@
     <input ref="aiAssistantUsers" type="string" maxlength="2000">
         <label locale="admin~modules.users.label"/>
     </input>
+    <checkboxes ref="documentsGroups">
+        <label locale="admin~modules.groups.label"/>
+        <datasource class="admin~listModuleGroupDatasource"/>
+    </checkboxes>
+    <input ref="documentsUsers" type="string" maxlength="2000">
+        <label locale="admin~modules.users.label"/>
+    </input>
 
     <!-- AI assistant -->
     <menulist ref="provider" required="true">
@@ -301,10 +335,6 @@
     </secret>
     <checkbox ref="removeApiKey">
         <label locale="admin~modules.removeApiKey.label"/>
-    </checkbox>
-    <checkbox ref="allowAnonymous" valueoncheck="on" valueonuncheck="off">
-        <label locale="admin~modules.allowAnonymous.label"/>
-        <help locale="admin~modules.allowAnonymous.help"/>
     </checkbox>
     <checkbox ref="sendStatistics" valueoncheck="on" valueonuncheck="off">
         <label locale="admin~modules.sendStatistics.label"/>
