@@ -37,7 +37,7 @@ class SitePage
         $rep->bodyTpl = 'view~page';
         $rep->title = $title.' - '.$services->appName;
         // The text can be enlarged, unlike in the maps
-        $rep->addHeadContent('<meta name="viewport" content="width=device-width, initial-scale=1">');
+        $rep->viewport = 'width=device-width, initial-scale=1';
         foreach (array_merge(array('page'), $styles) as $css) {
             $rep->addCSSLink(\jApp::urlBasePath().'assets/css/'.$css.'.css');
         }

@@ -32,6 +32,18 @@
   border: 0;
 }
 
+/* In place of the map */
+.siteinfo .siteinfo-nomap {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: start;
+  margin: clamp(1rem, 4vw, 1.5rem);
+}
+
+/* The hint about the click on the map */
+.siteinfo:has(.siteinfo-nomap) #siteinfo-form .form-text {
+  display: none;
+}
+
 .siteinfo .h4 {
   margin-top: 1.25rem;
 }

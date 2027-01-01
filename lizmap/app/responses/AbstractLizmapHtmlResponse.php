@@ -16,6 +16,9 @@ class AbstractLizmapHtmlResponse extends jResponseHtml
 {
     protected $CSPPropName = 'mapCSPHeader';
 
+    /** @var string content of the viewport: in the maps, only the map is zoomed */
+    public $viewport = 'width=device-width, initial-scale=1, maximum-scale=1';
+
     protected function outputJsScriptTag($fileUrl, $scriptParams)
     {
         echo '<link rel="preload" href="',htmlspecialchars($fileUrl),'" as="script" ',$this->_endTag;
@@ -66,8 +69,6 @@ class AbstractLizmapHtmlResponse extends jResponseHtml
         $this->addHeadContent('<meta name="msapplication-TileColor" content="#ffffff">');
         $this->addHeadContent('<meta name="msapplication-TileImage" content="'.$bp.'assets/favicon/ms-icon-144x144.png"> ');
         $this->addHeadContent('<meta name="theme-color" content="#ffffff">');
-
-        $this->addHeadContent('<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />');
     }
 
     protected $jsVarData = array();
@@ -95,6 +96,7 @@ class AbstractLizmapHtmlResponse extends jResponseHtml
 
     protected function doAfterActions()
     {
+        $this->addHeadContent('<meta name="viewport" content="'.htmlspecialchars($this->viewport).'" />');
         $this->addHeadContent('<!-- Start preload -->');
         // other preload links
         foreach ($this->preloadLink as $link) {

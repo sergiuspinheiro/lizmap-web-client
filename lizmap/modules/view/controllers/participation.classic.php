@@ -22,7 +22,7 @@ class participationCtrl extends jController
 {
     /** The texts used by the script of the page */
     protected const TEXTS = array(
-        'siteinfo.search.none', 'siteinfo.search.choose', 'siteinfo.search.error', 'siteinfo.locate.error', 'siteinfo.place',
+        'siteinfo.search.none', 'siteinfo.search.choose', 'siteinfo.search.error', 'siteinfo.locate.error', 'siteinfo.map.error', 'siteinfo.place',
         'participation.noplace', 'participation.sending', 'participation.sent', 'participation.follow.link',
         'participation.invalid', 'participation.limit', 'participation.error', 'participation.published',
         'participation.none', 'participation.answer', 'participation.edited', 'participation.show', 'participation.more',
@@ -395,6 +395,7 @@ class participationCtrl extends jController
         $tpl->assign('id', $participation ? $participation->id : '');
         $tpl->assign('values', $values);
         $tpl->assign('maps', $maps);
+        $tpl->assign('timeZone', date_default_timezone_get().', '.date('H:i'));
         $tpl->assign('error', $error);
         $rep->body->assign('MAIN', $tpl->fetch('view~participation_edit'));
 

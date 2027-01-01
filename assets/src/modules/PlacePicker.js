@@ -25,6 +25,16 @@ function prefersReducedMotion() {
 }
 
 /**
+ * Is another page loaded in place of the map: when the map cannot be opened, Lizmap
+ * goes to the list of the maps
+ * @param {?Document} page - The page of the frame
+ * @returns {boolean} true when it is loaded and has no map
+ */
+export function isOtherPage(page) {
+    return page?.readyState === 'complete' && page.URL !== 'about:blank' && !page.getElementById('newOlMap');
+}
+
+/**
  * Choose a place, by search, position, click on an embedded map or address of the page.
  * It works without the map, which can be slower or fail to load.
  * @class
@@ -40,7 +50,7 @@ export default class PlacePicker {
      * @param {Array<{service: string, url: string}>} options.searches - The search services of the map
      * @param {string} options.bbox - The extent of the map
      * @param {string} options.proj - The projection of the map
-     * @param {{[key: string]: string}} options.texts - The texts `search.*` and `locate.error`
+     * @param {{[key: string]: string}} options.texts - The texts `search.*`, `locate.error` and `map.error`
      * @param {(place: number[]) => void} options.onChoose - Called with the longitude and the latitude of the place
      * @param {(map: object, ol: object) => void} [options.onMap] - Called with the embedded map, once loaded, and its OpenLayers
      * @param {(pixel: number[]) => boolean} [options.onClick] - Called with the pixel clicked on the map, returns true when it does not choose a place
@@ -218,6 +228,17 @@ export default class PlacePicker {
             </ul>`, this._elements.places);
     }
 
+    /** Say that there is no map: the search, the coordinates and the position still work */
+    _mapFailed() {
+        const { iframe } = this._elements;
+        const message = document.createElement('p');
+        message.className = 'siteinfo-nomap alert alert-warning';
+        message.setAttribute('role', 'status');
+        message.textContent = this._options.texts['map.error'];
+        iframe.after(message);
+        iframe.hidden = true;
+    }
+
     /**
      * Use the embedded map when it is ready: a click chooses a place, instead of opening a popup
      * @param {number} tries - Number of tries left
@@ -230,10 +251,13 @@ export default class PlacePicker {
         } catch (error) {
             // The map was redirected to another site, e.g. to log in
             console.error(error);
+            this._mapFailed();
             return;
         }
         if (!mainLizmap?.map || !mainLizmap.popup) {
-            if (tries > 0) {
+            if (tries === 0 || isOtherPage(iframe.contentDocument)) {
+                this._mapFailed();
+            } else {
                 setTimeout(() => this._connectMap(tries - 1), 300);
             }
             return;

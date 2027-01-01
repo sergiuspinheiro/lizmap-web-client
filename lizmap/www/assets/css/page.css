@@ -119,6 +119,10 @@ body:has(> .page-full) {
 }
 
 #content .form-check-input {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0;
+  margin-right: 0.5rem;
   border-color: #6d7b86;
 }
 

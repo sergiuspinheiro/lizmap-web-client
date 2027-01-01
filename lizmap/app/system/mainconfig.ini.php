@@ -16,7 +16,7 @@ locale=en_US
 charset=UTF-8
 
 ; see http://www.php.net/manual/en/timezones.php for supported values
-timeZone="Europe/Paris"
+timeZone="Europe/Lisbon"
 
 theme=default
 
@@ -75,6 +75,13 @@ mapCSPHeader=
 adminCSPHeader=
 
 setAdminContactEmailAsReplyTo=off
+
+[requestLimits]
+; The requests of the anonymous users are limited by address. Proxies in front of this server, believed
+; when they give the address of the visitor (X-Forwarded-For): addresses or networks separated by commas,
+; e.g. "10.0.0.5,172.16.0.0/12", all of them when there are several.
+; Empty: one proxy, on this server or in the local network. "none": no proxy, the header is never read.
+trustedProxies=
 
 [modules]
 jelix.enabled=on

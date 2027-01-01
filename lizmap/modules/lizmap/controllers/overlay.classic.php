@@ -40,14 +40,23 @@ class overlayCtrl extends jController
     /** Maximum number of analyses of a user by hour */
     protected const MAX_ANALYSES_PER_HOUR = 120;
 
+    /** Maximum number of analyses by day, all the anonymous users together */
+    protected const MAX_ANALYSES_PER_DAY = 3000;
+
     /** Maximum number of features of a list of neighbours */
     protected const MAX_NEIGHBOURS = 2000;
 
     /** Maximum number of areas reached computed for a user (or address) by hour */
     protected const MAX_ISOCHRONES_PER_HOUR = 60;
 
+    /** Maximum number of computations of the areas reached by day, all the anonymous users together */
+    protected const MAX_ISOCHRONES_PER_DAY = 500;
+
     /** Maximum number of exports by user (or address) and hour */
     protected const MAX_EXPORTS_PER_HOUR = 60;
+
+    /** Maximum number of exports by day, all the anonymous users together */
+    protected const MAX_EXPORTS_PER_DAY = 1000;
 
     /** Maximum size of the results sent to be exported, in bytes */
     protected const MAX_EXPORT_SIZE = 30000000;
@@ -165,12 +174,7 @@ class overlayCtrl extends jController
         if ($minutes === null) {
             return $this->error($rep, 400, 'Give 1 to '.IsochroneService::MAX_AREAS.' numbers of minutes, up to '.IsochroneService::MAX_MINUTES);
         }
-        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
-        if ((new RequestCounter(jApp::tempPath('isochronecounters/')))->count(
-            RequestCounter::userKey($login, (string) $this->request->getIP()),
-            self::MAX_ISOCHRONES_PER_HOUR,
-            PHP_INT_MAX,
-        ) !== null) {
+        if (RequestCounter::countCurrentUser('isochronecounters', self::MAX_ISOCHRONES_PER_HOUR, self::MAX_ISOCHRONES_PER_DAY) !== null) {
             $this->error($rep, 429, 'Too many requests, try again later');
             $rep->data['reason'] = 'busy';
 
@@ -214,7 +218,7 @@ class overlayCtrl extends jController
         if (!$assistant->isAllowed(jAuth::isConnected())) {
             return $this->error($rep, 401, 'User is not connected');
         }
-        if (!$config->isEnabledFor('aiAssistant', null, null, jAuth::isConnected())) {
+        if (!$config->isEnabledFor('aiAssistant', (string) $this->param('repository'), (string) $this->param('project'), jAuth::isConnected())) {
             return $this->error($rep, 403, 'The AI assistant is not available to this user');
         }
         if (!$assistant->canSendFeatures()) {
@@ -236,7 +240,7 @@ class overlayCtrl extends jController
         if ($error = $this->queueError($jobs->refusal($owner, $config->simultaneousRequests()))) {
             return $this->error($rep, $error[0], $error[1]);
         }
-        if ($error = RequestCounter::checkCurrentUser((string) $this->request->getIP())) {
+        if ($error = RequestCounter::checkCurrentUser()) {
             return $this->error($rep, $error[0], $error[1]);
         }
         // A local model without GPU can take minutes to answer
@@ -349,7 +353,7 @@ class overlayCtrl extends jController
 
         // In the background: a proxy or the web server would cut a long request
         if ($this->param('async') && $owner !== '') {
-            $work = static function () use ($jobs, $id, $run) {
+            $work = static function () use ($jobs, $id, $run, $detailed) {
                 try {
                     $jobs->finish($id, $run());
                 } catch (\Throwable $e) {
@@ -500,12 +504,7 @@ class overlayCtrl extends jController
             $layers[$unique] = array('features' => array_values(array_filter($layer['features'], 'is_array')));
         }
 
-        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
-        $limit = (new RequestCounter(jApp::tempPath('overlaycounters/')))->count(
-            'export:'.RequestCounter::userKey($login, (string) $this->request->getIP()),
-            self::MAX_EXPORTS_PER_HOUR,
-            PHP_INT_MAX,
-        );
+        $limit = RequestCounter::countCurrentUser('exportcounters', self::MAX_EXPORTS_PER_HOUR, self::MAX_EXPORTS_PER_DAY);
         if ($limit !== null) {
             return $this->error($rep, 429, 'Too many exports, try again later');
         }
@@ -591,12 +590,7 @@ class overlayCtrl extends jController
             return array('error' => array(400, 'The area has too many vertices'));
         }
         // A number of analyses by user (or address) and hour: they are long for the database
-        $login = jAuth::isConnected() ? jAuth::getUserSession()->login : null;
-        $limit = (new RequestCounter(jApp::tempPath('overlaycounters/')))->count(
-            RequestCounter::userKey($login, (string) $this->request->getIP()),
-            self::MAX_ANALYSES_PER_HOUR,
-            PHP_INT_MAX,
-        );
+        $limit = RequestCounter::countCurrentUser('overlaycounters', self::MAX_ANALYSES_PER_HOUR, self::MAX_ANALYSES_PER_DAY);
         if ($limit !== null) {
             return array('error' => array(429, 'Too many analyses, try again later'));
         }

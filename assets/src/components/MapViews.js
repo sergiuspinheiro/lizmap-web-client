@@ -190,6 +190,23 @@ export default class MapViews extends HTMLElement {
         });
     }
 
+    _confirmDelete() {
+        const name = this._views.find(view => String(view.id) === this._selected)?.name ?? '';
+        if (confirm(lizDict['mapviews.delete.confirm'].replace('%s', () => name))) {
+            this.delete(this._selected);
+        }
+    }
+
+    /**
+     * A view of the same name is replaced: ask before
+     * @param {string} name - the view name
+     * @returns {boolean} true to save
+     */
+    _confirmReplace(name) {
+        return !this._views.some(view => view.name === name)
+            || confirm(lizDict['mapviews.replace.confirm'].replace('%s', () => name));
+    }
+
     /**
      * Show or hide the recipients of the selected view
      * @returns {Promise<void>}
@@ -295,8 +312,8 @@ export default class MapViews extends HTMLElement {
                 title="${lizDict['mapviews.share']}" aria-label="${lizDict['mapviews.share']}" aria-expanded="${this._recipients !== null}"
                 @click=${() => this.toggleRecipients()}><i class="icon-share"></i></button>` : ''}
             <button type="button" class="btn btn-sm mapviews-delete" ?disabled=${this._busy || !this._selected}
-                title="${lizDict['mapviews.delete']}"
-                @click=${() => this.delete(this._selected)}><i class="icon-trash"></i></button>`;
+                title="${lizDict['mapviews.delete']}" aria-label="${lizDict['mapviews.delete']}"
+                @click=${() => this._confirmDelete()}><i class="icon-trash"></i></button>`;
     }
 
     _optionTemplate(view, label) {
@@ -327,8 +344,9 @@ export default class MapViews extends HTMLElement {
             <form class="mapviews-save" @submit=${(e) => {
                 e.preventDefault();
                 const input = e.target.querySelector('input');
-                if (input.value.trim()) {
-                    this.save(input.value.trim());
+                const name = input.value.trim();
+                if (name && this._confirmReplace(name)) {
+                    this.save(name);
                 }
             }}>
                 <input type="text" class="form-control form-control-sm mapviews-name" maxlength="100" required

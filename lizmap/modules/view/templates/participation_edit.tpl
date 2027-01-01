@@ -26,7 +26,7 @@
       <div><label class="form-label" for="participation-closes">{@view~default.participation.edit.closes@}</label>
         <input class="form-control" id="participation-closes" name="closes" type="date" value="{$values['closes']|eschtml}"></div>
     </div>
-    <p class="form-text">{@view~default.participation.edit.dates.result@} {@view~default.participation.edit.dates.help@}</p>
+    <p class="form-text">{@view~default.participation.edit.dates.result@} {@view~default.participation.edit.dates.help@} {jlocale 'view~default.participation.edit.dates.zone', array($timeZone)}</p>
     <label class="form-label" for="participation-privacy">{@view~default.participation.edit.privacy@}</label>
     <textarea class="form-control" id="participation-privacy" name="privacy" rows="8" maxlength="5000" aria-describedby="participation-privacy-help">{$values['privacy']|eschtml}</textarea>
     <p id="participation-privacy-help" class="form-text">{@view~default.participation.edit.privacy.help@}</p>

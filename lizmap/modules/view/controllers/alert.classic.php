@@ -22,7 +22,7 @@ class alertCtrl extends jController
 {
     /** The texts used by the script of the page */
     protected const TEXTS = array(
-        'siteinfo.search.none', 'siteinfo.search.choose', 'siteinfo.search.error', 'siteinfo.locate.error', 'siteinfo.place',
+        'siteinfo.search.none', 'siteinfo.search.choose', 'siteinfo.search.error', 'siteinfo.locate.error', 'siteinfo.map.error', 'siteinfo.place',
         'alerts.noplace', 'alerts.nosource', 'alerts.sending', 'alerts.sent', 'alerts.invalid', 'alerts.limit', 'alerts.error',
     );
 

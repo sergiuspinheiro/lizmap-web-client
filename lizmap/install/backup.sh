@@ -29,6 +29,12 @@ if  [ -d $BACKUPDIR ]; then
     if [ -d $LIZMAP/var/lizmap-theme-config ]; then
       cp -Rp $LIZMAP/var/lizmap-theme-config              $BACKUPDIR/
     fi
+    # register and counter of the location plans, and documents linked to the layers
+    for DIR in location-plans documents; do
+      if [ -d $LIZMAP/var/$DIR ]; then
+        cp -Rp $LIZMAP/var/$DIR $BACKUPDIR/
+      fi
+    done
     if [ -d $LIZMAP/my-packages ]; then
       cp -Rp $LIZMAP/my-packages				$BACKUPDIR/
     fi
