@@ -75,7 +75,17 @@
   border-bottom: 1px solid var(--story-line);
 }
 .story-field { display: block; margin: 0 0 0.9rem; }
-.story-field > span { display: block; margin-bottom: 0.25rem; }
+.story-field > label { display: block; margin-bottom: 0.25rem; }
+.story-optional { color: var(--story-soft); font-size: 0.92rem; font-weight: 400; }
+
+/* As high as its text */
+.story-field textarea { field-sizing: content; resize: vertical; max-height: 60vh; }
+#content .story-field textarea { min-height: max(2.75rem, calc(var(--rows) * 1.5em + 0.75rem + 2px)); }
+.story-field textarea::placeholder { color: var(--story-soft); font-style: italic; opacity: 1; }
+.story-link-preview, .story-view-state { margin: 0 0 0.9rem; font-size: 0.92rem; }
+
+/* The map is beside the form, unless the screen is small */
+.story-to-map { display: none; }
 .story-editor small { display: block; }
 .story-check { margin-bottom: 0.9rem; }
 .story-editor fieldset { margin: 0 0 0.9rem; padding: 0.6rem 0.9rem 0; border: 1px solid var(--story-line); border-radius: 4px; min-width: 0; }
@@ -107,6 +117,7 @@
   .story-editor-text { padding: 1rem; }
   .story-save { margin-inline: -1rem; padding-inline: 1rem; }
   .story-editor-map { position: static; height: 80vh; }
+  .story-to-map { display: inline-block; padding-block: 0.4rem; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
