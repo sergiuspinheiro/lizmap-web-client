@@ -40,8 +40,8 @@ function attributesTemplate(attributes) {
  */
 function layerTemplate(layer) {
     return html`
-        <article class="siteinfo-card">
-            <h3>${layer.title}</h3>
+        <article class="card card-body mb-3">
+            <h3 class="h5">${layer.title}</h3>
             ${layer.features.map(attributes => html`
                 ${attributesTemplate(attributes.slice(0, MAIN_ATTRIBUTES))}
                 ${attributes.length > MAIN_ATTRIBUTES ? html`
@@ -63,12 +63,12 @@ function showResult(place, layers) {
     const placeText = texts.place.replace('%s', `${place[1].toFixed(5)}, ${place[0].toFixed(5)}`);
     const list = items => html`<ul>${items.map(layer => html`<li>${layer.title}</li>`)}</ul>`;
     render(html`
-        <p class="siteinfo-hint">${placeText}</p>
+        <p class="form-text">${placeText}</p>
         ${layers.length === 0 ? html`<p>${texts.nolayer}</p>` : nothing}
-        ${applies.length ? html`<h2>${texts.applies}</h2>${applies.map(layerTemplate)}` : nothing}
-        ${!applies.length && absent.length ? html`<h2>${texts.nothing}</h2>` : nothing}
+        ${applies.length ? html`<h2 class="h4">${texts.applies}</h2>${applies.map(layerTemplate)}` : nothing}
+        ${!applies.length && absent.length ? html`<h2 class="h4">${texts.nothing}</h2>` : nothing}
         ${unchecked.length ? html`
-            <div class="siteinfo-unchecked"><h2>${texts.unchecked}</h2><p>${texts['unchecked.help']}</p>${list(unchecked)}</div>` : nothing}
+            <div class="alert alert-warning"><h2 class="h4">${texts.unchecked}</h2><p>${texts['unchecked.help']}</p>${list(unchecked)}</div>` : nothing}
         ${absent.length ? html`<details><summary>${texts.absent} (${absent.length})</summary>${list(absent)}</details>` : nothing}
         ${alertUrl ? html`<p><a href=${alertUrl + placeToHash(place)}>${texts.alert}</a></p>` : nothing}
     `, resultElement);
@@ -101,7 +101,7 @@ async function check(place) {
     } catch (error) {
         console.error(error);
         if (request === lastRequest) {
-            render(html`<p class="siteinfo-error">${message}</p>`, resultElement);
+            render(html`<p class="text-danger">${message}</p>`, resultElement);
         }
     }
 }

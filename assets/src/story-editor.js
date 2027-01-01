@@ -248,9 +248,9 @@ const field = (label, object, name, { rows = 0, max = 500, type = 'text', help =
     };
     return html`<label class="story-field"><span>${label}</span>
         ${rows
-            ? html`<textarea rows=${rows} maxlength=${max} .value=${live(object[name])} @input=${input}></textarea>`
-            : html`<input type=${type} maxlength=${max} ?required=${required} .value=${live(object[name])} @input=${input}>`}
-        ${help ? html`<small>${help}</small>` : ''}
+            ? html`<textarea class="form-control" rows=${rows} maxlength=${max} .value=${live(object[name])} @input=${input}></textarea>`
+            : html`<input class="form-control" type=${type} maxlength=${max} ?required=${required} .value=${live(object[name])} @input=${input}>`}
+        ${help ? html`<small class="form-text">${help}</small>` : ''}
     </label>`;
 };
 
@@ -259,9 +259,9 @@ const imageTemplate = step => html`<fieldset>
     ${step.image ? html`
         <img src=${imageUrl(step.image.id)} alt="">
         ${field(texts['image.alt'], step.image, 'alt', { help: texts['image.alt.help'] })}
-        <button type="button" @click=${() => { step.image = null; changed(); }}>${texts['image.remove']}</button>
+        <button type="button" class="btn" @click=${() => { step.image = null; changed(); }}>${texts['image.remove']}</button>
     ` : html`<label class="story-field"><span>${texts['image.add']}</span>
-        <input type="file" accept="image/jpeg,image/png,image/webp" @change=${event => addImage(step, event.target)}>
+        <input class="form-control" type="file" accept="image/jpeg,image/png,image/webp" @change=${event => addImage(step, event.target)}>
     </label>`}
 </fieldset>`;
 
@@ -271,7 +271,7 @@ const mapTemplate = step => {
     return html`<fieldset>
         <legend>${texts.map}</legend>
         <label class="story-field"><span>${texts['map.choose']}</span>
-            <select @change=${event => chooseMap(step, event.target.value)}>
+            <select class="form-select" @change=${event => chooseMap(step, event.target.value)}>
                 <option value="" ?selected=${!value}>${texts[current > 0 ? 'map.none' : 'map.empty']}</option>
                 ${step.map && !isKnown(step.map) ? html`<option value=${value} selected disabled>${texts['map.unknown']}</option>` : ''}
                 ${groups.map(group => html`<optgroup label=${group}>
@@ -280,15 +280,15 @@ const mapTemplate = step => {
                 </optgroup>`)}
             </select>
         </label>
-        ${step.map ? html`<label class="story-check">
-            <input type="checkbox" .checked=${live(step.map.legend)}
+        ${step.map ? html`<label class="form-check story-check">
+            <input class="form-check-input" type="checkbox" .checked=${live(step.map.legend)}
                 @change=${event => { step.map.legend = event.target.checked; changed(); }}>
             ${texts['map.legend']}</label>` : ''}
     </fieldset>`;
 };
 
 const stepTemplate = (step, index) => html`<li class=${index === current ? 'story-step-open' : ''}>
-    <button type="button" class="story-step-title" aria-expanded=${index === current} @click=${() => open(index)}>
+    <button type="button" class="btn story-step-title" aria-expanded=${index === current} @click=${() => open(index)}>
         <span>${format(texts.step, index + 1)}</span> ${step.title || texts['step.untitled']}
     </button>
     ${index === current ? html`<div class="story-step-form">
@@ -303,37 +303,37 @@ const stepTemplate = (step, index) => html`<li class=${index === current ? 'stor
             ${field(texts['step.link.url'], step.link, 'url', { max: 2000, type: 'url' })}
         </div>
         <div class="story-row">
-            <button type="button" ?disabled=${index === 0} @click=${() => moveStep(index - 1)}>${texts['step.up']}</button>
-            <button type="button" ?disabled=${index === story.steps.length - 1} @click=${() => moveStep(index + 1)}>${texts['step.down']}</button>
-            <button type="button" class="story-danger" @click=${deleteStep}>${texts['step.delete']}</button>
+            <button type="button" class="btn" ?disabled=${index === 0} @click=${() => moveStep(index - 1)}>${texts['step.up']}</button>
+            <button type="button" class="btn" ?disabled=${index === story.steps.length - 1} @click=${() => moveStep(index + 1)}>${texts['step.down']}</button>
+            <button type="button" class="btn btn-danger" @click=${deleteStep}>${texts['step.delete']}</button>
         </div>
     </div>` : nothing}
 </li>`;
 
 const editorTemplate = () => html`<form @submit=${save}>
     <div class="story-save">
-        <button type="submit" class="story-primary" ?disabled=${isSaving}>${texts.save}</button>
+        <button type="submit" class="btn btn-primary" ?disabled=${isSaving}>${texts.save}</button>
         <a href=${urls.view} target="_blank">${texts.preview}</a>
-        <span role="status" class=${isError ? 'story-error' : ''}>${status}</span>
+        <span role="status" class=${isError ? 'text-danger' : ''}>${status}</span>
     </div>
     ${field(texts['title.label'], story, 'title', { max: 200, required: true })}
     ${field(texts.summary, story, 'summary', { rows: 2, max: 1000, help: texts['summary.help'] })}
-    <label class="story-check">
-        <input type="checkbox" .checked=${live(story.published)}
+    <label class="form-check story-check">
+        <input class="form-check-input" type="checkbox" .checked=${live(story.published)}
             @change=${event => { story.published = event.target.checked; changed(); }}>
-        <span>${texts.published}<small>${texts['published.help']}</small></span>
+        <span>${texts.published}<small class="form-text">${texts['published.help']}</small></span>
     </label>
-    <h2>${texts.steps}</h2>
+    <h2 class="h4">${texts.steps}</h2>
     <ol class="story-steps">${repeat(story.steps, step => step.key, stepTemplate)}</ol>
-    <button type="button" @click=${addStep}>${texts['step.add']}</button>
+    <button type="button" class="btn" @click=${addStep}>${texts['step.add']}</button>
     ${field(texts.credits, story, 'credits', { rows: 3, max: 1000, help: texts['credits.help'] })}
-    <button type="button" class="story-danger" @click=${deleteStory}>${texts.delete}</button>
+    <button type="button" class="btn btn-danger" @click=${deleteStory}>${texts.delete}</button>
 </form>`;
 
 const mapBarTemplate = () => html`
     ${story.steps[current]?.map && storyMaps.isShown(mapUrl(story.steps[current].map)) ? html`
-        <button type="button" class="story-primary" @click=${captureView}>${format(texts['map.capture'], current + 1)}</button>
-        ${story.steps[current].map.view ? html`<button type="button" @click=${showMap}>${texts['map.show']}</button>` : ''}
+        <button type="button" class="btn btn-primary" @click=${captureView}>${format(texts['map.capture'], current + 1)}</button>
+        ${story.steps[current].map.view ? html`<button type="button" class="btn" @click=${showMap}>${texts['map.show']}</button>` : ''}
     ` : ''}
     <p role="status">${mapStatus}</p>`;
 

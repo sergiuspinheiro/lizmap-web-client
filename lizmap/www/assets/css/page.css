@@ -1,0 +1,155 @@
+/* Pages beside the maps, with the header and the styles of the list of the maps:
+   alerts, participations, story maps and "What applies here?" */
+:root {
+  /* Height of the header, and part of it staying at the top when the page scrolls */
+  --page-header: 75px;
+  --page-top: 75px;
+}
+
+/* As in media.css of the theme */
+@media (resolution >= 2dppx), (height <= 640px) {
+  :root {
+    --page-header: 30px;
+    --page-top: 30px;
+  }
+}
+
+html {
+  scroll-padding-top: calc(var(--page-top) + 1rem);
+}
+
+/* The links to the pages: the current one, as the links under the mouse */
+#auth .header-pages [aria-current] {
+  background-color: var(--color-background-primary);
+  color: var(--color-text-primary);
+}
+
+/* Small screens: the header scrolls with the page, to leave the room to the map */
+@media (width <= 900px), (height <= 500px) {
+  :root {
+    --page-top: 0px;
+  }
+
+  #header {
+    position: absolute;
+  }
+}
+
+body:has(> #content) {
+  padding-top: var(--page-header);
+}
+
+/* Pages with a map use the whole window */
+body:has(> .page-full) {
+  padding-bottom: 0;
+}
+
+#content.page-full {
+  padding-top: 0;
+}
+
+.page-full > .alert {
+  margin: 1rem;
+}
+
+/* The links under the header already tell the section, and the title needs the room */
+@media (width <= 560px) {
+  #title h2 {
+    display: none;
+  }
+
+  #header .home .text {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+
+/* Pages with a text or a form */
+#content.container {
+  padding-top: 1.5rem;
+}
+
+.page-text {
+  max-width: 46rem;
+  margin: 0 auto;
+}
+
+.page-text + .footer {
+  margin-top: 1.5rem;
+}
+
+.page-text .h4 {
+  margin-top: 2rem;
+}
+
+.page-text .card .h4,
+.page-text .alert .h4 {
+  margin-top: 0;
+}
+
+#content h1,
+#content p,
+#content dd {
+  overflow-wrap: anywhere;
+}
+
+#content .form-label {
+  margin: 1rem 0 0.25rem;
+}
+
+#content .card > .form-label:first-of-type {
+  margin-top: 0;
+}
+
+#content .btn:disabled:not(.btn-primary) {
+  border-color: transparent;
+  background-color: var(--color-contrasted-elements-light);
+}
+
+/* A card stretches its content */
+#content .card > .btn {
+  align-self: start;
+}
+
+#content dt {
+  font-weight: 600;
+}
+
+#content .form-check-input {
+  border-color: #6d7b86;
+}
+
+#content .form-check-input:checked {
+  border-color: var(--color-contrasted-elements);
+  background-color: var(--color-contrasted-elements);
+}
+
+/* Easy to touch */
+#content summary {
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+
+@media (width <= 900px), (pointer: coarse) {
+  #content .btn {
+    padding-block: 0.6rem;
+  }
+
+  #content .form-control,
+  #content .form-select {
+    min-height: 2.75rem;
+  }
+
+  #content .form-check {
+    padding-block: 0.35rem;
+  }
+}
+
+@media print {
+  #header {
+    display: none;
+  }
+}

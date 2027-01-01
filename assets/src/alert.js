@@ -14,7 +14,7 @@ const button = form.querySelector('button[type=submit]');
 
 const showStatus = (text, isError) => {
     status.textContent = text;
-    status.classList.toggle('siteinfo-error', isError);
+    status.classList.toggle('text-danger', isError);
 };
 
 const picker = new PlacePicker({

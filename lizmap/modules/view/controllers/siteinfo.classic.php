@@ -13,6 +13,7 @@
 
 use Lizmap\Alerts\AlertStore;
 use Lizmap\App\ModulesConfig;
+use Lizmap\App\SitePage;
 use Lizmap\Request\SiteInfo;
 
 class siteinfoCtrl extends jController
@@ -74,13 +75,12 @@ class siteinfoCtrl extends jController
             $texts['alert'] = jLocale::get('view~default.siteinfo.alert');
         }
 
-        /** @var simpleHtmlResponse $rep */
-        $rep = $this->getResponse('htmlsimple');
+        /** @var myHtmlResponse $rep */
+        $rep = $this->getResponse('html');
         $title = strip_tags($project->getTitle());
-        $rep->title = jLocale::get('view~default.siteinfo.title').' - '.$title;
-        $rep->addHeadContent('<meta name="viewport" content="width=device-width, initial-scale=1">');
+        $section = jLocale::get('view~default.siteinfo.title');
+        SitePage::prepare($rep, $section.' - '.$title, $section, array('siteinfo'), array('full' => true));
         $bp = jApp::urlBasePath();
-        $rep->addCSSLink($bp.'assets/css/siteinfo.css');
         $rep->addJSLink($bp.'assets/js/siteinfo.js', array('defer' => ''));
         $rep->addJsVariable('siteInfo', array(
             'url' => jUrl::get('lizmap~siteinfo:index'),

@@ -1,29 +1,19 @@
-/* Participations, with siteinfo.css and alert.css */
+/* Participations, with page.css, siteinfo.css and alert.css */
 .participation-text {
   white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
-.alert-page .participation-button {
-  display: inline-block;
-  padding: 0.6rem 1rem;
-  border-radius: 4px;
-  background: #24566f;
-  color: #fff;
-  text-decoration: none;
-}
-
-.alert-page .siteinfo-card h2 {
-  margin: 0;
 }
 
 .participation-links,
 .participation-actions,
-.participation-dates,
-.participation-tabs {
+.participation-dates {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
+}
+
+.participation-actions {
+  gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 
 .participation-dates > div {
@@ -31,20 +21,7 @@
 }
 
 .participation-tabs {
-  gap: 0 1rem;
   margin: 1.5rem 0 1rem;
-  border-bottom: 1px solid #c9d2d9;
-}
-
-.participation-tabs a {
-  padding: 0.5rem 0;
-  border-bottom: 3px solid transparent;
-  text-decoration: none;
-}
-
-.participation-tabs a[aria-current] {
-  border-color: #24566f;
-  font-weight: 600;
 }
 
 .participation-delete {
@@ -52,12 +29,17 @@
 }
 
 .participation-answer {
+  margin-bottom: 1rem;
   padding-left: 0.75rem;
-  border-left: 3px solid #24566f;
+  border-left: 3px solid var(--color-contrasted-elements);
+}
+
+.participation-answer p {
+  margin-bottom: 0.25rem;
 }
 
 .participation-selected {
-  outline: 3px solid #24566f;
+  outline: 3px solid var(--color-contrasted-elements);
 }
 
 #participation-list {
@@ -69,14 +51,14 @@
 }
 
 @media (width <= 560px) {
-  .participation-actions button {
+  .participation-actions .btn {
     flex: 1;
   }
 
   /* On one line: the tabs scroll sideways when they are too wide */
   .participation-tabs {
     flex-wrap: nowrap;
-    overflow-x: auto;
+    overflow: auto hidden;
     white-space: nowrap;
   }
 }

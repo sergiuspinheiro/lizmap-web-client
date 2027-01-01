@@ -12,6 +12,7 @@
  */
 
 use Lizmap\App\SameOrigin;
+use Lizmap\App\SitePage;
 use Lizmap\Stories\Story;
 use Lizmap\Stories\StoryStore;
 
@@ -93,7 +94,7 @@ class storyCtrl extends jController
             );
         }
 
-        $rep = $this->page($record->title);
+        $rep = $this->page($record->title, array('full' => true));
         if ($content['summary'] !== '') {
             $rep->addMetaDescription($content['summary']);
         }
@@ -155,7 +156,7 @@ class storyCtrl extends jController
             return $this->refuse('view~default.stories.unknown');
         }
 
-        $rep = $this->page($record->title);
+        $rep = $this->page($record->title, array('full' => true));
         $rep->addJSLink(jApp::urlBasePath().'assets/js/story-editor.js', array('defer' => ''));
         $rep->addJsVariable('lizmapStory', array(
             'id' => (int) $record->id,
@@ -223,18 +224,22 @@ class storyCtrl extends jController
     }
 
     /**
-     * @param string $title
+     * @param string $title   the title of the page
+     * @param array  $options the options of SitePage::prepare()
      *
-     * @return simpleHtmlResponse
+     * @return myHtmlResponse
      */
-    protected function page($title)
+    protected function page($title, $options = array())
     {
-        /** @var simpleHtmlResponse $rep */
-        $rep = $this->getResponse('htmlsimple');
-        $rep->title = $title.' - '.lizmap::getServices()->appName;
-        $rep->addHeadContent('<meta name="viewport" content="width=device-width, initial-scale=1">');
-        $rep->addCSSLink(jApp::urlBasePath().'assets/css/story.css');
-        $rep->addCSSLink(jApp::urlBasePath().'assets/css/guide.css');
+        /** @var myHtmlResponse $rep */
+        $rep = $this->getResponse('html');
+        SitePage::prepare(
+            $rep,
+            $title,
+            jLocale::get('view~default.stories.title'),
+            array('story', 'guide'),
+            $options + array('current' => 'stories')
+        );
 
         return $rep;
     }
