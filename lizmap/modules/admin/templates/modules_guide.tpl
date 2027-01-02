@@ -38,6 +38,17 @@
     {/foreach}
     </ol>
 
+    {if $sharedServices !== null}
+    <section id="services">
+      <h2>{@admin~catalog_services.h1@}</h2>
+      <p>{@admin~catalog_services.summary@}</p>
+      {if count($sharedServices)}
+      <ul>{foreach $sharedServices as $service}<li>{$service['title']|eschtml}{if $service['test'] && !$service['test']['ok']} <span class="guide-state guide-error">{@admin~catalog_services.test.failed@}</span>{/if}</li>{/foreach}</ul>
+      {else}<p>{@admin~catalog_services.none@}</p>{/if}
+      <p><a class="btn btn-outline-secondary" href="{jurl 'admin~catalog_services:index'}">{if $canUpdate}{@admin~catalog_services.manage@}{else}{@admin~catalog_services.see@}{/if}</a></p>
+    </section>
+    {/if}
+
     {if $canUpdate}
     {form $form, 'admin~modules:save', array('name' => $current), 'htmlbootstrap'}
     {if $withSettings}

@@ -19,6 +19,7 @@ use Lizmap\App\ModuleMaps;
 use Lizmap\App\ModuleProjects;
 use Lizmap\App\ModulesConfig;
 use Lizmap\App\ModuleSteps;
+use Lizmap\Import\SharedServices;
 use Lizmap\LocationPlan\PlanSheet;
 use Lizmap\LocationPlan\PlanStore;
 use Lizmap\LocationPlan\SheetChoice;
@@ -97,6 +98,7 @@ class modulesCtrl extends jController
             $this->assignForm($tpl, $current, $row, $config);
             $this->assignSettings($tpl, $current, $config);
         }
+        $tpl->assign('sharedServices', $current === 'catalog' ? (new SharedServices())->all() : null);
         $this->assignCheck($tpl, $current, $config);
 
         return $this->page('admin~modules_guide', $tpl, $label);
