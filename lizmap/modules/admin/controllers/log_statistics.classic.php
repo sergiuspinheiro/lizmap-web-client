@@ -38,11 +38,11 @@ class log_statisticsCtrl extends jController
      *
      * Parameters: the ones of StatisticsFilter.
      *
-     * @return jResponseHtml
+     * @return AbstractLizmapHtmlResponse
      */
     public function index()
     {
-        /** @var jResponseHtml $rep */
+        /** @var AbstractLizmapHtmlResponse $rep */
         $rep = $this->getResponse('html');
         $filter = $this->filter();
         $choices = (new Statistics(jDb::getConnection('lizlog')))->choices();
