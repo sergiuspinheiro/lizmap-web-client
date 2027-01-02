@@ -77,6 +77,7 @@ class log_statisticsCtrl extends jController
         $tpl = new jTpl();
         $tpl->assign('periods', $periods);
         $tpl->assign('filters', $options);
+        $tpl->assign('ringColors', range(1, 8));
         $tpl->assign('from', (string) $filter->from);
         $tpl->assign('to', (string) $filter->to);
         $tpl->assign('siteName', lizmap::getServices()->appName);

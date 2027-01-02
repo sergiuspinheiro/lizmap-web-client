@@ -35,6 +35,18 @@
       <button type="button" id="log-print" class="btn btn-sm">{@admin~log_statistics.report@}</button>
       <a id="log-export" class="btn btn-sm" href="{jurl 'admin~log_statistics:export'}">{@admin~log_statistics.export@}</a>
     </div>
+    <details class="mt-3">
+      <summary>{@admin~log_statistics.colors@}</summary>
+      <div class="log-colors mt-2">
+        <label><input type="color" data-color="color" autocomplete="off"> {@admin~log_statistics.colors.main@}</label>
+        <fieldset>
+          <legend>{@admin~log_statistics.colors.ring@}</legend>
+          {foreach $ringColors as $part}<input type="color" data-color="color-{$part}" aria-label="{jlocale 'admin~log_statistics.colors.part', array($part)}" autocomplete="off">{/foreach}
+        </fieldset>
+        <button type="button" id="log-colors-reset" class="btn btn-sm">{@admin~log_statistics.colors.reset@}</button>
+      </div>
+      <p class="mb-0"><small>{@admin~log_statistics.colors.help@}</small></p>
+    </details>
   </form>
 
   <p class="print-only">{$siteName|eschtml}</p>

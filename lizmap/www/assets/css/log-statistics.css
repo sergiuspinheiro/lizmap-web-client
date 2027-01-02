@@ -12,11 +12,11 @@
     --log-color-others: #b5b5b5;
     --log-grid: #e3e3e3;
     --log-step-0: #f1f1f1;
-    --log-step-1: #cce3fd;
-    --log-step-2: #9dc8f7;
-    --log-step-3: #519ced;
-    --log-step-4: #2370cd;
-    --log-step-5: #0e3d7e;
+    --log-step-1: color-mix(in srgb, var(--log-color) 22%, #fff);
+    --log-step-2: color-mix(in srgb, var(--log-color) 45%, #fff);
+    --log-step-3: color-mix(in srgb, var(--log-color) 75%, #fff);
+    --log-step-4: color-mix(in srgb, var(--log-color) 88%, #000);
+    --log-step-5: color-mix(in srgb, var(--log-color) 50%, #000);
 }
 
 #log-statistics .print-only {
@@ -70,6 +70,25 @@
 #log-statistics .log-header select {
     flex: none;
     width: auto;
+}
+
+#log-statistics .log-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    align-items: center;
+}
+
+#log-statistics .log-colors legend {
+    margin: 0;
+    font-size: inherit;
+}
+
+#log-statistics .log-colors input {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-right: 0.25rem;
+    padding: 2px;
 }
 
 /* Records over time */

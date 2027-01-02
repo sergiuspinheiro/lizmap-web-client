@@ -20,9 +20,11 @@ const COLOR_STEPS = 5;
 const PIE_LIMIT = 7;
 /** The types of the charts are kept in the browser */
 const TYPES_KEY = 'lizmap-log-statistics-charts';
+const COLORS_KEY = 'lizmap-log-statistics-colors';
 const LISTS = ['key', 'repository', 'map', 'user'];
 
 const element = name => document.getElementById(`log-${name}`);
+const page = document.getElementById('log-statistics');
 const form = element('filters');
 const tooltip = element('tooltip');
 
@@ -37,6 +39,10 @@ const weekdays = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(Date.UTC(2024, 0, 1 + index));
     return ['short', 'long'].map(weekday => new Intl.DateTimeFormat(lang, { weekday, timeZone: 'UTC' }).format(date));
 });
+
+/** The choices of the colors, each one for a variable of the style sheet */
+const colors = Array.from(page.querySelectorAll('[data-color]'));
+const mainColor = colors.find(input => input.dataset.color === 'color');
 
 /** The last answer of the server */
 let data = null;
@@ -382,7 +388,7 @@ async function drawMap() {
         draw();
     });
     // The filters can change while loading
-    placesMap.show(data.places?.places ?? []);
+    placesMap.show(data.places?.places ?? [], mainColor.value);
 }
 
 /** Read the counts of the filters */
@@ -444,6 +450,9 @@ function toggle(name) {
 }
 
 form.addEventListener('change', ({ target }) => {
+    if (target.dataset.color) {
+        return;
+    }
     if (['from', 'to'].includes(target.name)) {
         form.elements.period.value = 'custom';
     }
@@ -494,31 +503,77 @@ for (const button of document.querySelectorAll('#log-statistics .log-save')) {
     button.addEventListener('click', () => saveImage(button));
 }
 
-// The types of the charts chosen the last time
-try {
-    for (const [name, type] of Object.entries(JSON.parse(localStorage.getItem(TYPES_KEY)) ?? {})) {
-        if (Array.from(types[name]?.options ?? []).some(option => option.value === type)) {
-            types[name].value = type;
-        }
+/**
+ * Read a choice kept in the browser
+ * @param {string} key - The name of the choice
+ * @returns {{[name: string]: string}} The choice, empty without one
+ */
+function readChoice(key) {
+    try {
+        return JSON.parse(localStorage.getItem(key)) ?? {};
+    } catch {
+        return {};
     }
-} catch {
-    // The browser keeps nothing: the types by default
+}
+
+/**
+ * Keep a choice in the browser. When it refuses, the choice is only for this page
+ * @param {string} key - The name of the choice
+ * @param {{[name: string]: string}} choice - The choice
+ */
+function keepChoice(key, choice) {
+    try {
+        localStorage.setItem(key, JSON.stringify(choice));
+    } catch {
+        // Nothing is kept
+    }
+}
+
+for (const [name, type] of Object.entries(readChoice(TYPES_KEY))) {
+    if (Array.from(types[name]?.options ?? []).some(option => option.value === type)) {
+        types[name].value = type;
+    }
 }
 for (const select of Object.values(types)) {
     select.addEventListener('change', () => {
-        try {
-            localStorage.setItem(TYPES_KEY, JSON.stringify(Object.fromEntries(Object.entries(types).map(([name, { value }]) => [name, value]))));
-        } catch {
-            // Only for this page
-        }
+        keepChoice(TYPES_KEY, Object.fromEntries(Object.entries(types).map(([name, { value }]) => [name, value])));
         if (data) {
             draw();
         }
     });
 }
 
+/**
+ * Use colors, and the ones of the style sheet for the other ones
+ * @param {{[name: string]: string}} choice - The colors chosen, as #rrggbb
+ */
+function useColors(choice) {
+    for (const input of colors) {
+        const variable = `--log-${input.dataset.color}`;
+        page.style.removeProperty(variable);
+        if (/^#[0-9a-f]{6}$/i.test(choice[input.dataset.color] ?? '')) {
+            page.style.setProperty(variable, choice[input.dataset.color]);
+        }
+        input.value = getComputedStyle(page).getPropertyValue(variable).trim();
+    }
+}
+useColors(readChoice(COLORS_KEY));
+for (const input of colors) {
+    input.addEventListener('input', () => page.style.setProperty(`--log-${input.dataset.color}`, input.value));
+    input.addEventListener('change', () => {
+        // Only the colors changed: the other ones follow the style sheet
+        keepChoice(COLORS_KEY, { ...readChoice(COLORS_KEY), [input.dataset.color]: input.value });
+        placesMap?.show(data?.places?.places ?? [], mainColor.value);
+    });
+}
+element('colors-reset').addEventListener('click', () => {
+    keepChoice(COLORS_KEY, {});
+    useColors({});
+    placesMap?.show(data?.places?.places ?? [], mainColor.value);
+});
+
 // One tooltip for the bars and the cells, by mouse or by touch
-document.getElementById('log-statistics').addEventListener('pointerover', ({ target }) => {
+page.addEventListener('pointerover', ({ target }) => {
     const item = target.closest('[data-tip]');
     tooltip.hidden = !item;
     if (!item) {
@@ -531,6 +586,6 @@ document.getElementById('log-statistics').addEventListener('pointerover', ({ tar
     tooltip.style.top = `${box.top - tooltip.offsetHeight - 6}px`;
 });
 document.addEventListener('scroll', () => tooltip.hidden = true, { passive: true });
-document.getElementById('log-statistics').addEventListener('pointerleave', () => tooltip.hidden = true);
+page.addEventListener('pointerleave', () => tooltip.hidden = true);
 
 load();

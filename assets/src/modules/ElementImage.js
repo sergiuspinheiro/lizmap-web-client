@@ -76,6 +76,10 @@ export async function elementToPng(element, { hide = '', caption = '', scale = 2
             const box = document.createElement('div');
             box.id = parent.id;
             box.style.cssText = 'margin: 0; padding: 0;';
+            // The colors chosen in the page
+            for (const name of Array.from(parent.style).filter(property => property.startsWith('--'))) {
+                box.style.setProperty(name, parent.style.getPropertyValue(name));
+            }
             box.append(root);
             root = box;
         }

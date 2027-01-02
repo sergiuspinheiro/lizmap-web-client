@@ -51,8 +51,9 @@ export default class LogPlacesMap {
     /**
      * Show places
      * @param {Array<object>} places - The places, the highest first: the small circles are over the large ones
+     * @param {string} color - The color of the circles, as #rrggbb
      */
-    show(places) {
+    show(places, color) {
         this._source.clear();
         const max = places[0]?.count ?? 1;
         this._source.addFeatures(places.map((place, index) => {
@@ -61,7 +62,7 @@ export default class LogPlacesMap {
                 zIndex: index,
                 image: new Circle({
                     radius: Math.max(MIN_RADIUS, MAX_RADIUS * Math.sqrt(place.count / max)),
-                    fill: new Fill({ color: 'rgba(37, 125, 224, 0.65)' }),
+                    fill: new Fill({ color: `${color}a6` }),
                     stroke: new Stroke({ color: '#fff', width: 2 }),
                 }),
             }));
