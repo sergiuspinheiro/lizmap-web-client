@@ -14,7 +14,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Added
 
-* Administration - Statistics of the detailed log: charts by subject, repository, map, user, date and hour for a chosen period, a report to print or save in PDF, the export of the filtered records, and a map of the places of the IP addresses when the log has them. The addresses are located on the server, with a file installed by the command `logs:geoip`
+* Administration - Statistics of the detailed log: charts by subject, repository, map, user, date and hour for a chosen period, with a choice of chart types and the download of each one as an image, a report to print or save in PDF, the export of the filtered records, and a map of the places of the IP addresses when the log has them. The addresses are located on the server, with a file installed by the command `logs:geoip`
 * Guide of the optional modules in the administration: for each module, what it gives, where it is, how to set it up and what is missing, with the check of a map telling which layers are used and how to correct the other ones. The pages to write the participations, the alerts and the story maps explain each step and each field
 * Single search box: the search of the map also finds parcels by fiscal article, addresses of a layer, parcels of the Portuguese cadastre by identifier, and coordinates in PT-TM06 or in degrees. Enabled in the administration
 * Location plan with the constraints: from a parcel clicked or drawn, one numbered PDF with print layouts of the project at a fixed scale and the report of the polygon layers covering the parcel. Enabled in the administration, for the projects with print layouts whose name starts with `planta_`

@@ -44,36 +44,101 @@
     <div id="log-totals" class="log-totals mb-3"></div>
 
     <section class="card mb-3">
-      <h2 class="card-header h5">{@admin~log_statistics.timeline@}</h2>
+      <div class="card-header log-header">
+        <h2 class="h5">{@admin~log_statistics.timeline@}</h2>
+        <div class="log-tools no-print">
+          <select class="form-select form-select-sm" data-chart="timeline" aria-label="{@admin~log_statistics.chart.type@} - {@admin~log_statistics.timeline@}" autocomplete="off">
+            <option value="columns">{@admin~log_statistics.chart.columns@}</option>
+            <option value="line">{@admin~log_statistics.chart.line@}</option>
+            <option value="area">{@admin~log_statistics.chart.area@}</option>
+          </select>
+          <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
+        </div>
+      </div>
       <div id="log-timeline" class="card-body"></div>
     </section>
 
     <div class="log-columns">
       <section class="card mb-3">
-        <h2 class="card-header h5">{@admin~log_statistics.by.key@}</h2>
+        <div class="card-header log-header">
+          <h2 class="h5">{@admin~log_statistics.by.key@}</h2>
+          <div class="log-tools no-print">
+            <select class="form-select form-select-sm" data-chart="key" aria-label="{@admin~log_statistics.chart.type@} - {@admin~log_statistics.by.key@}" autocomplete="off">
+              <option value="bars">{@admin~log_statistics.chart.bars@}</option>
+              <option value="pie">{@admin~log_statistics.chart.pie@}</option>
+              <option value="table">{@admin~log_statistics.chart.table@}</option>
+            </select>
+            <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
+          </div>
+        </div>
         <div id="log-by-key" class="card-body"></div>
       </section>
       <section class="card mb-3">
-        <h2 class="card-header h5">{@admin~log_statistics.by.repository@}</h2>
+        <div class="card-header log-header">
+          <h2 class="h5">{@admin~log_statistics.by.repository@}</h2>
+          <div class="log-tools no-print">
+            <select class="form-select form-select-sm" data-chart="repository" aria-label="{@admin~log_statistics.chart.type@} - {@admin~log_statistics.by.repository@}" autocomplete="off">
+              <option value="bars">{@admin~log_statistics.chart.bars@}</option>
+              <option value="pie">{@admin~log_statistics.chart.pie@}</option>
+              <option value="table">{@admin~log_statistics.chart.table@}</option>
+            </select>
+            <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
+          </div>
+        </div>
         <div id="log-by-repository" class="card-body"></div>
       </section>
       <section class="card mb-3">
-        <h2 class="card-header h5">{@admin~log_statistics.by.map@}</h2>
+        <div class="card-header log-header">
+          <h2 class="h5">{@admin~log_statistics.by.map@}</h2>
+          <div class="log-tools no-print">
+            <select class="form-select form-select-sm" data-chart="map" aria-label="{@admin~log_statistics.chart.type@} - {@admin~log_statistics.by.map@}" autocomplete="off">
+              <option value="bars">{@admin~log_statistics.chart.bars@}</option>
+              <option value="pie">{@admin~log_statistics.chart.pie@}</option>
+              <option value="table">{@admin~log_statistics.chart.table@}</option>
+            </select>
+            <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
+          </div>
+        </div>
         <div id="log-by-map" class="card-body"></div>
       </section>
       <section class="card mb-3">
-        <h2 class="card-header h5">{@admin~log_statistics.by.user@}</h2>
+        <div class="card-header log-header">
+          <h2 class="h5">{@admin~log_statistics.by.user@}</h2>
+          <div class="log-tools no-print">
+            <select class="form-select form-select-sm" data-chart="user" aria-label="{@admin~log_statistics.chart.type@} - {@admin~log_statistics.by.user@}" autocomplete="off">
+              <option value="bars">{@admin~log_statistics.chart.bars@}</option>
+              <option value="pie">{@admin~log_statistics.chart.pie@}</option>
+              <option value="table">{@admin~log_statistics.chart.table@}</option>
+            </select>
+            <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
+          </div>
+        </div>
         <div id="log-by-user" class="card-body"></div>
       </section>
     </div>
 
     <section class="card mb-3">
-      <h2 class="card-header h5">{@admin~log_statistics.hours@}</h2>
+      <div class="card-header log-header">
+        <h2 class="h5">{@admin~log_statistics.hours@}</h2>
+        <div class="log-tools no-print">
+          <select class="form-select form-select-sm" data-chart="hours" aria-label="{@admin~log_statistics.chart.type@} - {@admin~log_statistics.hours@}" autocomplete="off">
+            <option value="grid">{@admin~log_statistics.chart.grid@}</option>
+            <option value="hour">{@admin~log_statistics.chart.hour@}</option>
+            <option value="weekday">{@admin~log_statistics.chart.weekday@}</option>
+          </select>
+          <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
+        </div>
+      </div>
       <div id="log-hours" class="card-body"></div>
     </section>
 
     <section class="card mb-3">
-      <h2 class="card-header h5">{@admin~log_statistics.map.title@}</h2>
+      <div class="card-header log-header">
+        <h2 class="h5">{@admin~log_statistics.map.title@}</h2>
+        <div class="log-tools no-print">
+          <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
+        </div>
+      </div>
       <div class="card-body">
         <div id="log-places-map" hidden></div>
         <div id="log-places"></div>

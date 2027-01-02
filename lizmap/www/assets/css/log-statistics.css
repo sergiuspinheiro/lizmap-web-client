@@ -1,6 +1,15 @@
 /* Page of the log statistics, in the administration */
 #log-statistics {
     --log-color: #257de0;
+    --log-color-1: #257de0;
+    --log-color-2: #f47230;
+    --log-color-3: #00b894;
+    --log-color-4: #f2a600;
+    --log-color-5: #ee7fac;
+    --log-color-6: #008a17;
+    --log-color-7: #6a4ce2;
+    --log-color-8: #ec4647;
+    --log-color-others: #b5b5b5;
     --log-grid: #e3e3e3;
     --log-step-0: #f1f1f1;
     --log-step-1: #cce3fd;
@@ -40,6 +49,29 @@
     opacity: 0.5;
 }
 
+#log-statistics .log-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+}
+
+#log-statistics .log-header h2 {
+    margin: 0;
+    color: inherit;
+}
+
+#log-statistics .log-tools {
+    display: flex;
+    gap: 0.5rem;
+}
+
+#log-statistics .log-header select {
+    flex: none;
+    width: auto;
+}
+
 /* Records over time */
 #log-statistics .log-chart {
     display: grid;
@@ -65,7 +97,42 @@
         linear-gradient(var(--log-grid), var(--log-grid)) 0 50% / 100% 1px no-repeat;
 }
 
+#log-statistics .log-bars {
+    position: relative;
+}
+
+#log-statistics .log-bars svg {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+#log-statistics .log-bars polyline {
+    fill: none;
+    stroke: var(--log-color);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+#log-statistics .log-bars polygon {
+    fill: var(--log-color);
+    fill-opacity: 0.2;
+}
+
+#log-statistics .log-bars i {
+    position: absolute;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin: 0 0 -3px -3px;
+    border-radius: 50%;
+    background: var(--log-color);
+}
+
 #log-statistics .log-bars > div {
+    position: relative;
     display: flex;
     flex: 1 1 0;
     align-items: flex-end;
@@ -140,6 +207,54 @@
     height: 100%;
     border-radius: 0 4px 4px 0;
     background: var(--log-color);
+}
+
+/* Ring and its colors */
+#log-statistics .log-pie {
+    display: block;
+    width: min(100%, 13rem);
+    margin: 0 auto 0.75rem;
+}
+
+#log-statistics .log-pie circle {
+    fill: none;
+    stroke: var(--log-part);
+    stroke-width: 8;
+    transform: rotate(-90deg);
+    transform-origin: center;
+    pointer-events: stroke;
+}
+
+#log-statistics .log-swatch {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-right: 0.5rem;
+    border-radius: 2px;
+    background: var(--log-part);
+}
+
+#log-statistics .log-color-1 { --log-part: var(--log-color-1); }
+#log-statistics .log-color-2 { --log-part: var(--log-color-2); }
+#log-statistics .log-color-3 { --log-part: var(--log-color-3); }
+#log-statistics .log-color-4 { --log-part: var(--log-color-4); }
+#log-statistics .log-color-5 { --log-part: var(--log-color-5); }
+#log-statistics .log-color-6 { --log-part: var(--log-color-6); }
+#log-statistics .log-color-7 { --log-part: var(--log-color-7); }
+#log-statistics .log-color-8 { --log-part: var(--log-color-8); }
+#log-statistics .log-color-others { --log-part: var(--log-color-others); }
+
+#log-statistics .log-cell-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+#log-statistics .log-cell-button:hover {
+    text-decoration: underline;
 }
 
 /* Days of the week and hours */
@@ -230,10 +345,12 @@
         display: block;
     }
 
+    #log-statistics section,
     #log-statistics .card-header,
     #log-statistics .log-list li,
     #log-statistics .log-totals,
     #log-statistics .log-chart,
+    #log-statistics .log-pie,
     #log-statistics .log-hours,
     #log-statistics #log-places-map,
     #log-statistics tr {

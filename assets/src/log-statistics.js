@@ -5,7 +5,8 @@
  * @license MPL-2.0
  */
 
-import { html, render, nothing } from 'lit-html';
+import { html, render, nothing, svg } from 'lit-html';
+import { elementToPng, fileName } from './modules/ElementImage.js';
 import { axisTop, colorStep, parseDay, timeline, topItems } from './modules/LogStatistics.js';
 
 const { url, exportUrl, lang, texts } = JSON.parse(document.getElementById('lizmap-vars').textContent).logStatistics;
@@ -15,6 +16,10 @@ const LIST_LIMIT = 8;
 const REPORT_LIMIT = 50;
 const PLACES_LIMIT = 20;
 const COLOR_STEPS = 5;
+/** Parts of a ring: one by color, the other items are together in gray */
+const PIE_LIMIT = 7;
+/** The types of the charts are kept in the browser */
+const TYPES_KEY = 'lizmap-log-statistics-charts';
 const LISTS = ['key', 'repository', 'map', 'user'];
 
 const element = name => document.getElementById(`log-${name}`);
@@ -40,6 +45,8 @@ const expanded = new Set();
 /** Is the page drawn for the report */
 let printing = false;
 let lastRequest = 0;
+/** The lists of types, by chart */
+const types = Object.fromEntries(Array.from(document.querySelectorAll('#log-statistics [data-chart]'), select => [select.dataset.chart, select]));
 let placesMap = null;
 let selectedPlace = null;
 
@@ -147,33 +154,75 @@ function totalsTemplate() {
 }
 
 /**
+ * A chart over an axis, in columns, line or area
+ * @param {string} title - What is counted
+ * @param {Array<{name: string, label: string, count: number}>} items - The items, with their name and the short one below the axis
+ * @param {string} type - columns, line or area
+ * @returns {import('lit-html').TemplateResult} The template
+ */
+function axisTemplate(title, items, type) {
+    const top = axisTop(Math.max(...items.map(item => item.count)));
+    // At most eight texts below the axis, about five for the long ones
+    const step = Math.max(1, Math.ceil(items.length / (items.some(({ label }) => label.length > 4) ? 5 : 8)));
+    const height = count => count / top * 100;
+    const points = items.map(({ count }, index) => `${index + 0.5},${100 - height(count)}`).join(' ');
+    return html`
+        <p>${title}</p>
+        <div class="log-chart" role="img" aria-label=${title}>
+            <div class="log-axis"><span>${number.format(top)}</span><span>${number.format(top / 2)}</span><span>0</span></div>
+            <div class="log-bars">
+                ${type === 'columns' ? nothing : html`<svg viewBox="0 0 ${items.length} 100" preserveAspectRatio="none" aria-hidden="true">
+                    ${type === 'area' ? svg`<polygon points="0.5,100 ${points} ${items.length - 0.5},100"></polygon>` : nothing}
+                    <polyline points=${points}></polyline></svg>`}
+                ${items.map(({ name, count }) => html`<div data-tip=${tip(name, count)}>
+                    ${type === 'columns' ? html`<span style="height: ${height(count)}%"></span>` : html`<i style="bottom: ${height(count)}%"></i>`}</div>`)}
+            </div>
+            <div class="log-dates">
+                ${items.filter((_, index) => index % step === 0).map(({ label }, index) => html`
+                    <span style="left: ${index * step / items.length * 100}%">${label}</span>`)}
+            </div>
+        </div>`;
+}
+
+/**
  * The records over time
  * @returns {import('lit-html').TemplateResult} The template
  */
 function timelineTemplate() {
     const { unit, bars } = timeline(data.times.days, data.from, data.to);
-    const top = axisTop(Math.max(...bars.map(bar => bar.count)));
-    const name = day => (unit === 'month' ? month : fullDay).format(parseDay(day));
-    const label = day => (unit === 'month' ? month : shortDay).format(parseDay(day));
-    // About five dates below the bars
-    const step = Math.max(1, Math.ceil(bars.length / 5));
+    const items = bars.map(({ day, count }) => ({
+        name: (unit === 'month' ? month : fullDay).format(parseDay(day)),
+        label: (unit === 'month' ? month : shortDay).format(parseDay(day)),
+        count,
+    }));
     return html`
-        <p>${texts[`unit.${unit}`]}</p>
-        <div class="log-chart" role="img" aria-label=${texts[`unit.${unit}`]}>
-            <div class="log-axis"><span>${number.format(top)}</span><span>${number.format(top / 2)}</span><span>0</span></div>
-            <div class="log-bars">
-                ${bars.map(({ day, count }) => html`<div data-tip=${tip(name(day), count)}><span style="height: ${count / top * 100}%"></span></div>`)}
-            </div>
-            <div class="log-dates">
-                ${bars.filter((_, index) => index % step === 0).map(({ day }, index) => html`
-                    <span style="left: ${index * step / bars.length * 100}%">${label(day)}</span>`)}
-            </div>
-        </div>
+        ${axisTemplate(texts[`unit.${unit}`], items, types.timeline.value)}
         <details class="no-print"><summary>${texts.table}</summary>
             <table class="table table-sm"><thead><tr><th>${texts.date}</th><th class="text-end">${texts.total}</th></tr></thead>
-                <tbody>${bars.map(({ day, count }) => html`<tr><td>${name(day)}</td><td class="text-end">${number.format(count)}</td></tr>`)}</tbody>
+                <tbody>${items.map(({ name, count }) => html`<tr><td>${name}</td><td class="text-end">${number.format(count)}</td></tr>`)}</tbody>
             </table>
         </details>`;
+}
+
+/**
+ * The ring of a list. Its colors are explained by the list beside
+ * @param {Array<{label: string, count: number}>} parts - The parts, the other items included
+ * @param {number} others - The number of other items, in the last part
+ * @returns {import('lit-html').TemplateResult} The template
+ */
+function pieTemplate(parts, others) {
+    const { total } = data.totals;
+    let before = 0;
+    return html`<svg class="log-pie" viewBox="0 0 42 42" aria-hidden="true">
+        ${parts.map(({ label, count }, index) => {
+            const length = count / total * 100;
+            // A space between the parts, except for the smallest ones
+            const drawn = parts.length > 1 && length > 1 ? length - 0.5 : length;
+            const offset = -before;
+            before += length;
+            return svg`<circle class="log-color-${others && index === parts.length - 1 ? 'others' : index + 1}" cx="21" cy="21" r="16" pathLength="100"
+                stroke-dasharray="${drawn} ${100 - drawn}" stroke-dashoffset=${offset} data-tip=${tip(label, count)}></circle>`;
+        })}</svg>`;
 }
 
 /**
@@ -183,26 +232,42 @@ function timelineTemplate() {
  */
 function listTemplate(name) {
     const items = data.by[name];
+    const type = types[name].value;
+    const pie = type === 'pie';
     let limit = expanded.has(name) ? Infinity : LIST_LIMIT;
     if (printing) {
         limit = REPORT_LIMIT;
     }
-    const { shown, others, othersCount } = topItems(items, limit);
+    const { shown, others, othersCount } = topItems(items, pie ? PIE_LIMIT : limit);
     const max = items[0]?.count;
-    const values = count => html`<span class="log-value">${number.format(count)} <small>${percent.format(count / data.totals.total)}</small></span>`;
+    const othersText = text('others', number.format(others));
+    const part = count => percent.format(count / data.totals.total);
+    const values = count => html`<span class="log-value">${number.format(count)} <small>${part(count)}</small></span>`;
+    const swatch = color => pie ? html`<span class="log-swatch log-color-${color}"></span>` : nothing;
+    const more = !pie && (others || expanded.has(name)) ? html`
+        <button type="button" class="btn btn-sm no-print" @click=${() => toggle(name)}>
+            ${expanded.has(name) ? texts['show.less'] : text('show.all', number.format(items.length))}
+        </button>` : nothing;
+    if (type === 'table') {
+        return html`<table class="table table-sm">
+            <thead><tr><th>${form.elements[name].labels[0].textContent}</th><th class="text-end">${texts.total}</th><th class="text-end">%</th></tr></thead>
+            <tbody>${shown.map(({ value, label, count }) => html`<tr>
+                <td><button type="button" class="log-cell-button" title=${text('filter.by', label)} @click=${() => keepOnly(name, value)}>${label}</button></td>
+                <td class="text-end">${number.format(count)}</td><td class="text-end">${part(count)}</td></tr>`)}
+                ${others ? html`<tr><td>${othersText}</td><td class="text-end">${number.format(othersCount)}</td><td class="text-end">${part(othersCount)}</td></tr>` : nothing}</tbody>
+        </table>${more}`;
+    }
     return html`
+        ${pie ? pieTemplate(others ? [...shown, { label: othersText, count: othersCount }] : shown, others) : nothing}
         <ul class="log-list">
-            ${shown.map(({ value, label, count }) => html`<li>
+            ${shown.map(({ value, label, count }, index) => html`<li>
                 <button type="button" title=${text('filter.by', label)} @click=${() => keepOnly(name, value)}>
-                    <span class="log-label">${label}</span>${values(count)}
-                    <span class="log-bar"><span style="width: ${count / max * 100}%"></span></span>
+                    <span class="log-label">${swatch(index + 1)}${label}</span>${values(count)}
+                    ${pie ? nothing : html`<span class="log-bar"><span style="width: ${count / max * 100}%"></span></span>`}
                 </button></li>`)}
-            ${others ? html`<li class="log-others"><span class="log-label">${text('others', number.format(others))}</span>${values(othersCount)}</li>` : nothing}
+            ${others ? html`<li class="log-others"><span class="log-label">${swatch('others')}${othersText}</span>${values(othersCount)}</li>` : nothing}
         </ul>
-        ${others || expanded.has(name) ? html`
-            <button type="button" class="btn btn-sm no-print" @click=${() => toggle(name)}>
-                ${expanded.has(name) ? texts['show.less'] : text('show.all', number.format(items.length))}
-            </button>` : nothing}`;
+        ${more}`;
 }
 
 /**
@@ -212,6 +277,15 @@ function listTemplate(name) {
 function hoursTemplate() {
     const { hours } = data.times;
     const max = Math.max(...hours.flat());
+    const type = types.hours.value;
+    if (type === 'hour') {
+        const items = hours[0].map((_, hour) => ({ name: `${hour}h`, label: `${hour}h`, count: hours.reduce((sum, counts) => sum + counts[hour], 0) }));
+        return axisTemplate(texts['unit.hour'], items, 'columns');
+    }
+    if (type === 'weekday') {
+        const items = hours.map((counts, day) => ({ name: weekdays[day][1], label: weekdays[day][0].slice(0, 3), count: counts.reduce((sum, count) => sum + count, 0) }));
+        return axisTemplate(texts['unit.weekday'], items, 'columns');
+    }
     return html`
         <div class="log-hours">
             ${hours.map((counts, day) => html`<span>${weekdays[day][0]}</span>
@@ -260,7 +334,7 @@ function placesTemplate() {
     return html`
         ${places.length ? html`<p class="no-print"><small>${texts['map.click']}</small></p>` : html`<p>${texts['map.nodata']}</p>`}
         ${selectedPlace && !printing ? html`
-            <div class="alert alert-info">
+            <div class="alert alert-info no-print">
                 <strong>${placeName(selectedPlace)}</strong>: ${text('records', number.format(selectedPlace.count))}
                 <ul class="mb-0">${selectedPlace.ips.map(({ ip, count }) => html`<li>${ip} (${number.format(count)})</li>`)}
                     ${selectedPlace.ipCount > selectedPlace.ips.length ? html`<li>${text('others', number.format(selectedPlace.ipCount - selectedPlace.ips.length))}</li>` : nothing}</ul>
@@ -389,6 +463,54 @@ element('print').addEventListener('click', () => window.print());
 for (const [name, value] of [['beforeprint', true], ['afterprint', false]]) {
     window.addEventListener(name, () => {
         printing = value;
+        if (data) {
+            draw();
+        }
+    });
+}
+
+/**
+ * Save a chart or the map in an image, as it is shown, with its period and its filters
+ * @param {HTMLButtonElement} button - The button of the chart
+ */
+async function saveImage(button) {
+    const card = button.closest('section');
+    button.disabled = true;
+    try {
+        const blob = await elementToPng(card, { hide: '.no-print, .ol-zoom', caption: element('summary').textContent });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${fileName(card.querySelector('h2').textContent)}-${data.from}-${data.to}.png`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    } catch (error) {
+        console.error(error);
+        element('summary').textContent = texts['image.error'];
+        element('summary').scrollIntoView({ block: 'center' });
+    }
+    button.disabled = false;
+}
+for (const button of document.querySelectorAll('#log-statistics .log-save')) {
+    button.addEventListener('click', () => saveImage(button));
+}
+
+// The types of the charts chosen the last time
+try {
+    for (const [name, type] of Object.entries(JSON.parse(localStorage.getItem(TYPES_KEY)) ?? {})) {
+        if (Array.from(types[name]?.options ?? []).some(option => option.value === type)) {
+            types[name].value = type;
+        }
+    }
+} catch {
+    // The browser keeps nothing: the types by default
+}
+for (const select of Object.values(types)) {
+    select.addEventListener('change', () => {
+        try {
+            localStorage.setItem(TYPES_KEY, JSON.stringify(Object.fromEntries(Object.entries(types).map(([name, { value }]) => [name, value]))));
+        } catch {
+            // Only for this page
+        }
         if (data) {
             draw();
         }

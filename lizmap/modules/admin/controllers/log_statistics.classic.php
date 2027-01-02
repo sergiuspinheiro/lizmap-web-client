@@ -28,9 +28,9 @@ class log_statisticsCtrl extends jController
     /** Texts used by the script of the page */
     protected const TEXTS = array(
         'total', 'total.by.day', 'maps', 'users', 'anonymous', 'anonymous.help', 'previous', 'previous.none', 'empty', 'error',
-        'records', 'others', 'show.all', 'show.less', 'filter.by', 'unit.day', 'unit.week', 'unit.month', 'table', 'date', 'hour',
-        'weekday', 'less', 'more', 'place', 'ips', 'country.only', 'map.none', 'map.nodata', 'map.nofile', 'map.internal',
-        'map.unknown', 'map.click',
+        'records', 'others', 'show.all', 'show.less', 'filter.by', 'unit.day', 'unit.week', 'unit.month', 'unit.hour', 'unit.weekday',
+        'table', 'date', 'hour', 'less', 'more', 'place', 'ips', 'country.only', 'map.none', 'map.nodata', 'map.nofile', 'map.internal',
+        'map.unknown', 'map.click', 'image.error',
     );
 
     /**
