@@ -72,13 +72,13 @@ class StatisticsTest extends TestCase
     public function testTotals(): void
     {
         $this->assertSame(
-            array('total' => 5, 'maps' => 3, 'users' => 2, 'anonymous' => 2, 'first' => '2026-12-28', 'last' => '2027-01-02'),
+            array('total' => 5, 'maps' => 3, 'mapsAnonymous' => 2, 'users' => 2, 'first' => '2026-12-28', 'last' => '2027-01-02'),
             $this->statistics->totals($this->filter())
         );
         // The last day is included
         $this->assertSame(1, $this->statistics->totals($this->filter(array('period' => 'custom', 'from' => '2026-12-29', 'to' => '2026-12-29')))['total']);
         $this->assertSame(
-            array('total' => 0, 'maps' => 0, 'users' => 0, 'anonymous' => 0, 'first' => null, 'last' => null),
+            array('total' => 0, 'maps' => 0, 'mapsAnonymous' => 0, 'users' => 0, 'first' => null, 'last' => null),
             $this->statistics->totals($this->filter(array('key' => "x' OR '1'='1")))
         );
     }
@@ -98,14 +98,63 @@ class StatisticsTest extends TestCase
         }
     }
 
-    public function testTimes(): void
+    public function testComplete(): void
     {
-        $times = $this->statistics->times($this->filter());
-        $this->assertSame(array('2026-12-28' => 2, '2026-12-29' => 1, '2027-01-02' => 2), $times['days']);
-        $this->assertSame(2, $times['hours'][0][9]);
-        $this->assertSame(1, $times['hours'][1][23]);
-        $this->assertSame(2, $times['hours'][5][10]);
-        $this->assertSame(5, array_sum(array_map('array_sum', $times['hours'])));
+        $complete = (new StatisticsFilter(array('period' => '7'), '2027-01-02'))->complete('2027-01-02');
+        $this->assertSame(array('2026-12-27', '2027-01-01'), array($complete->from, $complete->to));
+        // As many days before
+        $previous = $complete->previous();
+        $this->assertSame(array('2026-12-21', '2026-12-26'), array($previous->from, $previous->to));
+        $past = $this->filter(array('period' => 'custom', 'from' => '2026-12-01', 'to' => '2026-12-31'))->complete('2027-01-02');
+        $this->assertSame('2026-12-31', $past->to);
+        $this->assertSame('2027-01-01', $this->filter()->complete('2027-01-02')->to);
+        // Only the current day
+        $this->assertNull($this->filter(array('period' => 'custom', 'from' => '2027-01-02', 'to' => '2027-01-02'))->complete('2027-01-02'));
+    }
+
+    public function testSameWeekdaysBefore(): void
+    {
+        $filter = new StatisticsFilter(array('period' => '30'), '2027-01-02');
+        $before = $filter->sameWeekdaysBefore();
+        $this->assertSame(array('2026-10-30', '2026-11-28'), array($before->from, $before->to));
+        $this->assertSame((new DateTime($filter->from))->format('N'), (new DateTime($before->from))->format('N'));
+        $this->assertNull($this->filter()->sameWeekdaysBefore());
+    }
+
+    public function testFirstDay(): void
+    {
+        $this->assertSame('2026-12-28', $this->statistics->firstDay());
+    }
+
+    public function testWithoutAndBetween(): void
+    {
+        $filter = $this->filter(array('key' => 'login', 'user' => 'ana'));
+        $this->assertSame(array('', 'ana'), array($filter->without('key')->key, $filter->without('key')->user));
+        $this->assertSame('login', $filter->key);
+        $filter = $filter->between('2026-01-01', '2026-02-01');
+        $this->assertSame(array('2026-01-01', '2026-02-01'), array($filter->from, $filter->to));
+        $this->assertSame('2026-01-01', $filter->between('2025-01-01', null)->from);
+    }
+
+    public function testDays(): void
+    {
+        $this->assertSame(array(
+            'viewmap' => array('2026-12-28' => 2, '2026-12-29' => 1),
+            'login' => array('2027-01-02' => 1),
+            'print' => array('2027-01-02' => 1),
+        ), $this->statistics->days($this->filter()));
+    }
+
+    public function testHours(): void
+    {
+        $hours = $this->statistics->hours($this->filter());
+        $this->assertSame(array(2, 1, 2), array($hours[0][9], $hours[1][23], $hours[5][10]));
+        $this->assertSame(5, array_sum(array_map('array_sum', $hours)));
+    }
+
+    public function testLastOpenings(): void
+    {
+        $this->assertSame(array('obras/obidos' => '2026-12-29', 'pdm/obidos' => '2026-12-28'), $this->statistics->lastOpenings());
     }
 
     public function testCountBy(): void

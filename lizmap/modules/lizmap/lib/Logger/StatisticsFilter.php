@@ -96,6 +96,68 @@ class StatisticsFilter
     }
 
     /**
+     * The same filter on the days before, beginning on the same day of the week: two lines
+     * over each other would otherwise compare a Saturday with a Thursday.
+     *
+     * @return null|self null when the period has no beginning or no end
+     */
+    public function sameWeekdaysBefore(): ?self
+    {
+        $previous = $this->previous();
+        if ($previous) {
+            $length = (new \DateTime($this->from))->diff(new \DateTime($this->to))->days + 1;
+            $shift = (int) ceil($length / 7) * 7;
+            $previous->from = self::addDays($this->from, -$shift);
+            $previous->to = self::addDays($this->to, -$shift);
+        }
+
+        return $previous;
+    }
+
+    /**
+     * The same filter without the current day, which is not over and would look like a fall.
+     *
+     * @param string $today the current day, as Y-m-d
+     *
+     * @return null|self null when there is no other day
+     */
+    public function complete(string $today): ?self
+    {
+        $complete = clone $this;
+        if (!$this->to || $this->to >= $today) {
+            $complete->period = 'custom';
+            $complete->to = self::addDays($today, -1);
+        }
+
+        return $complete->from && $complete->from > $complete->to ? null : $complete;
+    }
+
+    /**
+     * The same filter with all the values of one name: a list keeps its other items when one is chosen.
+     *
+     * @param string $name key, repository, map or user
+     */
+    public function without(string $name): self
+    {
+        $filter = clone $this;
+        $filter->{$name} = '';
+
+        return $filter;
+    }
+
+    /**
+     * The same filter with a first and a last day.
+     */
+    public function between(?string $from, ?string $to): self
+    {
+        $filter = clone $this;
+        $filter->from = $this->from ?? $from;
+        $filter->to = $this->to ?? $to;
+
+        return $filter;
+    }
+
+    /**
      * The SQL condition on the table log_detail.
      *
      * @param callable(string): string $quote quotes a text for the database

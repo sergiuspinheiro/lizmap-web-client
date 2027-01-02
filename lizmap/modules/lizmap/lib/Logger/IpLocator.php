@@ -105,16 +105,17 @@ class IpLocator
     }
 
     /**
-     * Group the addresses by place.
+     * Group the addresses by region and by country: the cities given for an address
+     * are often wrong, because they are the ones of the equipment of the operator.
      *
      * @param array<string, int> $ips the number of records of each address
      *
-     * @return array{places: array<int, array<string, mixed>>, internal: int, unknown: int} the records of each place,
-     *                                                                                      of the local network, and without a place
+     * @return array{regions: array<int, array<string, mixed>>, countries: array<int, array<string, mixed>>, internal: int, unknown: int}
+     *                                                                                                                                    the places, and the records of the local network and without a place
      */
     public function places(array $ips): array
     {
-        $places = array();
+        $regions = $countries = array();
         $internal = $unknown = 0;
         foreach ($ips as $ip => $count) {
             $ip = (string) $ip;
@@ -129,17 +130,57 @@ class IpLocator
 
                 continue;
             }
-            $id = implode('|', array($place['country'], $place['region'], $place['city']));
-            $places[$id] = $places[$id] ?? $place + array('count' => 0, 'ipCount' => 0, 'ips' => array());
-            $places[$id]['count'] += $count;
-            ++$places[$id]['ipCount'];
-            if (count($places[$id]['ips']) < self::MAX_IPS_BY_PLACE) {
-                $places[$id]['ips'][] = array('ip' => $ip, 'count' => $count);
-            }
+            $country = array('region' => '', 'country' => $place['country']);
+            self::add($countries, $country, $place, $ip, $count);
+            self::add($regions, array('region' => $place['region']) + $country, $place, $ip, $count);
         }
-        usort($places, static fn ($a, $b) => $b['count'] <=> $a['count']);
 
-        return array('places' => $places, 'internal' => $internal, 'unknown' => $unknown);
+        return array(
+            'regions' => self::sorted($regions), 'countries' => self::sorted($countries),
+            'internal' => $internal, 'unknown' => $unknown,
+        );
+    }
+
+    /**
+     * Add an address to its group.
+     *
+     * @param array<string, array<string, mixed>> $groups the groups
+     * @param array<string, string>               $names  the names of the group
+     * @param array<string, mixed>                $place  the place of the address
+     */
+    protected static function add(array &$groups, array $names, array $place, string $ip, int $count): void
+    {
+        $id = implode('|', $names);
+        $group = $groups[$id] ?? $names + array('lon' => 0, 'lat' => 0, 'count' => 0, 'ipCount' => 0, 'ips' => array());
+        // The place of the group is the one of most of its records, never in the sea between two of them
+        $position = $place['region'].'|'.$place['city'];
+        $group['positions'][$position] = ($group['positions'][$position] ?? 0) + $count;
+        if ($group['positions'][$position] >= max($group['positions'])) {
+            $group['lon'] = $place['lon'];
+            $group['lat'] = $place['lat'];
+        }
+        $group['count'] += $count;
+        ++$group['ipCount'];
+        if (count($group['ips']) < self::MAX_IPS_BY_PLACE) {
+            $group['ips'][] = array('ip' => $ip, 'count' => $count);
+        }
+        $groups[$id] = $group;
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $groups
+     *
+     * @return array<int, array<string, mixed>> the groups with the most records first
+     */
+    protected static function sorted(array $groups): array
+    {
+        usort($groups, static fn ($a, $b) => $b['count'] <=> $a['count']);
+
+        return array_map(static function ($group) {
+            unset($group['positions']);
+
+            return $group;
+        }, $groups);
     }
 
     /**
@@ -149,6 +190,13 @@ class IpLocator
     {
         $names = $item['names'] ?? array();
 
-        return (string) ($names[$this->lang] ?? $names['en'] ?? '');
+        foreach ($names as $lang => $name) {
+            // Portuguese is only given as pt-BR, for example
+            if (strtok((string) $lang, '-') === $this->lang) {
+                return (string) $name;
+            }
+        }
+
+        return (string) ($names['en'] ?? '');
     }
 }

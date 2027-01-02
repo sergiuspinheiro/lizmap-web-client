@@ -52,8 +52,9 @@ export default class LogPlacesMap {
      * Show places
      * @param {Array<object>} places - The places, the highest first: the small circles are over the large ones
      * @param {string} color - The color of the circles, as #rrggbb
+     * @param {number} maxZoom - The highest zoom, for places close to each other
      */
-    show(places, color) {
+    show(places, color, maxZoom) {
         this._source.clear();
         const max = places[0]?.count ?? 1;
         this._source.addFeatures(places.map((place, index) => {
@@ -72,7 +73,7 @@ export default class LogPlacesMap {
         if (places.length) {
             // A few far visits must not hide where most of them are
             const main = mainPlaces(places).map(place => fromLonLat([place.lon, place.lat]));
-            this._map.getView().fit(boundingExtent(main), { padding: [40, 40, 40, 40], maxZoom: 9 });
+            this._map.getView().fit(boundingExtent(main), { padding: [40, 40, 40, 40], maxZoom });
         }
     }
 }
