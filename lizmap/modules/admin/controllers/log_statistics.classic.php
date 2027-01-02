@@ -31,7 +31,7 @@ class log_statisticsCtrl extends jController
         'total', 'total.all', 'total.by.day', 'maps', 'users', 'users.help', 'maps.anonymous', 'maps.anonymous.help', 'previous', 'previous.same', 'previous.none',
         'empty', 'error', 'records', 'others', 'show.all', 'show.less', 'filter.by', 'filter.remove', 'unit.day', 'unit.week', 'unit.month',
         'unit.hour', 'unit.weekday', 'unit.grid', 'average', 'partial', 'partial.short', 'now', 'before', 'before.none', 'keyboard', 'table', 'date', 'hour', 'less', 'more',
-        'place', 'ips', 'country.only', 'map.none', 'map.nodata', 'map.nofile', 'map.internal', 'map.unknown', 'map.click', 'image.error',
+        'place', 'ips', 'country.only', 'map.none', 'map.nodata', 'map.nofile', 'map.internal', 'map.unknown', 'map.click', 'image.error', 'report.page', 'report.error',
         'unopened.none', 'unopened.map', 'unopened.last', 'unopened.never', 'summary.maps', 'summary.map', 'summary.day', 'summary.hours',
         'summary.unopened',
     );

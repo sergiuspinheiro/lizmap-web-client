@@ -38,11 +38,12 @@ function pageRules() {
  * @param {object} options - The options
  * @param {string} [options.hide] - Selector of what is not drawn
  * @param {string} [options.caption] - A text added below
+ * @param {?number} [options.width] - The width of the element in the image, in pixels, when it is not the one in the page
  * @param {number} [options.scale] - Pixels of the image by pixel of the page
  * @returns {Promise<Blob>} The image
  */
-export async function elementToPng(element, { hide = '', caption = '', scale = 2 } = {}) {
-    const width = Math.ceil(element.getBoundingClientRect().width);
+export async function elementToPng(element, { hide = '', caption = '', width: asked = null, scale = 2 } = {}) {
+    const width = asked ?? Math.ceil(element.getBoundingClientRect().width);
     const clone = element.cloneNode(true);
 
     // The copy of a canvas is empty

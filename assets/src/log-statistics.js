@@ -17,6 +17,10 @@ const { url, exportUrl, keys, lang, texts } = JSON.parse(document.getElementById
 const LIST_LIMIT = 8;
 const REPORT_LIMIT = 50;
 const PLACES_LIMIT = 20;
+/** Width of the charts of the report, in pixels */
+const CHART_WIDTH = 900;
+/** Width between the margins of an A4 page, in pixels */
+const PAPER_WIDTH = 680;
 const COLOR_STEPS = 5;
 /** Zoom of the map when there is only one place */
 const REGION_ZOOM = 9;
@@ -35,6 +39,7 @@ const element = name => document.getElementById(`log-${name}`);
 const page = document.getElementById('log-statistics');
 const form = element('filters');
 const tooltip = element('tooltip');
+const reportButtons = Array.from(form.querySelectorAll('[name="format"]'));
 
 const number = new Intl.NumberFormat(lang);
 const decimal = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
@@ -212,52 +217,54 @@ function weekdaySums() {
 
 /**
  * The totals of the period
- * @returns {import('lit-html').TemplateResult} The template
+ * @returns {Array<{title: string, value: number, help: string}>} The totals, the main one first
  */
-function totalsTemplate() {
+function totals() {
     const { total, maps, mapsAnonymous, users } = data.totals;
     const average = weekdaySums().sums.reduce((sum, count) => sum + count, 0) / periodLength(data.hours.from, data.hours.to);
+    const list = [
+        { title: texts.users, value: users, help: previousText('users') || texts['users.help'] },
+        { title: texts['total.all'], value: total, help: [text('total.by.day', averageText(average)), previousText('total')].filter(Boolean).join(' · ') },
+    ];
     // The other subjects have no opening
-    const withMaps = maps || !data.chosen.key;
-    return html`
-        ${withMaps ? html`
-            ${totalTemplate(texts.maps, maps, previousText('maps'), true)}
-            ${totalTemplate(texts['maps.anonymous'], mapsAnonymous, maps ? text('maps.anonymous.help', percent.format(mapsAnonymous / maps)) : '')}` : nothing}
-        ${totalTemplate(texts.users, users, previousText('users') || texts['users.help'])}
-        ${totalTemplate(texts['total.all'], total, [text('total.by.day', averageText(average)), previousText('total')].filter(Boolean).join(' · '), !withMaps)}`;
+    return maps || !data.chosen.key ? [
+        { title: texts.maps, value: maps, help: previousText('maps') },
+        { title: texts['maps.anonymous'], value: mapsAnonymous, help: maps ? text('maps.anonymous.help', percent.format(mapsAnonymous / maps)) : '' },
+        ...list,
+    ] : list.reverse();
 }
 
 /**
  * What the charts show, in sentences
- * @returns {import('lit-html').TemplateResult} The template
+ * @returns {string[]} The sentences
  */
-function sentencesTemplate() {
+function sentences() {
     const { maps } = data.totals;
     const days = Object.entries(sumDays(Object.values(data.days))).sort((a, b) => b[1] - a[1]);
     const { sums, days: weekdaysCount } = weekdaySums();
     const length = periodLength(data.hours.from, data.hours.to);
-    const sentences = [];
+    const list = [];
     if (maps) {
         const compared = previousText('maps');
-        sentences.push(`${text('summary.maps', number.format(maps))}${compared ? ` (${compared})` : ''}.`);
+        list.push(`${text('summary.maps', number.format(maps))}${compared ? ` (${compared})` : ''}.`);
     }
     if (data.mostOpened && maps && !data.chosen.map) {
-        sentences.push(text('summary.map', data.mostOpened.label, percent.format(data.mostOpened.count / maps)));
+        list.push(text('summary.map', data.mostOpened.label, percent.format(data.mostOpened.count / maps)));
     }
     if (days.length > 1) {
-        sentences.push(text('summary.day', fullDay.format(parseDay(days[0][0])), number.format(days[0][1])));
+        list.push(text('summary.day', fullDay.format(parseDay(days[0][0])), number.format(days[0][1])));
     }
     // One week is not enough to compare its days
     if (length >= 2 * WEEK && sums.some(Boolean)) {
         const averages = sums.map((sum, day) => sum / weekdaysCount[day]);
         const hours = Array.from({ length: HOURS }, (_, hour) => data.hours.counts.reduce((sum, counts) => sum + counts[hour], 0));
         const hour = hours.indexOf(Math.max(...hours));
-        sentences.push(text('summary.hours', weekdays[averages.indexOf(Math.max(...averages))][1], `${hour}h`, `${(hour + 1) % HOURS}h`));
+        list.push(text('summary.hours', weekdays[averages.indexOf(Math.max(...averages))][1], `${hour}h`, `${(hour + 1) % HOURS}h`));
     }
     if (data.unopened.length) {
-        sentences.push(text('summary.unopened', number.format(data.unopened.length)));
+        list.push(text('summary.unopened', number.format(data.unopened.length)));
     }
-    return html`${sentences.map(sentence => html`<li>${sentence}</li>`)}`;
+    return list;
 }
 
 /**
@@ -577,8 +584,8 @@ function draw() {
     if (empty) {
         return;
     }
-    render(totalsTemplate(), element('totals'));
-    render(sentencesTemplate(), element('sentences'));
+    render(totals().map(({ title, value, help }, index) => totalTemplate(title, value, help, index === 0)), element('totals'));
+    render(sentences().map(sentence => html`<li>${sentence}</li>`), element('sentences'));
     render(timelineTemplate(), element('timeline'));
     for (const name of LISTS) {
         render(listTemplate(name), element(`by-${name}`));
@@ -624,7 +631,9 @@ async function load() {
         return;
     }
     element('result').classList.remove('log-loading');
-    element('print').disabled = !answer;
+    for (const button of [element('print'), ...reportButtons]) {
+        button.disabled = !answer?.totals.total;
+    }
     if (!answer) {
         element('summary').textContent = texts.error;
         element('result').hidden = true;
@@ -687,10 +696,41 @@ element('print').addEventListener('click', () => window.print());
 for (const [name, value] of [['beforeprint', true], ['afterprint', false]]) {
     window.addEventListener(name, () => {
         printing = value;
+        // The map is not drawn again for the paper: it is made smaller
+        const width = element('places-map').offsetWidth;
+        if (value && width) {
+            page.style.setProperty('--log-map-width', `${width}px`);
+            page.style.setProperty('--log-map-zoom', Math.min(1, PAPER_WIDTH / width));
+        }
         if (data) {
             draw();
         }
     });
+}
+
+/**
+ * Download a file
+ * @param {Blob} blob - The file
+ * @param {string} title - Its title, whose period is added to make its name
+ * @param {string} extension - Its extension
+ */
+function download(blob, title, extension) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `${fileName(title)}-${data.from}-${data.to}.${extension}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+/**
+ * Tell that a file was not made
+ * @param {Error} error - Why, for the console
+ * @param {string} name - Name of the text
+ */
+function showError(error, name) {
+    console.error(error);
+    element('summary').textContent = texts[name];
+    element('summary').scrollIntoView({ block: 'center' });
 }
 
 /**
@@ -702,20 +742,157 @@ async function saveImage(button) {
     button.disabled = true;
     try {
         const blob = await elementToPng(card, { hide: '.no-print, .ol-zoom', caption: captionText() });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `${fileName(card.querySelector('h2').textContent)}-${data.from}-${data.to}.png`;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        download(blob, card.querySelector('h2').textContent, 'png');
     } catch (error) {
-        console.error(error);
-        element('summary').textContent = texts['image.error'];
-        element('summary').scrollIntoView({ block: 'center' });
+        showError(error, 'image.error');
     }
     button.disabled = false;
 }
 for (const button of document.querySelectorAll('#log-statistics .log-save')) {
     button.addEventListener('click', () => saveImage(button));
+}
+
+/**
+ * A chart for the report
+ * @param {HTMLElement} chart - The element
+ * @param {string} alt - What it shows
+ * @param {object} size - The size, for the image and for the report
+ * @param {number} [size.width] - Its width in pixels, the same one on a phone and on a large screen
+ * @param {number} [size.maxHeight] - Its highest height in the page, in centimeters
+ * @returns {Promise<object>} The block of the report
+ */
+async function chartBlock(chart, alt, { width, maxHeight } = {}) {
+    const blob = await elementToPng(chart, { hide: '.no-print, .ol-zoom', width });
+    const { width: imageWidth, height } = await createImageBitmap(blob);
+    return { type: 'image', data: new Uint8Array(await blob.arrayBuffer()), width: imageWidth, height, maxHeight, alt };
+}
+
+/**
+ * A list for the report: a table, whose bars have the colors of the ring when it is the type chosen
+ * @param {string} name - Name of the filter
+ * @returns {Promise<object[]>} The blocks of the report
+ */
+async function listBlocks(name) {
+    const items = data.by[name];
+    const type = types[name].value;
+    const ring = type === 'pie' ? element(`by-${name}`).querySelector('.log-pie') : null;
+    const { shown, others, othersCount } = topItems(items, ring ? PIE_LIMIT : REPORT_LIMIT, data.chosen[name]);
+    const given = ring ? assignColors(listColors[name], shown.map(({ value }) => value), COLORS_COUNT) : null;
+    const style = getComputedStyle(page);
+    const color = part => style.getPropertyValue(`--log-color-${part}`).trim();
+    const total = items.reduce((sum, { count }) => sum + count, 0);
+    const row = (label, count, barColor) => [
+        label, ...type === 'table' ? [] : [{ bar: count / items[0].count, color: barColor }], number.format(count), percent.format(count / total),
+    ];
+    const title = form.elements[name].labels[0].textContent;
+    return [
+        ...ring ? [await chartBlock(ring, title, { maxHeight: 5 })] : [],
+        {
+            type: 'table',
+            columns: [
+                { title, width: type === 'table' ? 0.7 : 0.4 }, ...type === 'table' ? [] : [{ width: 0.3 }],
+                { title: texts.total, width: 0.18, right: true }, { title: '%', width: 0.12, right: true },
+            ],
+            rows: [
+                ...shown.map(({ value, label, count }) => row(label, count, given ? color(given.get(value)) : mainColor.value)),
+                ...others ? [row(text('others', number.format(others)), othersCount, given ? color('others') : mainColor.value)] : [],
+            ],
+        },
+    ];
+}
+
+/**
+ * The places for the report, never with the addresses
+ * @returns {Promise<object[]>} The blocks of the report
+ */
+async function placesBlocks() {
+    const places = shownPlaces();
+    if (!places.length) {
+        return [];
+    }
+    const { internal, unknown } = data.places;
+    const { shown, others, othersCount } = topItems(places, PLACES_LIMIT);
+    return [
+        { type: 'heading', text: element('places').closest('section').querySelector('h2').textContent },
+        await chartBlock(element('places-map'), texts.place, { maxHeight: 9 }),
+        {
+            type: 'table',
+            columns: [{ title: texts.place, width: 0.6 }, { title: texts.ips, width: 0.2, right: true }, { title: texts.total, width: 0.2, right: true }],
+            rows: [
+                ...shown.map(place => [placeName(place), number.format(place.ipCount), number.format(place.count)]),
+                ...others ? [[text('others', number.format(others)), '', number.format(othersCount)]] : [],
+            ],
+        },
+        ...internal ? [{ type: 'text', text: text('map.internal', number.format(internal)) }] : [],
+        ...unknown ? [{ type: 'text', text: text('map.unknown', number.format(unknown)) }] : [],
+        { type: 'small', text: 'IP Geolocation by DB-IP (https://db-ip.com)' },
+    ];
+}
+
+/**
+ * The report, with the same content as the printed one. The charts are images and the lists are tables which can be changed
+ * @returns {Promise<import('./modules/ReportFile.js').Report>} The report
+ */
+async function makeReport() {
+    const sectionTitle = name => ({ type: 'heading', text: element(name).closest('section').querySelector('h2').textContent });
+    const lists = [];
+    for (const name of LISTS) {
+        lists.push(sectionTitle(`by-${name}`), ...await listBlocks(name));
+    }
+    const { shown, others } = topItems(data.unopened, REPORT_LIMIT);
+    const title = page.querySelector('h1').textContent;
+    return {
+        title,
+        lang,
+        page: texts['report.page'],
+        blocks: [
+            { type: 'title', text: title },
+            { type: 'text', text: [element('site').textContent, captionText()].filter(Boolean).join(' · ') },
+            sectionTitle('sentences'),
+            {
+                type: 'table',
+                columns: [{ width: 0.35 }, { width: 0.2, right: true }, { width: 0.45 }],
+                rows: totals().map(({ title: name, value, help }) => [name, number.format(value), help]),
+            },
+            { type: 'list', items: sentences() },
+            sectionTitle('timeline'),
+            await chartBlock(element('timeline'), texts.total, { width: CHART_WIDTH }),
+            ...lists,
+            sectionTitle('unopened'),
+            shown.length ? {
+                type: 'table',
+                columns: [{ title: texts['unopened.map'], width: 0.75 }, { title: texts['unopened.last'], width: 0.25, right: true }],
+                rows: [
+                    ...shown.map(({ id, title: name, last }) => [name ? `${name} (${id})` : id, last ? fullDay.format(parseDay(last)) : texts['unopened.never']]),
+                    ...others ? [[text('others', number.format(others)), '']] : [],
+                ],
+            } : { type: 'text', text: texts['unopened.none'] },
+            sectionTitle('hours'),
+            await chartBlock(element('hours'), texts['unit.grid'], { width: CHART_WIDTH }),
+            ...await placesBlocks(),
+        ],
+    };
+}
+
+/**
+ * Download the report in a text document
+ * @param {HTMLButtonElement} button - The button of the format
+ */
+async function saveReport(button) {
+    button.disabled = true;
+    try {
+        const { toDocx, toOdt } = await import(/* webpackChunkName: 'report-file' */ './modules/ReportFile.js');
+        const report = await makeReport();
+        download(button.value === 'odt'
+            ? new Blob([toOdt(report)], { type: 'application/vnd.oasis.opendocument.text' })
+            : new Blob([toDocx(report)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), report.title, button.value);
+    } catch (error) {
+        showError(error, 'report.error');
+    }
+    button.disabled = false;
+}
+for (const button of reportButtons) {
+    button.addEventListener('click', () => saveReport(button));
 }
 
 /**

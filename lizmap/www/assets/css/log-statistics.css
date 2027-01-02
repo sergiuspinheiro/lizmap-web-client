@@ -485,6 +485,18 @@
     }
 }
 
+@page {
+    size: a4;
+    margin: 18mm 15mm;
+
+    /* The browsers without these boxes print their own number */
+    @bottom-right {
+        content: counter(page) " / " counter(pages);
+        color: #555;
+        font: 8.5pt Arial, sans-serif;
+    }
+}
+
 @media print {
     #header,
     #menu,
@@ -496,39 +508,116 @@
         display: none !important;
     }
 
+    /* The margins are the ones of the page, and the header has no room to keep */
+    body,
+    #content,
+    #content .row,
     #content .col-sm-10 {
         width: 100%;
+        max-width: none;
+        min-height: 0;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    #log-statistics {
+        font-size: 10pt;
     }
 
     #log-statistics .print-only {
         display: block;
+        margin: 0 0 0.25rem;
+    }
+
+    #log-statistics h1 {
+        margin: 0 0 0.5rem;
+        font-size: 22pt;
+    }
+
+    #log-statistics #log-caption {
+        margin-bottom: 1rem;
+        font-size: 12pt;
     }
 
     #log-statistics * {
         print-color-adjust: exact;
     }
 
+    /* Without frame, a section cut between two pages has no open side */
+    #log-statistics section.card {
+        display: block;
+        margin-bottom: 1.25rem !important;
+        border: 0;
+    }
+
+    #log-statistics .card-header {
+        padding: 0 0 0.25rem;
+        border-bottom: 1px solid #aab7bf;
+        background: none;
+        break-after: avoid;
+    }
+
+    #log-statistics section > .card-body {
+        padding: 0.75rem 0 0;
+    }
+
     #log-statistics .log-totals {
         grid-template-columns: repeat(4, 1fr);
     }
 
-    #log-statistics .log-columns {
-        display: block;
+    #log-statistics .log-totals .card-body {
+        padding: 0.5rem 0.75rem;
     }
 
-    #log-statistics section,
-    #log-statistics .card-header,
+    #log-statistics .log-total {
+        font-size: 18pt;
+    }
+
+    /* Two lists side by side */
+    #log-statistics .log-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 1.5rem;
+    }
+
+    #log-statistics .log-list button,
+    #log-statistics .log-others {
+        padding: 0.2rem 0;
+        font-size: 9pt;
+    }
+
+    #log-statistics .log-pie {
+        width: 9rem;
+    }
+
+    #log-statistics .table {
+        font-size: 9pt;
+    }
+
+    #log-statistics #log-places-map {
+        width: var(--log-map-width);
+        zoom: var(--log-map-zoom);
+    }
+
     #log-statistics .log-list li,
     #log-statistics .log-totals,
     #log-statistics .log-chart,
+    #log-statistics .log-key,
     #log-statistics .log-pie,
     #log-statistics .log-hours,
+    #log-statistics #log-sentences,
     #log-statistics #log-places-map,
-    #log-statistics tr {
+    #log-statistics tr,
+    #log-statistics section:has(#log-timeline),
+    #log-statistics .log-columns section:not(:has(li:nth-child(20)), :has(tbody tr:nth-child(25))),
+    #log-statistics section:has(#log-hours) {
         break-inside: avoid;
     }
 
-    #log-statistics .card-header {
+    /* A page never begins or ends with one line alone */
+    #log-statistics thead,
+    #log-statistics tbody tr:first-child,
+    #log-statistics tbody tr:nth-last-child(2),
+    #log-statistics .log-list li:first-child {
         break-after: avoid;
     }
 }
