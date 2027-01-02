@@ -30,10 +30,16 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * "What applies here?" page: a simple page for each map, enabled in the administration, to search a place or click on the map and read which polygon layers cover it
 * Edition - Support QGIS dynamic default-value expressions in edit forms, including geometry-based (`$x`, `$y`, `$area`, `$length`, `$geometry`) and field-referencing expressions (e.g. `"firstname" || ' ' || "lastname"`). Defaults are re-evaluated when the geometry is drawn/edited and when a referenced field changes, honoring QGIS's `applyOnUpdate` flag.
 * Dataviz - A click on a bar, a slice or a bin of a chart filters its layer in the map and the other charts of this layer, in addition to the other filters. A second click removes the filter. Counters give the number of features in the map area. Disabled by default, to be enabled in the administration (Modules)
+* Dataviz - Each trace can have its own name, unit, aggregation, value axis, and type to combine bars and lines in the same chart
+* Dataviz - Display the values of all the traces when hovering a bar or a scatter chart with several traces
+* Dataviz - Reverse the value axis of a trace, for example for rain bars hanging from the top
+* Map - A north arrow is displayed once the map has been rotated: a click resets the rotation, a long press locks it
+* Print - The measures of the drawn geometries are printed
 * Draw - New "Fill an area" tool in the snapping panel: click inside an area closed by lines to draw its polygon. The lines are the features of the snapping layers (the drawings included); the gaps smaller than the closing tolerance, in pixels or meters, are closed and the free ends are shown when the area is not closed.
 
 ### Changed
 
+* Dataviz - Light theme by default for the panel, when the project does not choose one
 * Public participation: an email tells the moderators that contributions are waiting, at most once by hour; the moderation has a search, a filter by subject, and decisions about several contributions at once, and tells when somebody else already decided; the text typed is not lost when the page is reloaded, and the address to follow the contribution can be copied
 * Alerts by email: an email proposes to renew a subscription 30 days before its end; the command `alerts:send` only reads the layers again for the subscriptions with something new near them
 * Location plan: a page open to everybody checks that a document was made by the site and was not changed

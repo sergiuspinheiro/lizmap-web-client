@@ -2,7 +2,7 @@ import { expect } from 'chai';
 
 import {
     getCategoryField, getSelectionExpression, getSelectionFromPoints, getSelectionLabel,
-    getTraceCategories, isSameSelection, isSelected
+    getTraceCategories, isHorizontal, isSameSelection, isSelected
 } from 'assets/src/modules/filter/ChartSelection.js';
 
 describe('ChartSelection', function () {
@@ -26,6 +26,17 @@ describe('ChartSelection', function () {
         expect(getTraceCategories({ type: 'bar', x: [1], y: ['a'], orientation: 'h' })).to.deep.eq(['a']);
         expect(getTraceCategories({ type: 'pie', labels: ['a'], values: [1] })).to.deep.eq(['a']);
         expect(getTraceCategories({ type: 'pie' })).to.deep.eq([]);
+    });
+
+    it('reads the categories of a line combined with horizontal bars', function () {
+        const bars = { type: 'bar', x: [1, 2], y: ['a', 'b'], orientation: 'h' };
+        const line = { type: 'scattergl', x: [10, 20], y: ['a', 'b'] };
+        expect(isHorizontal([line, bars])).to.be.eq(true);
+        expect(isHorizontal([line])).to.be.eq(false);
+        expect(isHorizontal(undefined)).to.be.eq(false);
+        expect(getTraceCategories(line, true)).to.deep.eq(['a', 'b']);
+        expect(getSelectionFromPoints([{ data: line, pointNumber: 1 }], true)).to.deep.eq({ values: ['b'] });
+        expect(getSelectionFromPoints([{ data: line, pointNumber: 1 }], false)).to.deep.eq({ values: [20] });
     });
 
     it('getSelectionFromPoints', function () {
