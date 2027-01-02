@@ -39,6 +39,50 @@
     line-height: 1.2;
 }
 
+#log-statistics .log-main {
+    border-left: 4px solid var(--log-color);
+}
+
+/* The period and the filters stay in sight below the header, see --page-header in page.css */
+#log-statistics .log-current {
+    position: sticky;
+    z-index: 10;
+    top: var(--log-top);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0;
+    background: #fff;
+}
+
+#log-statistics #log-summary {
+    margin: 0;
+}
+
+#log-statistics #log-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+#log-statistics .log-chip {
+    max-width: 100%;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--log-color);
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--log-color) 12%, #fff);
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+#log-statistics .log-chip:hover {
+    background: color-mix(in srgb, var(--log-color) 25%, #fff);
+}
+
 #log-statistics .log-columns {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
@@ -171,6 +215,90 @@
     background: var(--log-color);
 }
 
+/* Not over, or not entirely in the period */
+#log-statistics .log-bars span.log-partial:not(.log-stack),
+#log-statistics .log-swatch.log-partial:not(.log-dot) {
+    background: repeating-linear-gradient(135deg, var(--log-color) 0 3px, color-mix(in srgb, var(--log-color) 30%, #fff) 3px 6px);
+}
+
+#log-statistics .log-bars .log-stack {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 1px;
+    overflow: hidden;
+    background: none;
+}
+
+#log-statistics .log-bars .log-stack span {
+    flex: 1 1 0;
+    max-width: none;
+    border-radius: 0;
+    background: var(--log-part);
+}
+
+#log-statistics .log-bars .log-stack.log-partial {
+    opacity: 0.5;
+}
+
+#log-statistics .log-bars i.log-partial,
+#log-statistics .log-dot.log-partial {
+    border: 2px solid var(--log-color);
+    background: #fff;
+}
+
+#log-statistics .log-bars i.log-partial {
+    width: 8px;
+    height: 8px;
+    margin: 0 0 -4px -4px;
+}
+
+#log-statistics .log-dot {
+    border-radius: 50%;
+}
+
+#log-statistics .log-swatch.log-now,
+#log-statistics .log-swatch.log-pale {
+    background: var(--log-color);
+}
+
+#log-statistics .log-swatch.log-pale {
+    opacity: 0.5;
+}
+
+/* The period before, over the columns */
+#log-statistics .log-bars svg {
+    z-index: 1;
+    pointer-events: none;
+}
+
+#log-statistics .log-bars .log-before {
+    stroke: #444;
+    stroke-dasharray: 5 4;
+}
+
+#log-statistics .log-dash {
+    display: inline-block;
+    width: 1.5rem;
+    margin-right: 0.5rem;
+    border-top: 2px dashed #444;
+    vertical-align: middle;
+}
+
+#log-statistics .log-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    font-size: 0.875rem;
+    list-style: none;
+}
+
+#log-statistics .log-active {
+    outline: 2px solid #000;
+    outline-offset: -1px;
+}
+
 #log-statistics .log-dates {
     position: relative;
     grid-column: 2;
@@ -226,6 +354,18 @@
     height: 100%;
     border-radius: 0 4px 4px 0;
     background: var(--log-color);
+}
+
+/* The value chosen, among the other ones */
+#log-statistics .log-chosen .log-label,
+#log-statistics .log-chosen td {
+    font-weight: bold;
+}
+
+#log-statistics .log-faded .log-bar,
+#log-statistics .log-faded .log-swatch,
+#log-statistics circle.log-faded {
+    opacity: 0.3;
 }
 
 /* Ring and its colors */
@@ -330,7 +470,19 @@
     background: #333;
     color: #fff;
     font-size: 0.8rem;
+    white-space: pre-line;
     pointer-events: none;
+}
+
+/* On a phone, the days are only asked when they are chosen: they are written above the results */
+@media (width < 768px) {
+    #log-statistics #log-filters:not(:has(#log-period option[value="custom"]:checked)) .log-day {
+        display: none;
+    }
+
+    #log-statistics .log-totals {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 @media print {

@@ -64,48 +64,92 @@ class Statistics
     }
 
     /**
-     * @return array{total: int, maps: int, users: int, anonymous: int, first: null|string, last: null|string}
+     * @return array{total: int, maps: int, mapsAnonymous: int, users: int, first: null|string, last: null|string}
      */
     public function totals(StatisticsFilter $filter): array
     {
         $row = $this->rows('SELECT COUNT(*) AS total,'
             .' SUM(CASE WHEN log_key = \'viewmap\' THEN 1 ELSE 0 END) AS maps,'
+            .' SUM(CASE WHEN log_key = \'viewmap\' AND COALESCE(log_user, \'\') = \'\' THEN 1 ELSE 0 END) AS maps_anonymous,'
             .' COUNT(DISTINCT CASE WHEN log_user <> \'\' THEN log_user END) AS users,'
-            .' SUM(CASE WHEN COALESCE(log_user, \'\') = \'\' THEN 1 ELSE 0 END) AS anonymous,'
             .' MIN(log_timestamp) AS first_time, MAX(log_timestamp) AS last_time'
             .$this->from($filter))[0];
 
         return array(
             'total' => (int) $row->total,
             'maps' => (int) $row->maps,
+            'mapsAnonymous' => (int) $row->maps_anonymous,
             'users' => (int) $row->users,
-            'anonymous' => (int) $row->anonymous,
             'first' => $row->first_time ? substr($row->first_time, 0, 10) : null,
             'last' => $row->last_time ? substr($row->last_time, 0, 10) : null,
         );
     }
 
     /**
-     * The counts by day, and by hour of each day of the week.
+     * The counts by day, for each key.
      *
-     * @return array{days: array<string, int>, hours: array<int, int[]>} the hours of Monday first
+     * @return array<string, array<string, int>> the days, as Y-m-d, by key
      */
-    public function times(StatisticsFilter $filter): array
+    public function days(StatisticsFilter $filter): array
     {
-        // The text of a date is the same in PostgreSQL, MySQL and SQLite
-        $text = 'CAST(log_timestamp AS CHAR(19))';
-        $days = array();
+        $day = $this->timestampPart(1, 10);
+        $keys = array();
+        foreach ($this->rows('SELECT log_key, '.$day.' AS log_day, COUNT(*) AS total'
+            .$this->from($filter).' AND log_timestamp IS NOT NULL GROUP BY log_key, '.$day.' ORDER BY '.$day) as $row) {
+            $keys[$row->log_key][$row->log_day] = (int) $row->total;
+        }
+
+        return $keys;
+    }
+
+    /**
+     * The counts by hour of each day of the week.
+     *
+     * @return array<int, int[]> the hours of Monday first
+     */
+    public function hours(StatisticsFilter $filter): array
+    {
+        $day = $this->timestampPart(1, 10);
+        $hour = $this->timestampPart(12, 2);
         $hours = array_fill(0, 7, array_fill(0, 24, 0));
-        foreach ($this->rows('SELECT SUBSTR('.$text.', 1, 10) AS log_day, SUBSTR('.$text.', 12, 2) AS log_hour, COUNT(*) AS total'
-            .$this->from($filter).' AND log_timestamp IS NOT NULL'
-            .' GROUP BY SUBSTR('.$text.', 1, 10), SUBSTR('.$text.', 12, 2)') as $row) {
-            $days[$row->log_day] = ($days[$row->log_day] ?? 0) + (int) $row->total;
+        foreach ($this->rows('SELECT '.$day.' AS log_day, '.$hour.' AS log_hour, COUNT(*) AS total'
+            .$this->from($filter).' AND log_timestamp IS NOT NULL GROUP BY '.$day.', '.$hour) as $row) {
             $weekday = (int) (new \DateTime($row->log_day))->format('N') - 1;
             $hours[$weekday][(int) $row->log_hour] += (int) $row->total;
         }
-        ksort($days);
 
-        return array('days' => $days, 'hours' => $hours);
+        return $hours;
+    }
+
+    /**
+     * The first day of the whole log: there is nothing to compare with before it.
+     *
+     * @return null|string the day, as Y-m-d
+     */
+    public function firstDay(): ?string
+    {
+        $day = '';
+        foreach ($this->rows('SELECT MIN(log_timestamp) AS first_time FROM '.$this->table) as $row) {
+            $day = substr((string) $row->first_time, 0, 10);
+        }
+
+        return $day ?: null;
+    }
+
+    /**
+     * The last day each map was opened, in the whole log.
+     *
+     * @return array<string, string> the day, as Y-m-d, by repository/project
+     */
+    public function lastOpenings(): array
+    {
+        $days = array();
+        foreach ($this->rows('SELECT log_repository, log_project, MAX(log_timestamp) AS last_time FROM '.$this->table
+            .' WHERE log_key = \'viewmap\' AND log_project <> \'\' GROUP BY log_repository, log_project') as $row) {
+            $days[$row->log_repository.'/'.$row->log_project] = substr((string) $row->last_time, 0, 10);
+        }
+
+        return $days;
     }
 
     /**
@@ -179,6 +223,14 @@ class Statistics
             }
             fputcsv($file, $values, ';', '"', '');
         }
+    }
+
+    /**
+     * A part of the text of the date, which is the same in PostgreSQL, MySQL and SQLite.
+     */
+    protected function timestampPart(int $start, int $length): string
+    {
+        return 'SUBSTR(CAST(log_timestamp AS CHAR(19)), '.$start.', '.$length.')';
     }
 
     protected function from(StatisticsFilter $filter): string

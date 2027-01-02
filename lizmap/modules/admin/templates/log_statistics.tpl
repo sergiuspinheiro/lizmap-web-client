@@ -12,14 +12,18 @@
           {foreach $periods as $option}<option value="{$option['value']|eschtml}"{if $option['selected']} selected{/if}>{$option['label']|eschtml}</option>{/foreach}
         </select>
       </div>
-      <div>
+      <div class="log-day">
         <label class="form-label" for="log-from">{@admin~log_statistics.from@}</label>
         <input class="form-control" id="log-from" type="date" name="from" value="{$from|eschtml}">
       </div>
-      <div>
+      <div class="log-day">
         <label class="form-label" for="log-to">{@admin~log_statistics.to@}</label>
         <input class="form-control" id="log-to" type="date" name="to" value="{$to|eschtml}">
       </div>
+    </div>
+    <details id="log-more" class="mt-2">
+      <summary>{@admin~log_statistics.filters@}</summary>
+      <div class="log-filters mt-2">
       {foreach $filters as $name => $options}
       <div>
         <label class="form-label" for="log-{$name}">{jlocale 'admin~log_statistics.'.$name}</label>
@@ -29,7 +33,8 @@
         </select>
       </div>
       {/foreach}
-    </div>
+      </div>
+    </details>
     <div class="d-flex flex-wrap gap-2 mt-3">
       <button type="button" id="log-clear" class="btn btn-sm">{@admin~log_statistics.clear@}</button>
       <button type="button" id="log-print" class="btn btn-sm">{@admin~log_statistics.report@}</button>
@@ -50,10 +55,31 @@
   </form>
 
   <p class="print-only">{$siteName|eschtml}</p>
-  <p id="log-summary" class="lead" aria-live="polite"></p>
+  <p id="log-caption" class="print-only lead"></p>
+  <div class="log-current no-print">
+    <p id="log-summary" class="lead" aria-live="polite"></p>
+    <div id="log-chips"></div>
+  </div>
 
   <div id="log-result">
     <div id="log-totals" class="log-totals mb-3"></div>
+
+    <section class="card mb-3">
+      <div class="card-header"><h2 class="h5 mb-0">{@admin~log_statistics.summary@}</h2></div>
+      <div class="card-body">
+        <ul id="log-sentences" class="mb-2"></ul>
+        <details class="no-print">
+          <summary>{@admin~log_statistics.reading@}</summary>
+          <ul class="mb-0">
+            <li>{@admin~log_statistics.reading.maps@}</li>
+            <li>{@admin~log_statistics.reading.users@}</li>
+            <li>{@admin~log_statistics.reading.compared@}</li>
+            <li>{@admin~log_statistics.reading.averages@}</li>
+            <li>{@admin~log_statistics.detail.help@}</li>
+          </ul>
+        </details>
+      </div>
+    </section>
 
     <section class="card mb-3">
       <div class="card-header log-header">
@@ -63,6 +89,8 @@
             <option value="columns">{@admin~log_statistics.chart.columns@}</option>
             <option value="line">{@admin~log_statistics.chart.line@}</option>
             <option value="area">{@admin~log_statistics.chart.area@}</option>
+            <option value="key">{@admin~log_statistics.by.key@}</option>
+            <option value="previous">{@admin~log_statistics.chart.previous@}</option>
           </select>
           <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
         </div>
@@ -130,6 +158,14 @@
     </div>
 
     <section class="card mb-3">
+      <div class="card-header"><h2 class="h5 mb-0">{@admin~log_statistics.unopened@}</h2></div>
+      <div class="card-body">
+        <p class="no-print"><small>{@admin~log_statistics.unopened.help@}</small></p>
+        <div id="log-unopened"></div>
+      </div>
+    </section>
+
+    <section class="card mb-3">
       <div class="card-header log-header">
         <h2 class="h5">{@admin~log_statistics.hours@}</h2>
         <div class="log-tools no-print">
@@ -148,6 +184,10 @@
       <div class="card-header log-header">
         <h2 class="h5">{@admin~log_statistics.map.title@}</h2>
         <div class="log-tools no-print">
+          <select class="form-select form-select-sm" data-chart="places" aria-label="{@admin~log_statistics.places@}" autocomplete="off">
+            <option value="regions">{@admin~log_statistics.places.regions@}</option>
+            <option value="countries">{@admin~log_statistics.places.countries@}</option>
+          </select>
           <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
         </div>
       </div>
@@ -157,6 +197,5 @@
       </div>
     </section>
   </div>
-  <p class="no-print"><small>{@admin~log_statistics.detail.help@}</small></p>
   <div id="log-tooltip" role="status" hidden></div>
 </div>

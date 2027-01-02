@@ -12,6 +12,7 @@
  */
 
 use Lizmap\App\HttpStatus;
+use Lizmap\App\ModuleProjects;
 use Lizmap\Logger\IpLocator;
 use Lizmap\Logger\Statistics;
 use Lizmap\Logger\StatisticsFilter;
@@ -23,14 +24,16 @@ class log_statisticsCtrl extends jController
     );
 
     /** Keys of the log with a translated name */
-    protected const KEYS = array('login', 'viewmap', 'print', 'popup', 'editionSaveFeature', 'editionDeleteFeature', 'qgis-login', 'neighbours');
+    protected const KEYS = array('viewmap', 'login', 'print', 'popup', 'editionSaveFeature', 'editionDeleteFeature', 'qgis-login', 'neighbours');
 
     /** Texts used by the script of the page */
     protected const TEXTS = array(
-        'total', 'total.by.day', 'maps', 'users', 'anonymous', 'anonymous.help', 'previous', 'previous.none', 'empty', 'error',
-        'records', 'others', 'show.all', 'show.less', 'filter.by', 'unit.day', 'unit.week', 'unit.month', 'unit.hour', 'unit.weekday',
-        'table', 'date', 'hour', 'less', 'more', 'place', 'ips', 'country.only', 'map.none', 'map.nodata', 'map.nofile', 'map.internal',
-        'map.unknown', 'map.click', 'image.error',
+        'total', 'total.all', 'total.by.day', 'maps', 'users', 'users.help', 'maps.anonymous', 'maps.anonymous.help', 'previous', 'previous.same', 'previous.none',
+        'empty', 'error', 'records', 'others', 'show.all', 'show.less', 'filter.by', 'filter.remove', 'unit.day', 'unit.week', 'unit.month',
+        'unit.hour', 'unit.weekday', 'unit.grid', 'average', 'partial', 'partial.short', 'now', 'before', 'before.none', 'keyboard', 'table', 'date', 'hour', 'less', 'more',
+        'place', 'ips', 'country.only', 'map.none', 'map.nodata', 'map.nofile', 'map.internal', 'map.unknown', 'map.click', 'image.error',
+        'unopened.none', 'unopened.map', 'unopened.last', 'unopened.never', 'summary.maps', 'summary.map', 'summary.day', 'summary.hours',
+        'summary.unopened',
     );
 
     /**
@@ -67,6 +70,7 @@ class log_statisticsCtrl extends jController
         $rep->addJsVariable('logStatistics', array(
             'url' => jUrl::get('admin~log_statistics:data'),
             'exportUrl' => jUrl::get('admin~log_statistics:export'),
+            'keys' => self::KEYS,
             'lang' => str_replace('_', '-', jApp::config()->locale),
             'texts' => $texts,
         ));
@@ -144,8 +148,21 @@ class log_statisticsCtrl extends jController
     protected function counts(StatisticsFilter $filter): array
     {
         $statistics = new Statistics(jDb::getConnection('lizlog'));
+        $today = date('Y-m-d');
         $totals = $statistics->totals($filter);
-        $previous = $filter->previous();
+        $params = $filter->toParams();
+        $chosen = array('key' => $filter->key, 'repository' => $filter->repository, 'map' => $filter->map, 'user' => $filter->user);
+        // The same number of days just before, without the current day which is not over
+        $complete = $filter->complete($today);
+        $previous = $filter->sameWeekdaysBefore();
+        $completePrevious = $complete ? $complete->previous() : null;
+        // A period before the log is not a fall, nor a period without visitors
+        $first = (string) $statistics->firstDay();
+        $previous = $previous && $previous->from >= $first ? $previous : null;
+        $completePrevious = $completePrevious && $completePrevious->from >= $first ? $completePrevious : null;
+        // All the log has no period before, but it has a length
+        $filter = $filter->between($totals['first'], $totals['last']);
+        $complete = $complete ? $complete->between($totals['first'], null) : null;
         $labels = array(
             'key' => fn ($key) => $this->keyLabel($key),
             'repository' => fn ($key) => $this->repositoryLabel($key),
@@ -156,24 +173,66 @@ class log_statisticsCtrl extends jController
         foreach ($labels as $name => $label) {
             $by[$name] = array_map(
                 static fn ($item) => $item + array('label' => $label($item['value'])),
-                $statistics->countBy($filter, $name)
+                $statistics->countBy($filter->without($name), $name)
             );
         }
+        // The maps opened, for the summary
+        $openings = clone $filter;
+        $openings->key = 'viewmap';
+        $opened = in_array($filter->key, array('', 'viewmap'), true) ? ($statistics->countBy($openings, 'map')[0] ?? null) : null;
         $ips = $statistics->ips($filter);
         $locator = $ips ? IpLocator::ofSite(substr(jApp::config()->locale, 0, 2)) : null;
 
         return array(
-            'params' => (object) $filter->toParams(),
-            'from' => $filter->from ?? $totals['first'],
-            'to' => $filter->to ?? $totals['last'],
+            'params' => (object) $params,
+            'chosen' => $chosen,
+            'today' => $today,
+            'from' => $filter->from,
+            'to' => $filter->to,
             'totals' => $totals,
-            // Nothing to compare with before the first record of the log
-            'previous' => $previous ? $statistics->totals($previous) : null,
-            'times' => $statistics->times($filter),
+            'comparison' => $completePrevious
+                ? array('current' => $statistics->totals($complete), 'previous' => $statistics->totals($completePrevious)) : null,
+            'days' => (object) $statistics->days($filter),
+            'previousDays' => $previous ? (object) $statistics->days($previous) : null,
+            'previousFrom' => $previous ? $previous->from : null,
+            // The period of the hours: only the current day when it is the only one
+            'hours' => array(
+                'from' => ($complete ?? $filter)->from,
+                'to' => ($complete ?? $filter)->to,
+                'counts' => $statistics->hours($complete ?? $filter),
+            ),
             'by' => $by,
+            'mostOpened' => $opened ? $opened + array('label' => $this->mapLabel($opened['value'])) : null,
+            'unopened' => $this->unopened($statistics, $filter),
             'ipCount' => count($ips),
             'places' => $locator ? $locator->places($ips) : null,
         );
+    }
+
+    /**
+     * The maps of the server nobody opened in the period, whatever the subject and the user chosen.
+     *
+     * @return array<int, array{id: string, title: string, last: null|string}> the maps, with the last day they were opened
+     */
+    protected function unopened(Statistics $statistics, StatisticsFilter $filter): array
+    {
+        $openings = $filter->without('user')->without('map');
+        $openings->key = 'viewmap';
+        $opened = array_column($statistics->countBy($openings, 'map'), 'count', 'value');
+        $last = $statistics->lastOpenings();
+        $maps = array();
+        foreach (ModuleProjects::all() as $repository) {
+            foreach ($repository['projects'] as $project) {
+                $inRepository = $filter->repository === '' || strtok($project['id'], '/') === $filter->repository;
+                if ($inRepository && !isset($opened[$project['id']])) {
+                    $maps[] = array('id' => $project['id'], 'title' => $project['title'], 'last' => $last[$project['id']] ?? null);
+                }
+            }
+        }
+        // The ones never opened, then the ones opened the longest time ago
+        usort($maps, static fn ($a, $b) => array((string) $a['last'], $a['id']) <=> array((string) $b['last'], $b['id']));
+
+        return $maps;
     }
 
     protected function filter(): StatisticsFilter
