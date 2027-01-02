@@ -195,6 +195,7 @@
       </div>
       <div class="card-body">
         <div id="log-places-map" hidden></div>
+        <p id="log-no-base" class="alert alert-warning no-print" hidden>{@admin~log_statistics.map.nobase@}</p>
         <div id="log-places"></div>
       </div>
     </section>

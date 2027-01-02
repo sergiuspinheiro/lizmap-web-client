@@ -71,6 +71,8 @@ let lastRequest = 0;
 /** The lists of types, by chart */
 const types = Object.fromEntries(Array.from(document.querySelectorAll('#log-statistics [data-chart]'), select => [select.dataset.chart, select]));
 let placesMap = null;
+/** The last drawing of the map, whose script may still be loading */
+let mapDrawn = Promise.resolve();
 let selectedPlace = null;
 
 /**
@@ -601,15 +603,26 @@ async function drawMap() {
     const target = element('places-map');
     target.hidden = !places.length || !data.totals.total;
     if (target.hidden) {
+        element('no-base').hidden = true;
         return;
     }
     const { default: LogPlacesMap } = await import(/* webpackChunkName: 'log-places-map' */ './modules/LogPlacesMap.js');
     placesMap ??= new LogPlacesMap(target, place => {
         selectedPlace = place;
         draw();
+    }, missing => {
+        element('no-base').hidden = !missing;
     });
     // The filters can change while loading
     placesMap.show(shownPlaces(), mainColor.value, types.places.value === 'countries' ? COUNTRY_ZOOM : REGION_ZOOM);
+}
+
+/** Wait for the base map, before printing or saving the map */
+async function mapReady() {
+    await mapDrawn;
+    if (!element('places-map').hidden) {
+        await placesMap.ready();
+    }
 }
 
 /** Read the counts of the filters */
@@ -647,7 +660,8 @@ async function load() {
         form.elements.to.value = data.to ?? '';
     }
     draw();
-    await drawMap();
+    mapDrawn = drawMap();
+    await mapDrawn;
 }
 
 /**
@@ -692,7 +706,17 @@ element('clear').addEventListener('click', () => {
 });
 
 // The report is the page itself, printed with the whole lists and without the filters
-element('print').addEventListener('click', () => window.print());
+element('print').addEventListener('click', async ({ currentTarget }) => {
+    currentTarget.disabled = true;
+    try {
+        await mapReady();
+    } catch (error) {
+        // The other parts of the report do not need the map
+        console.error(error);
+    }
+    currentTarget.disabled = false;
+    window.print();
+});
 for (const [name, value] of [['beforeprint', true], ['afterprint', false]]) {
     window.addEventListener(name, () => {
         printing = value;
@@ -741,6 +765,9 @@ async function saveImage(button) {
     const card = button.closest('section');
     button.disabled = true;
     try {
+        if (card.contains(element('places-map'))) {
+            await mapReady();
+        }
         const blob = await elementToPng(card, { hide: '.no-print, .ol-zoom', caption: captionText() });
         download(blob, card.querySelector('h2').textContent, 'png');
     } catch (error) {
@@ -882,6 +909,7 @@ async function saveReport(button) {
     button.disabled = true;
     try {
         const { toDocx, toOdt } = await import(/* webpackChunkName: 'report-file' */ './modules/ReportFile.js');
+        await mapReady();
         const report = await makeReport();
         download(button.value === 'odt'
             ? new Blob([toOdt(report)], { type: 'application/vnd.oasis.opendocument.text' })
@@ -934,7 +962,7 @@ for (const select of Object.values(types)) {
         }
         if (select === types.places) {
             selectedPlace = null;
-            drawMap();
+            mapDrawn = drawMap();
         }
         draw();
     });
