@@ -1,5 +1,6 @@
 <?php
 
+use Jelix\IniFile\IniModifier;
 use Lizmap\App\FileTools;
 
 /**
@@ -26,7 +27,16 @@ class logsCtrl extends jController
         'eraseError' => array(
             'jacl2.rights.and' => array('lizmap.admin.lizmap.log.view', 'lizmap.admin.lizmap.log.delete'),
         ),
+        'confirmEmpty' => array(
+            'jacl2.rights.and' => array('lizmap.admin.lizmap.log.view', 'lizmap.admin.lizmap.log.delete'),
+        ),
+        'allowEmpty' => array(
+            'jacl2.rights.and' => array('lizmap.admin.lizmap.log.view', 'lizmap.admin.services.update'),
+        ),
     );
+
+    /** What can be emptied, with the action doing it */
+    protected const EMPTY_ACTIONS = array('counter' => 'emptyCounter', 'detail' => 'emptyDetail', 'file' => 'eraseError');
 
     /**
      * Display a summary of the logs.
@@ -78,10 +88,109 @@ class logsCtrl extends jController
             'errorLog' => $errorLog,
             'errorLogBaseName' => basename($errorLogPath),
             'errorLogTextArea' => $errorLogTextArea,
+            'canEmpty' => lizmap::getLogConfig()->canBeEmptied(),
+            'token' => $this->token(),
         );
         $tpl->assign($assign);
         $rep->body->assign('MAIN', $tpl->fetch('logs_view'));
         $rep->body->assign('selectedMenuItem', 'lizmap_logs');
+
+        return $rep;
+    }
+
+    /**
+     * Ask to confirm before emptying: what is lost, and a word to type.
+     *
+     * Parameters: what, a key of EMPTY_ACTIONS.
+     *
+     * @return jResponseHtml|jResponseRedirect
+     */
+    public function confirmEmpty()
+    {
+        $what = (string) $this->param('what');
+        if (!isset(self::EMPTY_ACTIONS[$what]) || !lizmap::getLogConfig()->canBeEmptied()) {
+            return $this->backToIndex('admin~admin.logs.empty.disabled');
+        }
+
+        /** @var jResponseHtml $rep */
+        $rep = $this->getResponse('html');
+        $tpl = new jTpl();
+        $tpl->assign('what', $what);
+        $tpl->assign('action', 'admin~logs:'.self::EMPTY_ACTIONS[$what]);
+        $tpl->assign('number', $what === 'file' ? null : jDao::get($what === 'detail' ? 'lizmap~logDetail' : 'lizmap~logCounter', 'lizlog')->countAll());
+        $tpl->assign('word', jLocale::get('admin~admin.logs.empty.word'));
+        $tpl->assign('token', $this->token());
+        $rep->body->assign('MAIN', $tpl->fetch('logs_empty'));
+        $rep->body->assign('selectedMenuItem', 'lizmap_logs');
+
+        return $rep;
+    }
+
+    /**
+     * Enable or disable the buttons emptying the logs, for everybody.
+     *
+     * Parameters: allow, 1 or 0, and token.
+     *
+     * @return jResponseRedirect
+     */
+    public function allowEmpty()
+    {
+        if (!$this->isPostWithToken()) {
+            return $this->backToIndex('admin~admin.logs.empty.not.confirmed');
+        }
+        $allow = $this->param('allow') === '1';
+        $ini = new IniModifier(jApp::varConfigPath('lizmapLogConfig.ini.php'));
+        $ini->setValue('allowEmpty', $allow ? 'on' : 'off', 'general');
+        $ini->save();
+        jLog::log('Buttons emptying the logs '.($allow ? 'enabled' : 'disabled').' by '.jAuth::getUserSession()->login, 'lizmapadmin');
+
+        return $this->backToIndex('admin~admin.logs.empty.'.($allow ? 'allowed' : 'forbidden'), 'default');
+    }
+
+    /**
+     * Is it a request of the confirmation page, with the word typed, and can the logs be emptied.
+     */
+    protected function isEmptyConfirmed(): bool
+    {
+        $word = trim((string) $this->param('word', ''));
+
+        return lizmap::getLogConfig()->canBeEmptied()
+            && $this->isPostWithToken()
+            && mb_strtoupper($word) === mb_strtoupper(jLocale::get('admin~admin.logs.empty.word'));
+    }
+
+    /**
+     * @return string the token of the forms of the session, against cross-site requests
+     */
+    protected function token(): string
+    {
+        if (empty($_SESSION['lizmapLogsToken'])) {
+            $_SESSION['lizmapLogsToken'] = bin2hex(random_bytes(16));
+        }
+
+        return $_SESSION['lizmapLogsToken'];
+    }
+
+    protected function isPostWithToken(): bool
+    {
+        return $this->request->isPostMethod()
+            && !empty($_SESSION['lizmapLogsToken'])
+            && hash_equals($_SESSION['lizmapLogsToken'], (string) $this->param('token', ''));
+    }
+
+    /**
+     * @param string $message key of the message to show
+     * @param string $type    type of the message
+     *
+     * @return jResponseRedirect
+     */
+    protected function backToIndex(string $message, string $type = 'error')
+    {
+        jMessage::add(jLocale::get($message), $type);
+
+        /** @var jResponseRedirect $rep */
+        $rep = $this->getResponse('redirect');
+        $rep->action = 'admin~logs:index';
 
         return $rep;
     }
@@ -147,6 +256,10 @@ class logsCtrl extends jController
      */
     public function emptyCounter()
     {
+        if (!$this->isEmptyConfirmed()) {
+            return $this->backToIndex('admin~admin.logs.empty.not.confirmed');
+        }
+
         /** @var jResponseRedirect $rep */
         $rep = $this->getResponse('redirect');
 
@@ -155,6 +268,7 @@ class logsCtrl extends jController
             $cnx = jDb::getConnection('lizlog');
             $cnx->exec('DELETE FROM log_counter;');
             jMessage::add(jLocale::get('admin~admin.logs.empty.ok', array('log_counter')));
+            jLog::log('Table log_counter emptied by '.jAuth::getUserSession()->login, 'lizmapadmin');
         } catch (Exception $e) {
             jLog::log('Error while emptying table log_counter', 'error');
         }
@@ -278,6 +392,10 @@ class logsCtrl extends jController
      */
     public function emptyDetail()
     {
+        if (!$this->isEmptyConfirmed()) {
+            return $this->backToIndex('admin~admin.logs.empty.not.confirmed');
+        }
+
         /** @var jResponseRedirect $rep */
         $rep = $this->getResponse('redirect');
 
@@ -286,6 +404,7 @@ class logsCtrl extends jController
             $cnx = jDb::getConnection('lizlog');
             $cnx->exec('DELETE FROM log_detail;');
             jMessage::add(jLocale::get('admin~admin.logs.empty.ok', array('log_detail')));
+            jLog::log('Table log_detail emptied by '.jAuth::getUserSession()->login, 'lizmapadmin');
         } catch (Exception $e) {
             jLog::log('Error while emptying table log_detail', 'error');
         }
@@ -301,6 +420,10 @@ class logsCtrl extends jController
      */
     public function eraseError()
     {
+        if (!$this->isEmptyConfirmed()) {
+            return $this->backToIndex('admin~admin.logs.empty.not.confirmed');
+        }
+
         /** @var jResponseRedirect $rep */
         $rep = $this->getResponse('redirect');
 
@@ -308,7 +431,8 @@ class logsCtrl extends jController
         try {
             $logPath = jApp::logPath('lizmap-admin.log');
             jFile::write($logPath, '');
-            jMessage::add(jLocale::get('admin~admin.logs.error.file.erase.ok', array('log_detail')));
+            jLog::log('Administration log erased by '.jAuth::getUserSession()->login, 'lizmapadmin');
+            jMessage::add(jLocale::get('admin~admin.logs.admin.file.erase.ok'));
         } catch (Exception $e) {
             jLog::log('Error while emptying the error log file', 'error');
         }

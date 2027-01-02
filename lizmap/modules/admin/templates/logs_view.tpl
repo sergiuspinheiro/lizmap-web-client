@@ -25,9 +25,9 @@
 
       <div class="form-actions">
         <a class="btn btn-sm" href="{jurl 'admin~logs:counter'}">{@admin~admin.logs.view.button@}</a>
-        {ifacl2 'lizmap.admin.lizmap.log.delete'}
-        <a class="btn btn-sm" href="{jurl 'admin~logs:emptyCounter'}" onclick="return confirm(`{@admin~admin.logs.empty.confirm@}`)">{@admin~admin.logs.empty.button@}</a>
-        {/ifacl2}
+        {if $canEmpty}{ifacl2 'lizmap.admin.lizmap.log.delete'}
+        <a class="btn btn-sm" href="{jurl 'admin~logs:confirmEmpty', array('what' => 'counter')}">{@admin~admin.logs.empty.button@}</a>
+        {/ifacl2}{/if}
       </div>
     </div>
   </div>
@@ -43,13 +43,28 @@
       <div class="form-actions">
         <a class="btn btn-sm" href="{jurl 'admin~logs:detail'}">{@admin~admin.logs.view.button@}</a>
         <a class="btn btn-sm" href="{jurl 'admin~logs:export'}">{@admin~admin.logs.export.button@}</a>
-        {ifacl2 'lizmap.admin.lizmap.log.delete'}
-        <a class="btn btn-sm" href="{jurl 'admin~logs:emptyDetail'}" onclick="return confirm(`{@admin~admin.logs.empty.confirm@}`)">{@admin~admin.logs.empty.button@}</a>
-        {/ifacl2}
+        {if $canEmpty}{ifacl2 'lizmap.admin.lizmap.log.delete'}
+        <a class="btn btn-sm" href="{jurl 'admin~logs:confirmEmpty', array('what' => 'detail')}">{@admin~admin.logs.empty.button@}</a>
+        {/ifacl2}{/if}
       </div>
     </div>
   </div>
 
+
+  {ifacl2 'lizmap.admin.services.update'}
+  <div class="card mb-3">
+    <h2 class="card-header">{@admin~admin.logs.protection.title@}</h2>
+    <div class="card-body">
+      {if $canEmpty}{@admin~admin.logs.protection.off@}{else}{@admin~admin.logs.protection.on@}{/if}
+
+      <form class="form-actions" method="post" action="{jurl 'admin~logs:allowEmpty'}">
+        <input type="hidden" name="token" value="{$token}">
+        <input type="hidden" name="allow" value="{if $canEmpty}0{else}1{/if}">
+        <button type="submit" class="btn btn-sm">{if $canEmpty}{@admin~admin.logs.protection.enable@}{else}{@admin~admin.logs.protection.disable@}{/if}</button>
+      </form>
+    </div>
+  </div>
+  {/ifacl2}
 
   <div class="card mb-3">
     <h2 class="card-header">{@admin~admin.logs.title@}</h2>
@@ -65,11 +80,11 @@
               {@admin~admin.logs.file.too.big@}
           {/if}
       </textarea>
-      {ifacl2 'lizmap.admin.lizmap.log.delete'}
+      {if $canEmpty}{ifacl2 'lizmap.admin.lizmap.log.delete'}
       <div class="form-actions">
-        <a class="btn btn-sm" href="{jurl 'admin~logs:eraseError'}" onclick="return confirm(`{@admin~admin.logs.admin.file.erase.confirm@}`);">{@admin~admin.logs.admin.file.erase@}</a>
+        <a class="btn btn-sm" href="{jurl 'admin~logs:confirmEmpty', array('what' => 'file')}">{@admin~admin.logs.admin.file.erase@}</a>
       </div>
-      {/ifacl2}
+      {/ifacl2}{/if}
 
       {if $errorLogDisplay}
           <h3>{@admin~admin.logs.error.title@}</h3>

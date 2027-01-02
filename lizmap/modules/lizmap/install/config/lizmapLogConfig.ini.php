@@ -1,6 +1,8 @@
 [general]
 active=true
 profile=lizlog
+; off: nobody can empty the logs from the administration
+allowEmpty=on
 
 [item:login]
 ;label of the action to log.

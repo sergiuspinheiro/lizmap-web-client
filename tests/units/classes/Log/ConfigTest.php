@@ -215,4 +215,13 @@ class ConfigTest extends TestCase
         $this->assertSame($item, $item2);
         unset($testLizmapLogConfig, $item, $expectedItem);
     }
+
+    public function testCanBeEmptied(): void
+    {
+        foreach (array(array(array(), true), array(array('allowEmpty' => '1'), true), array(array('allowEmpty' => 'on'), true),
+            array(array('allowEmpty' => ''), false), array(array('allowEmpty' => 'off'), false)) as list($general, $expected)) {
+            $config = new ConfigForTests(array('general' => $general), $this->context, null);
+            $this->assertSame($expected, $config->canBeEmptied(), json_encode($general));
+        }
+    }
 }
