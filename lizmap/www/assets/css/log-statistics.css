@@ -133,6 +133,12 @@
     align-items: center;
 }
 
+#log-statistics .log-parts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 0.25rem 1rem;
+}
+
 #log-statistics .log-colors legend {
     margin: 0;
     font-size: inherit;
@@ -724,6 +730,8 @@
     .footer,
     #admin-message,
     #log-statistics .no-print,
+    #log-statistics .log-left-out,
+    #log-statistics section:has(#log-places-map[hidden]):has(#log-places.log-left-out),
     #log-statistics #log-tooltip,
     #log-statistics .ol-control:not(.ol-attribution) {
         display: none !important;
