@@ -16,7 +16,6 @@
 use Lizmap\Documents\DocumentStore;
 use Lizmap\Documents\LayerValues;
 use Lizmap\Documents\PdfText;
-use Lizmap\Project\Project;
 use Lizmap\Request\FeatureStream;
 use Lizmap\Request\WFSRequest;
 
@@ -284,7 +283,7 @@ class documentsCtrl extends jController
                 (string) $this->param('date', ''),
             );
             jMessage::add(jLocale::get('admin~documents.uploaded', array(count($document['parts']))), 'info');
-        } catch (RuntimeException $e) {
+        } catch (\RuntimeException $e) {
             jMessage::add(jLocale::get('admin~documents.error.read').' ('.$e->getMessage().')', 'error');
         }
 
@@ -391,7 +390,7 @@ class documentsCtrl extends jController
                 'note' => mb_substr((string) $this->param('note', ''), 0, 2000),
             ));
             jMessage::add(jLocale::get('admin~documents.saved'), 'info');
-        } catch (RuntimeException $e) {
+        } catch (\RuntimeException $e) {
             jMessage::add($e->getMessage(), 'error');
         }
 
@@ -486,12 +485,12 @@ class documentsCtrl extends jController
             $request = new WFSRequest($project, $params, lizmap::getServices());
             $result = $request->process();
             if (!FeatureStream::isGeoJsonResponse($result)) {
-                throw new RuntimeException('The features of the layer cannot be read');
+                throw new \RuntimeException('The features of the layer cannot be read');
             }
             $values = new LayerValues();
             $values->addFeatures(FeatureStream::fromResponse($result), self::MAX_VALUE_FEATURES);
             $rep->data = $values->toArray() + array('maxFeatures' => self::MAX_VALUE_FEATURES);
-        } catch (Throwable $e) {
+        } catch (\Throwable $e) {
             jLog::logEx($e, 'error');
             $rep->setHttpStatus(502, 'Bad Gateway');
             $rep->data = array('error' => 'The features of the layer cannot be read');
@@ -540,7 +539,7 @@ class documentsCtrl extends jController
     /**
      * The project given by the parameter map (repository~project), if it exists.
      *
-     * @return null|Project the project
+     * @return null|\Lizmap\Project\Project the project
      */
     protected function requestedProject()
     {
@@ -551,7 +550,7 @@ class documentsCtrl extends jController
 
         try {
             return lizmap::getProject($map[0].'~'.$map[1]) ?: null;
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             return null;
         }
     }
@@ -559,7 +558,7 @@ class documentsCtrl extends jController
     /**
      * The layers of a project having features.
      *
-     * @param Project $project the project
+     * @param \Lizmap\Project\Project $project the project
      *
      * @return list<array{name: string, title: string, typeName: string}> the layers
      */
