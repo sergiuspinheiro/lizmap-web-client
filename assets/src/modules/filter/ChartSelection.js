@@ -38,15 +38,28 @@ export function getCategoryField(plot) {
 }
 
 /**
+ * Are the categories of a chart on the Y axis.
+ *
+ * Only the bars have an orientation: the lines combined with horizontal bars
+ * have their categories on the Y axis too, without telling it.
+ * @param {Array<object>} [traces] - all the Plotly traces of the chart
+ * @returns {boolean} true if the chart has horizontal bars
+ */
+export function isHorizontal(traces) {
+    return (traces ?? []).some(trace => trace.orientation === 'h');
+}
+
+/**
  * The categories of a Plotly trace, one by mark.
  * @param {object} trace - the Plotly trace
+ * @param {boolean} [horizontal] - true if the categories of the chart are on the Y axis
  * @returns {Array<string|number|boolean|null>} the categories
  */
-export function getTraceCategories(trace) {
+export function getTraceCategories(trace, horizontal = isHorizontal([trace])) {
     if (trace.type === 'pie') {
         return trace.labels ?? [];
     }
-    return (trace.orientation === 'h' ? trace.y : trace.x) ?? [];
+    return (horizontal ? trace.y : trace.x) ?? [];
 }
 
 /**
@@ -55,14 +68,15 @@ export function getTraceCategories(trace) {
  * The values are read in the data of the trace, as given by the server: the
  * ones of the event are formatted for the axis.
  * @param {Array<object>} points - the points of the event
+ * @param {boolean} [horizontal] - true if the categories of the chart are on the Y axis
  * @returns {?ChartSelection} the selection, or null if there is nothing to select
  */
-export function getSelectionFromPoints(points) {
+export function getSelectionFromPoints(points, horizontal) {
     const point = points?.[0];
     if (!point?.data) {
         return null;
     }
-    const categories = getTraceCategories(point.data);
+    const categories = getTraceCategories(point.data, horizontal);
     // A slice or a bin gathers several values
     const indexes = point.pointNumbers ?? [point.pointNumber];
     const values = [...new Set(indexes.map(index => categories[index]))]

@@ -8,7 +8,7 @@
 import { combineFilters } from './filter/FilterExpression.js';
 import { getLayerFilter, setLayerFilter } from './filter/LayerFilter.js';
 import {
-    getCategoryField, getSelectionFromPoints, getSelectionLabel, getTraceCategories, isSelected
+    getCategoryField, getSelectionFromPoints, getSelectionLabel, getTraceCategories, isHorizontal, isSelected
 } from './filter/ChartSelection.js';
 
 /** Prefix of the identifier of the charts of the dataviz dock, the ones of the popups have another one */
@@ -224,7 +224,8 @@ export default class DatavizFilter {
      * @private
      */
     _onChartClick(plotId, field, evt) {
-        const selection = getSelectionFromPoints(evt.points);
+        const traces = document.getElementById(PLOT_PREFIX + plotId)?.data;
+        const selection = getSelectionFromPoints(evt.points, isHorizontal(traces));
         const layerName = this._getLayerName(this._plots[plotId]);
         if (selection === null || layerName === null) {
             return;
@@ -254,13 +255,14 @@ export default class DatavizFilter {
             });
             return;
         }
+        const horizontal = isHorizontal(element.data);
         globalThis['Plotly'].restyle(element, {
             selectedpoints: element.data.map(trace => {
                 if (!selection) {
                     return null;
                 }
                 const indexes = [];
-                getTraceCategories(trace).forEach((category, index) => {
+                getTraceCategories(trace, horizontal).forEach((category, index) => {
                     if (isSelected(selection, category)) {
                         indexes.push(index);
                     }
