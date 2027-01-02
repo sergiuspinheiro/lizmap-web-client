@@ -43,6 +43,20 @@
       <a id="log-export" class="btn btn-sm" href="{jurl 'admin~log_statistics:export'}">{@admin~log_statistics.export@}</a>
     </div>
     <details class="mt-3">
+      <summary>{@admin~log_statistics.parts@} <span id="log-parts-count"></span></summary>
+      <fieldset class="log-parts mt-2">
+        <legend class="visually-hidden">{@admin~log_statistics.parts@}</legend>
+        {foreach $reportParts as $part => $label}
+        <label class="form-check"><input class="form-check-input" type="checkbox" data-part="{$part}" autocomplete="off" checked> {$label|eschtml}</label>
+        {/foreach}
+      </fieldset>
+      <div class="d-flex flex-wrap gap-2 mt-2">
+        <button type="button" class="btn btn-sm" data-parts="all">{@admin~log_statistics.parts.all@}</button>
+        <button type="button" class="btn btn-sm" data-parts="none">{@admin~log_statistics.parts.none@}</button>
+      </div>
+      <p class="mb-0 mt-2"><small>{@admin~log_statistics.parts.help@}</small></p>
+    </details>
+    <details class="mt-3">
       <summary>{@admin~log_statistics.colors@}</summary>
       <div class="log-colors mt-2">
         <label><input type="color" data-color="color" autocomplete="off"> {@admin~log_statistics.colors.main@}</label>
@@ -209,6 +223,7 @@
         <div id="log-places-map" hidden></div>
         <p id="log-no-base" class="alert alert-warning no-print" hidden>{@admin~log_statistics.map.nobase@}</p>
         <div id="log-places"></div>
+        <p id="log-credit" class="mb-0" hidden><small><a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a></small></p>
       </div>
     </section>
   </div>

@@ -41,6 +41,7 @@ const TURNING_TYPES = ['bars', 'columns', 'key', 'previous', 'hour', 'weekday'];
 /** The types of the charts are kept in the browser */
 const TYPES_KEY = 'lizmap-log-statistics-charts';
 const DIRECTIONS_KEY = 'lizmap-log-statistics-directions';
+const PARTS_KEY = 'lizmap-log-statistics-left-out';
 const COLORS_KEY = 'lizmap-log-statistics-colors';
 const WEEK = 7;
 const HOURS = 24;
@@ -51,6 +52,8 @@ const page = document.getElementById('log-statistics');
 const form = element('filters');
 const tooltip = element('tooltip');
 const reportButtons = Array.from(form.querySelectorAll('[name="format"]'));
+/** The parts of the report, by the name of their element */
+const partInputs = Array.from(form.querySelectorAll('[data-part]'));
 
 const number = new Intl.NumberFormat(lang);
 const decimal = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
@@ -690,8 +693,7 @@ function placesTemplate() {
         ${others || expanded.has('place') ? html`<button type="button" class="btn btn-sm no-print" @click=${() => toggle('place')}>
             ${expanded.has('place') ? texts['show.less'] : text('show.all', number.format(places.length))}</button>` : nothing}` : nothing}
         ${internal ? html`<p class="mb-0">${text('map.internal', number.format(internal))}</p>` : nothing}
-        ${unknown ? html`<p class="mb-0">${text('map.unknown', number.format(unknown))}</p>` : nothing}
-        <p class="mb-0"><small><a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a></small></p>`;
+        ${unknown ? html`<p class="mb-0">${text('map.unknown', number.format(unknown))}</p>` : nothing}`;
 }
 
 /**
@@ -732,6 +734,7 @@ function draw() {
     render(hoursTemplate(), element('hours'));
     render(unopenedTemplate(), element('unopened'));
     render(placesTemplate(), element('places'));
+    element('credit').hidden = !data.places;
 }
 
 /** Draw the circles of the places. OpenLayers is only loaded when there are some */
@@ -754,11 +757,45 @@ async function drawMap() {
     placesMap.show(shownPlaces(), mainColor.value, types.places.value === 'countries' ? COUNTRY_ZOOM : REGION_ZOOM);
 }
 
+/**
+ * Is a part in the report
+ * @param {string} name - Name of its element
+ * @returns {boolean} The answer
+ */
+function isPart(name) {
+    return partInputs.find(input => input.dataset.part === name).checked;
+}
+
+/**
+ * Allow the report, when it has something
+ * @param {boolean} hasRecords - Are there records in the page
+ */
+function enableReport(hasRecords) {
+    const empty = !partInputs.some(({ checked }) => checked);
+    for (const button of [element('print'), ...reportButtons]) {
+        button.disabled = !hasRecords || empty;
+    }
+}
+
+/** Use the parts chosen: the printed page is the page itself, without the other ones */
+function useParts() {
+    for (const input of partInputs) {
+        element(input.dataset.part).classList.toggle('log-left-out', !input.checked);
+    }
+    // A title is not printed alone
+    for (const section of page.querySelectorAll('section')) {
+        const names = partInputs.filter(({ dataset }) => section.contains(element(dataset.part)));
+        section.classList.toggle('log-left-out', !names.some(({ checked }) => checked));
+    }
+    element('parts-count').textContent = text('parts.count', partInputs.filter(({ checked }) => checked).length, partInputs.length);
+    enableReport(Boolean(data?.totals.total));
+}
+
 /** Wait for the places and the base map, before printing or saving them */
 async function mapReady() {
     await moreLoaded;
     await mapDrawn;
-    if (!element('places-map').hidden) {
+    if (!element('places-map').hidden && isPart('places-map')) {
         await placesMap.ready();
     }
 }
@@ -800,9 +837,7 @@ async function load() {
     }
     element('loading').hidden = true;
     element('result').classList.remove('log-loading');
-    for (const button of [element('print'), ...reportButtons]) {
-        button.disabled = !answer?.totals.total;
-    }
+    enableReport(Boolean(answer?.totals.total));
     if (!answer) {
         element('summary').textContent = texts.error;
         element('result').hidden = true;
@@ -859,7 +894,7 @@ function toggle(name) {
 }
 
 form.addEventListener('change', ({ target }) => {
-    if (target.dataset.color) {
+    if (target.dataset.color || target.dataset.part) {
         return;
     }
     if (['from', 'to'].includes(target.name)) {
@@ -882,15 +917,15 @@ element('clear').addEventListener('click', () => {
 });
 
 // The report is the page itself, printed with the whole lists and without the filters
-element('print').addEventListener('click', async ({ currentTarget }) => {
-    currentTarget.disabled = true;
+element('print').addEventListener('click', async () => {
+    element('print').disabled = true;
     try {
         await mapReady();
     } catch (error) {
         // The other parts of the report do not need the map
         console.error(error);
     }
-    currentTarget.disabled = false;
+    enableReport(Boolean(data.totals.total));
     window.print();
 });
 for (const [name, value] of [['beforeprint', true], ['afterprint', false]]) {
@@ -1013,24 +1048,25 @@ async function listBlocks(name) {
  */
 async function placesBlocks() {
     const places = shownPlaces();
-    if (!places.length) {
+    const withTable = isPart('places');
+    if (!places.length || !withTable && !isPart('places-map')) {
         return [];
     }
     const { internal, unknown } = data.places;
     const { shown, others, othersCount } = topItems(places, PLACES_LIMIT);
     return [
         { type: 'heading', text: element('places').closest('section').querySelector('h2').textContent },
-        await chartBlock(element('places-map'), texts.place, { maxHeight: 9 }),
-        {
+        ...isPart('places-map') ? [await chartBlock(element('places-map'), texts.place, { maxHeight: 9 })] : [],
+        ...withTable ? [{
             type: 'table',
             columns: [{ title: texts.place, width: 0.6 }, { title: texts.ips, width: 0.2, right: true }, { title: texts.total, width: 0.2, right: true }],
             rows: [
                 ...shown.map(place => [placeName(place), number.format(place.ipCount), number.format(place.count)]),
                 ...others ? [[text('others', number.format(others)), '', number.format(othersCount)]] : [],
             ],
-        },
-        ...internal ? [{ type: 'text', text: text('map.internal', number.format(internal)) }] : [],
-        ...unknown ? [{ type: 'text', text: text('map.unknown', number.format(unknown)) }] : [],
+        }] : [],
+        ...withTable && internal ? [{ type: 'text', text: text('map.internal', number.format(internal)) }] : [],
+        ...withTable && unknown ? [{ type: 'text', text: text('map.unknown', number.format(unknown)) }] : [],
         { type: 'small', text: 'IP Geolocation by DB-IP (https://db-ip.com)' },
     ];
 }
@@ -1041,43 +1077,46 @@ async function placesBlocks() {
  */
 async function makeReport() {
     const sectionTitle = name => ({ type: 'heading', text: element(name).closest('section').querySelector('h2').textContent });
-    const lists = [];
-    for (const name of LISTS) {
-        lists.push(sectionTitle(`by-${name}`), ...await listBlocks(name));
-    }
-    const { shown, others } = topItems(data.unopened, REPORT_LIMIT);
     const title = page.querySelector('h1').textContent;
-    return {
-        title,
-        lang,
-        page: texts['report.page'],
-        blocks: [
-            { type: 'title', text: title },
-            { type: 'text', text: [element('site').textContent, captionText()].filter(Boolean).join(' · ') },
-            sectionTitle('sentences'),
-            {
-                type: 'table',
-                columns: [{ width: 0.35 }, { width: 0.2, right: true }, { width: 0.45 }],
-                rows: totals().map(({ title: name, value, help }) => [name, number.format(value), help]),
-            },
-            { type: 'list', items: sentences() },
-            sectionTitle('timeline'),
-            await chartBlock(element('timeline'), texts.total, { width: CHART_WIDTH }),
-            ...lists,
-            sectionTitle('unopened'),
-            shown.length ? {
-                type: 'table',
-                columns: [{ title: texts['unopened.map'], width: 0.75 }, { title: texts['unopened.last'], width: 0.25, right: true }],
-                rows: [
-                    ...shown.map(({ id, title: name, last }) => [name ? `${name} (${id})` : id, last ? fullDay.format(parseDay(last)) : texts['unopened.never']]),
-                    ...others ? [[text('others', number.format(others)), '']] : [],
-                ],
-            } : { type: 'text', text: texts['unopened.none'] },
-            sectionTitle('hours'),
-            await chartBlock(element('hours'), texts['unit.grid'], { width: CHART_WIDTH }),
-            ...await placesBlocks(),
-        ],
-    };
+    const blocks = [
+        { type: 'title', text: title },
+        { type: 'text', text: [element('site').textContent, captionText()].filter(Boolean).join(' · ') },
+    ];
+    if (isPart('totals') || isPart('sentences')) {
+        blocks.push(sectionTitle('sentences'));
+    }
+    if (isPart('totals')) {
+        blocks.push({
+            type: 'table',
+            columns: [{ width: 0.35 }, { width: 0.2, right: true }, { width: 0.45 }],
+            rows: totals().map(({ title: name, value, help }) => [name, number.format(value), help]),
+        });
+    }
+    if (isPart('sentences')) {
+        blocks.push({ type: 'list', items: sentences() });
+    }
+    if (isPart('timeline')) {
+        blocks.push(sectionTitle('timeline'), await chartBlock(element('timeline'), texts.total, { width: CHART_WIDTH }));
+    }
+    for (const name of LISTS.filter(list => isPart(`by-${list}`))) {
+        blocks.push(sectionTitle(`by-${name}`), ...await listBlocks(name));
+    }
+    if (isPart('unopened')) {
+        const { shown, others } = topItems(data.unopened, REPORT_LIMIT);
+        blocks.push(sectionTitle('unopened'), shown.length ? {
+            type: 'table',
+            columns: [{ title: texts['unopened.map'], width: 0.75 }, { title: texts['unopened.last'], width: 0.25, right: true }],
+            rows: [
+                ...shown.map(({ id, title: name, last }) => [name ? `${name} (${id})` : id, last ? fullDay.format(parseDay(last)) : texts['unopened.never']]),
+                ...others ? [[text('others', number.format(others)), '']] : [],
+            ],
+        } : { type: 'text', text: texts['unopened.none'] });
+    }
+    if (isPart('hours')) {
+        blocks.push(sectionTitle('hours'), await chartBlock(element('hours'), texts['unit.grid'], { width: CHART_WIDTH }));
+    }
+    blocks.push(...await placesBlocks());
+    return { title, lang, page: texts['report.page'], blocks };
 }
 
 /**
@@ -1096,7 +1135,7 @@ async function saveReport(button) {
     } catch (error) {
         showError(error, 'report.error');
     }
-    button.disabled = false;
+    enableReport(Boolean(data.totals.total));
 }
 for (const button of reportButtons) {
     button.addEventListener('click', () => saveReport(button));
@@ -1132,6 +1171,29 @@ for (const [name, type] of Object.entries(readChoice(TYPES_KEY))) {
     if (Array.from(types[name]?.options ?? []).some(option => option.value === type)) {
         types[name].value = type;
     }
+}
+// Only the parts left out are kept: a new part is in the report
+const leftOut = readChoice(PARTS_KEY);
+for (const input of partInputs) {
+    input.checked = !leftOut[input.dataset.part];
+}
+useParts();
+
+/** Keep the parts chosen, and use them */
+function changeParts() {
+    keepChoice(PARTS_KEY, Object.fromEntries(partInputs.filter(({ checked }) => !checked).map(({ dataset }) => [dataset.part, 'out'])));
+    useParts();
+}
+for (const input of partInputs) {
+    input.addEventListener('change', changeParts);
+}
+for (const button of form.querySelectorAll('[data-parts]')) {
+    button.addEventListener('click', () => {
+        for (const input of partInputs) {
+            input.checked = button.dataset.parts === 'all';
+        }
+        changeParts();
+    });
 }
 for (const name of Object.keys(readChoice(DIRECTIONS_KEY))) {
     turned.add(name);

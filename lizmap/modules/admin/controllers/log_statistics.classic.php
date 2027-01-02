@@ -26,12 +26,19 @@ class log_statisticsCtrl extends jController
     /** Keys of the log with a translated name */
     protected const KEYS = array('viewmap', 'login', 'print', 'popup', 'editionSaveFeature', 'editionDeleteFeature', 'qgis-login', 'neighbours');
 
+    /** Parts of the report, which can be left out: the element of the page, and its text */
+    protected const REPORT_PARTS = array(
+        'totals' => 'parts.totals', 'sentences' => 'parts.sentences', 'timeline' => 'timeline', 'by-key' => 'by.key',
+        'by-repository' => 'by.repository', 'by-map' => 'by.map', 'by-user' => 'by.user', 'unopened' => 'unopened',
+        'hours' => 'hours', 'places-map' => 'parts.map', 'places' => 'parts.places',
+    );
+
     /** Texts used by the script of the page */
     protected const TEXTS = array(
         'total', 'total.all', 'total.by.day', 'maps', 'users', 'users.help', 'maps.anonymous', 'maps.anonymous.help', 'previous', 'previous.same', 'previous.none',
         'empty', 'error', 'records', 'others', 'show.all', 'show.less', 'filter.by', 'filter.remove', 'unit.day', 'unit.week', 'unit.month',
         'unit.hour', 'unit.weekday', 'unit.grid', 'average', 'partial', 'partial.short', 'now', 'before', 'before.none', 'keyboard', 'table', 'date', 'hour', 'less', 'more',
-        'place', 'ips', 'country.only', 'map.none', 'map.nodata', 'map.nofile', 'map.internal', 'map.unknown', 'map.click', 'image.error', 'report.page', 'report.error', 'loading', 'unit.calendar', 'turn.base', 'turn.left',
+        'place', 'ips', 'country.only', 'map.none', 'map.nodata', 'map.nofile', 'map.internal', 'map.unknown', 'map.click', 'image.error', 'report.page', 'report.error', 'parts.count', 'loading', 'unit.calendar', 'turn.base', 'turn.left',
         'unopened.none', 'unopened.map', 'unopened.last', 'unopened.never', 'summary.maps', 'summary.map', 'summary.day', 'summary.hours',
         'summary.unopened',
     );
@@ -83,6 +90,7 @@ class log_statisticsCtrl extends jController
         $tpl->assign('periods', $periods);
         $tpl->assign('filters', $options);
         $tpl->assign('ringColors', range(1, 8));
+        $tpl->assign('reportParts', array_map(fn ($name) => $this->text($name), self::REPORT_PARTS));
         $tpl->assign('from', (string) $filter->from);
         $tpl->assign('to', (string) $filter->to);
         $tpl->assign('siteName', lizmap::getServices()->appName);
