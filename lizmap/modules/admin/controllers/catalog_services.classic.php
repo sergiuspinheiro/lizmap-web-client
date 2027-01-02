@@ -13,6 +13,7 @@
  * @license Mozilla Public License : http://www.mozilla.org/MPL/
  */
 
+use Lizmap\App\ModulesConfig;
 use Lizmap\Import\SharedServices;
 use Lizmap\Import\UserImports;
 use Lizmap\Request\ExternalServiceProxy;
@@ -101,9 +102,10 @@ class catalog_servicesCtrl extends jController
         $tpl->assign('groupSize', max(2, min(8, count($groupOptions))));
         $tpl->assign('token', $this->token());
         $tpl->assign('canUpdate', jAcl2::check('lizmap.admin.services.update'));
-        $tpl->assign('catalogEnabled', (new \Lizmap\App\ModulesConfig())->isEnabled('catalog'));
+        $tpl->assign('catalogLabel', jLocale::get('admin~modules.catalog.label'));
+        $tpl->assign('catalogEnabled', (new ModulesConfig())->isEnabled('catalog'));
         $rep->body->assign('MAIN', $tpl->fetch('admin~catalog_services'));
-        $rep->body->assign('selectedMenuItem', 'lizmap_catalog_services');
+        $rep->body->assign('selectedMenuItem', 'lizmap_modules');
 
         return $rep;
     }
@@ -163,7 +165,7 @@ class catalog_servicesCtrl extends jController
                         break;
                     }
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 jLog::log('Shared external services, users: '.$e->getMessage(), 'lizmapadmin');
             }
         }
@@ -226,9 +228,10 @@ class catalog_servicesCtrl extends jController
                 if ($folderUrl === null) {
                     continue;
                 }
+
                 try {
                     list($code, , $body) = $proxy->read($folderUrl);
-                } catch (\InvalidArgumentException $e) {
+                } catch (InvalidArgumentException $e) {
                     continue;
                 }
                 $data = json_decode((string) $body, true);
@@ -239,7 +242,7 @@ class catalog_servicesCtrl extends jController
             if (isset($result['folders'])) {
                 $result['message'] = 'Directory: '.count($result['services']).' service(s)';
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $result = array('ok' => false, 'message' => $e->getMessage());
         }
         $store->setTest($service['id'], $result);

@@ -1,5 +1,7 @@
 {jmessage_bootstrap}
 
+<p><a href="{jurl 'admin~modules:guide', array('name' => 'catalog')}">{$catalogLabel|eschtml}</a></p>
+
 <h1>{@admin~catalog_services.h1@}</h1>
 <p class="lead">{@admin~catalog_services.lead@}</p>
 
