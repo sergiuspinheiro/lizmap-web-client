@@ -20,6 +20,8 @@ import { mainPlaces } from './LogStatistics.js';
 
 const MIN_RADIUS = 6;
 const MAX_RADIUS = 26;
+/** Longest time to wait for the base map, in milliseconds */
+const MAX_WAIT = 10000;
 
 /**
  * Map with a circle by place, whose area follows the number of records
@@ -31,13 +33,17 @@ export default class LogPlacesMap {
      * Create the map
      * @param {HTMLElement} target - The element of the map
      * @param {(place: ?object) => void} onSelect - Called with the place clicked, null outside of them
+     * @param {(missing: boolean) => void} onBase - Called when the base map is missing, and when it is back
      */
-    constructor(target, onSelect) {
+    constructor(target, onSelect, onBase) {
         this._source = new VectorSource();
+        const base = new OSM();
+        base.on('tileloadend', () => onBase(false));
+        base.on('tileloaderror', () => onBase(true));
         this._map = new Map({
             target,
             layers: [
-                new TileLayer({ source: new OSM(), opacity: 0.75 }),
+                new TileLayer({ source: base, opacity: 0.75 }),
                 new VectorLayer({ source: this._source }),
             ],
             view: new View({ center: [0, 0], zoom: 1 }),
@@ -46,6 +52,24 @@ export default class LogPlacesMap {
             const feature = this._map.forEachFeatureAtPixel(pixel, item => item, { hitTolerance: 8 });
             onSelect(feature?.get('place') ?? null);
         });
+    }
+
+    /**
+     * Wait for the base map, to not print nor save the map without it
+     * @returns {Promise<void>} Done when everything is drawn, or after some seconds
+     */
+    async ready() {
+        let timer;
+        await Promise.race([
+            new Promise(resolve => {
+                this._map.once('rendercomplete', resolve);
+                this._map.render();
+            }),
+            new Promise(resolve => {
+                timer = setTimeout(resolve, MAX_WAIT);
+            }),
+        ]);
+        clearTimeout(timer);
     }
 
     /**

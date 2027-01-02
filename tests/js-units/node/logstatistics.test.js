@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 
 import {
-    assignColors, axisTop, colorStep, mainPlaces, periodLength, shiftDays, sumDays, timeline, topItems, weekdayCounts,
+    assignColors, axisTop, calendar, colorStep, mainPlaces, periodLength, shiftDays, sumDays, timeline, topItems, treemap, weekdayCounts,
 } from 'assets/src/modules/LogStatistics.js';
 
 describe('LogStatistics', function () {
@@ -93,5 +93,32 @@ describe('LogStatistics', function () {
         const places = [70, 15, 10, 5].map(count => ({ count }));
         expect(mainPlaces(places)).to.deep.equal(places.slice(0, 2));
         expect(mainPlaces([])).to.deep.equal([]);
+    });
+
+    it('makes a calendar from Monday, cut in parts', function () {
+        // From a Friday to a Saturday, two weeks later
+        const parts = calendar({ '2027-01-01': 3, '2027-01-16': 2 }, '2027-01-01', '2027-01-16', 2);
+        expect(parts.map(weeks => weeks.length)).to.deep.equal([2, 1]);
+        expect(parts[0][0].map(({ count }) => count)).to.deep.equal([null, null, null, null, 3, 0, 0]);
+        expect(parts[1][0][0].day).to.equal('2027-01-11');
+        expect(parts[1][0].map(({ count }) => count)).to.deep.equal([0, 0, 0, 0, 0, 2, null]);
+    });
+
+    it('cuts tiles whose areas follow the values', function () {
+        const values = [60, 20, 10, 6, 4];
+        const tiles = treemap(values, 1.6);
+        tiles.forEach(({ left, top, width, height }, index) => {
+            expect(width * height / 100).to.be.closeTo(values[index], 0.001);
+            expect(Math.min(left, top)).to.be.at.least(0);
+            expect(Math.max(left + width, top + height)).to.be.at.most(100.001);
+            // No tile over another one
+            for (const other of tiles.slice(index + 1)) {
+                const apart = left + width <= other.left + 0.001 || other.left + other.width <= left + 0.001
+                    || top + height <= other.top + 0.001 || other.top + other.height <= top + 0.001;
+                expect(apart).to.equal(true);
+            }
+        });
+        expect(treemap([5], 1.6)).to.deep.equal([{ left: 0, top: 0, width: 100, height: 100 }]);
+        expect(treemap([], 1.6)).to.deep.equal([]);
     });
 });

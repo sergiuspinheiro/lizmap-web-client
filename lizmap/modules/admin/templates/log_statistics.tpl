@@ -61,6 +61,7 @@
   <div class="log-current no-print">
     <p id="log-summary" class="lead" aria-live="polite"></p>
     <div id="log-chips"></div>
+    <span id="log-loading" role="status" hidden><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {@admin~log_statistics.loading@}</span>
   </div>
 
   <div id="log-result">
@@ -91,9 +92,11 @@
             <option value="columns">{@admin~log_statistics.chart.columns@}</option>
             <option value="line">{@admin~log_statistics.chart.line@}</option>
             <option value="area">{@admin~log_statistics.chart.area@}</option>
+            <option value="calendar">{@admin~log_statistics.chart.calendar@}</option>
             <option value="key">{@admin~log_statistics.by.key@}</option>
             <option value="previous">{@admin~log_statistics.chart.previous@}</option>
           </select>
+          <button type="button" class="btn btn-sm" data-turn="timeline" hidden></button>
           <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
         </div>
       </div>
@@ -108,8 +111,10 @@
             <select class="form-select form-select-sm" data-chart="key" aria-label="{@admin~log_statistics.chart.type@} - {@admin~log_statistics.by.key@}" autocomplete="off">
               <option value="bars">{@admin~log_statistics.chart.bars@}</option>
               <option value="pie">{@admin~log_statistics.chart.pie@}</option>
+              <option value="tiles">{@admin~log_statistics.chart.tiles@}</option>
               <option value="table">{@admin~log_statistics.chart.table@}</option>
             </select>
+            <button type="button" class="btn btn-sm" data-turn="key" hidden></button>
             <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
           </div>
         </div>
@@ -122,8 +127,10 @@
             <select class="form-select form-select-sm" data-chart="repository" aria-label="{@admin~log_statistics.chart.type@} - {@admin~log_statistics.by.repository@}" autocomplete="off">
               <option value="bars">{@admin~log_statistics.chart.bars@}</option>
               <option value="pie">{@admin~log_statistics.chart.pie@}</option>
+              <option value="tiles">{@admin~log_statistics.chart.tiles@}</option>
               <option value="table">{@admin~log_statistics.chart.table@}</option>
             </select>
+            <button type="button" class="btn btn-sm" data-turn="repository" hidden></button>
             <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
           </div>
         </div>
@@ -136,8 +143,10 @@
             <select class="form-select form-select-sm" data-chart="map" aria-label="{@admin~log_statistics.chart.type@} - {@admin~log_statistics.by.map@}" autocomplete="off">
               <option value="bars">{@admin~log_statistics.chart.bars@}</option>
               <option value="pie">{@admin~log_statistics.chart.pie@}</option>
+              <option value="tiles">{@admin~log_statistics.chart.tiles@}</option>
               <option value="table">{@admin~log_statistics.chart.table@}</option>
             </select>
+            <button type="button" class="btn btn-sm" data-turn="map" hidden></button>
             <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
           </div>
         </div>
@@ -150,8 +159,10 @@
             <select class="form-select form-select-sm" data-chart="user" aria-label="{@admin~log_statistics.chart.type@} - {@admin~log_statistics.by.user@}" autocomplete="off">
               <option value="bars">{@admin~log_statistics.chart.bars@}</option>
               <option value="pie">{@admin~log_statistics.chart.pie@}</option>
+              <option value="tiles">{@admin~log_statistics.chart.tiles@}</option>
               <option value="table">{@admin~log_statistics.chart.table@}</option>
             </select>
+            <button type="button" class="btn btn-sm" data-turn="user" hidden></button>
             <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
           </div>
         </div>
@@ -176,6 +187,7 @@
             <option value="hour">{@admin~log_statistics.chart.hour@}</option>
             <option value="weekday">{@admin~log_statistics.chart.weekday@}</option>
           </select>
+          <button type="button" class="btn btn-sm" data-turn="hours" hidden></button>
           <button type="button" class="btn btn-sm log-save">{@admin~log_statistics.image@}</button>
         </div>
       </div>
@@ -195,6 +207,7 @@
       </div>
       <div class="card-body">
         <div id="log-places-map" hidden></div>
+        <p id="log-no-base" class="alert alert-warning no-print" hidden>{@admin~log_statistics.map.nobase@}</p>
         <div id="log-places"></div>
       </div>
     </section>

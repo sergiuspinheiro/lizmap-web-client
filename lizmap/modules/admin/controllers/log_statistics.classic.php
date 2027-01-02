@@ -31,7 +31,7 @@ class log_statisticsCtrl extends jController
         'total', 'total.all', 'total.by.day', 'maps', 'users', 'users.help', 'maps.anonymous', 'maps.anonymous.help', 'previous', 'previous.same', 'previous.none',
         'empty', 'error', 'records', 'others', 'show.all', 'show.less', 'filter.by', 'filter.remove', 'unit.day', 'unit.week', 'unit.month',
         'unit.hour', 'unit.weekday', 'unit.grid', 'average', 'partial', 'partial.short', 'now', 'before', 'before.none', 'keyboard', 'table', 'date', 'hour', 'less', 'more',
-        'place', 'ips', 'country.only', 'map.none', 'map.nodata', 'map.nofile', 'map.internal', 'map.unknown', 'map.click', 'image.error', 'report.page', 'report.error',
+        'place', 'ips', 'country.only', 'map.none', 'map.nodata', 'map.nofile', 'map.internal', 'map.unknown', 'map.click', 'image.error', 'report.page', 'report.error', 'loading', 'unit.calendar', 'turn.base', 'turn.left',
         'unopened.none', 'unopened.map', 'unopened.last', 'unopened.never', 'summary.maps', 'summary.map', 'summary.day', 'summary.hours',
         'summary.unopened',
     );
@@ -69,6 +69,7 @@ class log_statisticsCtrl extends jController
         $basePath = jApp::urlBasePath();
         $rep->addJsVariable('logStatistics', array(
             'url' => jUrl::get('admin~log_statistics:data'),
+            'moreUrl' => jUrl::get('admin~log_statistics:more'),
             'exportUrl' => jUrl::get('admin~log_statistics:export'),
             'keys' => self::KEYS,
             'lang' => str_replace('_', '-', jApp::config()->locale),
@@ -100,11 +101,39 @@ class log_statisticsCtrl extends jController
      */
     public function data()
     {
+        return $this->json(fn (StatisticsFilter $filter) => $this->counts($filter));
+    }
+
+    /**
+     * What takes longer to know about the records chosen: the places of the addresses, and the maps
+     * nobody opened, for which all the projects are read. The charts do not wait for them.
+     *
+     * Parameters: the ones of StatisticsFilter.
+     *
+     * @return jResponseJson
+     */
+    public function more()
+    {
+        return $this->json(fn (StatisticsFilter $filter) => $this->details($filter));
+    }
+
+    /**
+     * An answer about the records chosen.
+     *
+     * @param callable(StatisticsFilter): array<string, mixed> $read
+     *
+     * @return jResponseJson
+     */
+    protected function json(callable $read)
+    {
         /** @var jResponseJson $rep */
         $rep = $this->getResponse('json');
 
         try {
-            $rep->data = $this->counts($this->filter());
+            $filter = $this->filter();
+            // Nothing is written in the session: the next request does not wait for this one
+            session_write_close();
+            $rep->data = $read($filter);
         } catch (Exception $e) {
             jLog::logEx($e, 'error');
             $rep->setHttpStatus(500, HttpStatus::phrase(500));
@@ -180,8 +209,6 @@ class log_statisticsCtrl extends jController
         $openings = clone $filter;
         $openings->key = 'viewmap';
         $opened = in_array($filter->key, array('', 'viewmap'), true) ? ($statistics->countBy($openings, 'map')[0] ?? null) : null;
-        $ips = $statistics->ips($filter);
-        $locator = $ips ? IpLocator::ofSite(substr(jApp::config()->locale, 0, 2)) : null;
 
         return array(
             'params' => (object) $params,
@@ -203,6 +230,19 @@ class log_statisticsCtrl extends jController
             ),
             'by' => $by,
             'mostOpened' => $opened ? $opened + array('label' => $this->mapLabel($opened['value'])) : null,
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function details(StatisticsFilter $filter): array
+    {
+        $statistics = new Statistics(jDb::getConnection('lizlog'));
+        $ips = $statistics->ips($filter);
+        $locator = $ips ? IpLocator::ofSite(substr(jApp::config()->locale, 0, 2)) : null;
+
+        return array(
             'unopened' => $this->unopened($statistics, $filter),
             'ipCount' => count($ips),
             'places' => $locator ? $locator->places($ips) : null,
