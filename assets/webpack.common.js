@@ -43,6 +43,7 @@ export default {
         timemanager: './assets/src/legacy/timemanager.js',
         alert: './assets/src/alert.js',
         participation: './assets/src/participation.js',
+        'log-statistics': './assets/src/log-statistics.js',
         siteinfo: './assets/src/siteinfo.js',
         story: './assets/src/story.js',
         'story-editor': './assets/src/story-editor.js',

@@ -46,6 +46,8 @@ lizmap/var/uploads/*
 !lizmap/var/uploads/.empty
 lizmap/var/documents/*
 !lizmap/var/documents/.empty
+lizmap/var/geoip/*
+!lizmap/var/geoip/.empty
 lizmap/var/location-plans/*
 !lizmap/var/location-plans/.empty
 lizmap/www/cache/images/*
@@ -63,6 +65,7 @@ lizmap/www/assets/js/action.js
 lizmap/www/assets/js/bottom-dock.js
 lizmap/www/assets/js/edition.js
 lizmap/www/assets/js/filter.js
+lizmap/www/assets/js/log-statistics.js
 lizmap/www/assets/js/map.js
 lizmap/www/assets/js/map-projects.js
 lizmap/www/assets/js/popupQgisAtlas.js

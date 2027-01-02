@@ -5,6 +5,17 @@
 <h1>{@admin~admin.menu.lizmap.logs.label@}</h1>
 <div class="container">
   <div class="card mb-3">
+    <h2 class="card-header">{@admin~log_statistics.h1@}</h2>
+    <div class="card-body">
+      {@admin~log_statistics.card@}
+
+      <div class="form-actions">
+        <a class="btn btn-sm" href="{jurl 'admin~log_statistics:index'}">{@admin~log_statistics.open@}</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3">
     <h2 class="card-header">{@admin~admin.logs.counter.title@}</h2>
     <div class="card-body">
       {if !$counterNumber}
