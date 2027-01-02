@@ -38,6 +38,8 @@
     <div class="d-flex flex-wrap gap-2 mt-3">
       <button type="button" id="log-clear" class="btn btn-sm">{@admin~log_statistics.clear@}</button>
       <button type="button" id="log-print" class="btn btn-sm">{@admin~log_statistics.report@}</button>
+      <button type="button" name="format" value="docx" class="btn btn-sm">{@admin~log_statistics.report.docx@}</button>
+      <button type="button" name="format" value="odt" class="btn btn-sm">{@admin~log_statistics.report.odt@}</button>
       <a id="log-export" class="btn btn-sm" href="{jurl 'admin~log_statistics:export'}">{@admin~log_statistics.export@}</a>
     </div>
     <details class="mt-3">
@@ -54,7 +56,7 @@
     </details>
   </form>
 
-  <p class="print-only">{$siteName|eschtml}</p>
+  <p id="log-site" class="print-only">{$siteName|eschtml}</p>
   <p id="log-caption" class="print-only lead"></p>
   <div class="log-current no-print">
     <p id="log-summary" class="lead" aria-live="polite"></p>
