@@ -8,10 +8,10 @@
 import { html, render, nothing, svg } from 'lit-html';
 import { elementToPng, fileName } from './modules/ElementImage.js';
 import {
-    assignColors, axisTop, colorStep, parseDay, periodLength, shiftDays, sumDays, timeline, topItems, weekdayCounts,
+    assignColors, axisTop, calendar, colorStep, parseDay, periodLength, shiftDays, sumDays, timeline, topItems, treemap, weekdayCounts,
 } from './modules/LogStatistics.js';
 
-const { url, exportUrl, keys, lang, texts } = JSON.parse(document.getElementById('lizmap-vars').textContent).logStatistics;
+const { url, moreUrl, exportUrl, keys, lang, texts } = JSON.parse(document.getElementById('lizmap-vars').textContent).logStatistics;
 
 /** Items of a list before "Show all", and in the report */
 const LIST_LIMIT = 8;
@@ -28,8 +28,19 @@ const COUNTRY_ZOOM = 5;
 /** Parts of a ring: one by color, the other items are together in gray */
 const PIE_LIMIT = 7;
 const COLORS_COUNT = 8;
+/** Columns of a list in the report: more of them would not be read */
+const COLUMNS_LIMIT = 8;
+const TILES_LIMIT = 20;
+/** Width of the tiles divided by their height, and the smallest ones with a text, in percents */
+const TILES_RATIO = 1.6;
+const TILE_TEXT = { width: 15, height: 13 };
+/** Weeks by line of the calendar: half a year */
+const CALENDAR_WEEKS = 27;
+/** The types of charts whose bars can go from the left or from the base */
+const TURNING_TYPES = ['bars', 'columns', 'key', 'previous', 'hour', 'weekday'];
 /** The types of the charts are kept in the browser */
 const TYPES_KEY = 'lizmap-log-statistics-charts';
+const DIRECTIONS_KEY = 'lizmap-log-statistics-directions';
 const COLORS_KEY = 'lizmap-log-statistics-colors';
 const WEEK = 7;
 const HOURS = 24;
@@ -47,6 +58,8 @@ const percent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionD
 const change = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0, signDisplay: 'exceptZero' });
 const fullDay = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' });
 const shortDay = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const shortMonth = new Intl.DateTimeFormat(lang, { month: 'short', timeZone: 'UTC' });
+const dayName = new Intl.DateTimeFormat(lang, { dateStyle: 'full', timeZone: 'UTC' });
 const month = new Intl.DateTimeFormat(lang, { month: 'short', year: 'numeric', timeZone: 'UTC' });
 // 2024-01-01 is a Monday
 const weekdays = Array.from({ length: 7 }, (_, index) => {
@@ -68,8 +81,15 @@ assignColors(listColors.key, keys, COLORS_COUNT);
 /** Is the page drawn for the report */
 let printing = false;
 let lastRequest = 0;
+/** The requests in progress, stopped by the next ones */
+let requests = null;
+/** The places and the maps without opening, which arrive after the charts */
+let moreLoaded = Promise.resolve();
 /** The lists of types, by chart */
 const types = Object.fromEntries(Array.from(document.querySelectorAll('#log-statistics [data-chart]'), select => [select.dataset.chart, select]));
+/** The buttons of the direction of the bars, by chart, and the charts turned */
+const turnButtons = Array.from(document.querySelectorAll('#log-statistics [data-turn]'));
+const turned = new Set();
 let placesMap = null;
 /** The last drawing of the map, whose script may still be loading */
 let mapDrawn = Promise.resolve();
@@ -173,7 +193,7 @@ function captionText() {
  * @returns {import('lit-html').TemplateResult[]} The templates
  */
 function chipsTemplate() {
-    return LISTS.filter(name => data.chosen[name]).map(name => html`
+    return LISTS.filter(name => form.elements[name].value).map(name => html`
         <button type="button" class="log-chip" aria-label=${text('filter.remove', filterText(name))} @click=${() => keepOnly(name, '')}>
             <span>${filterText(name)}</span> <span aria-hidden="true">✕</span></button>`);
 }
@@ -263,10 +283,39 @@ function sentences() {
         const hour = hours.indexOf(Math.max(...hours));
         list.push(text('summary.hours', weekdays[averages.indexOf(Math.max(...averages))][1], `${hour}h`, `${(hour + 1) % HOURS}h`));
     }
-    if (data.unopened.length) {
+    if (data.unopened?.length) {
         list.push(text('summary.unopened', number.format(data.unopened.length)));
     }
     return list;
+}
+
+/**
+ * The parts of a column or of a bar
+ * @param {Array<{color: string|number, count: number}>} parts - The parts
+ * @returns {import('lit-html').TemplateResult[]} The templates
+ */
+function partsTemplate(parts) {
+    return parts.filter(part => part.count).map(part => html`<span class="log-color-${part.color}" style="flex-grow: ${part.count}"></span>`);
+}
+
+/**
+ * The same chart as axisTemplate, with the bars from the left and their values
+ * @param {string} title - What is counted
+ * @param {Array<object>} items - The items of axisTemplate, whose value is the text of the count
+ * @returns {import('lit-html').TemplateResult} The template
+ */
+function rowsTemplate(title, items) {
+    const max = Math.max(...items.map(({ count, before }) => Math.max(count, before ?? 0))) || 1;
+    return html`
+        <p>${title}</p>
+        <div class="log-rows" role="img" tabindex="0" data-steps="1 1" aria-label="${title}. ${texts.keyboard}">
+            ${items.map(({ name, count, value, partial, parts, before, tip: help }) => html`<div data-tip=${help}>
+                <span>${name}</span>
+                <span class="log-track">
+                    <span class="log-fill${parts ? ' log-stack' : ''}${partial ? ' log-partial' : ''}" style="width: ${count / max * 100}%">${parts ? partsTemplate(parts) : nothing}</span>
+                    ${before === undefined ? nothing : html`<i style="left: ${before / max * 100}%"></i>`}</span>
+                <span class="log-value">${value ?? number.format(count)}</span></div>`)}
+        </div>`;
 }
 
 /**
@@ -275,9 +324,13 @@ function sentences() {
  * @param {Array<{name: string, label: string, count: number, tip: string, partial: ?boolean, parts: ?Array<{color: string|number, count: number}>, before: ?number}>} items
  * The items, with their name, the short one below the axis, their tooltip, their parts from the bottom and the count of the period before
  * @param {string} type - columns, line or area
+ * @param {boolean} fromLeft - Are the columns bars from the left
  * @returns {import('lit-html').TemplateResult} The template
  */
-function axisTemplate(title, items, type) {
+function axisTemplate(title, items, type, fromLeft = false) {
+    if (fromLeft) {
+        return rowsTemplate(title, items);
+    }
     const top = axisTop(Math.max(...items.map(({ count, before }) => Math.max(count, before ?? 0))));
     // At most eight texts below the axis, about five for the long ones
     const step = Math.max(1, Math.ceil(items.length / (items.some(({ label }) => label.length > 4) ? 5 : 8)));
@@ -286,14 +339,13 @@ function axisTemplate(title, items, type) {
     const points = line(items.map(({ count }) => count));
     const compared = items.some(({ before }) => before !== undefined);
     const column = ({ count, partial, parts }) => parts
-        ? html`<span class="log-stack${partial ? ' log-partial' : ''}" style="height: ${height(count)}%">${parts.filter(part => part.count).map(part => html`
-            <span class="log-color-${part.color}" style="flex-grow: ${part.count}"></span>`)}</span>`
+        ? html`<span class="log-stack${partial ? ' log-partial' : ''}" style="height: ${height(count)}%">${partsTemplate(parts)}</span>`
         : html`<span class=${partial ? 'log-partial' : ''} style="height: ${height(count)}%"></span>`;
     return html`
         <p>${title}</p>
         <div class="log-chart">
             <div class="log-axis" aria-hidden="true"><span>${decimal.format(top)}</span><span>${decimal.format(top / 2)}</span><span>0</span></div>
-            <div class="log-bars" role="img" tabindex="0" data-columns="1" aria-label="${title}. ${texts.keyboard}">
+            <div class="log-bars" role="img" tabindex="0" data-steps="1 1" aria-label="${title}. ${texts.keyboard}">
                 ${type === 'columns' && !compared ? nothing : html`<svg viewBox="0 0 ${items.length} 100" preserveAspectRatio="none" aria-hidden="true">
                     ${type === 'area' ? svg`<polygon points="0.5,100 ${points} ${items.length - 0.5},100"></polygon>` : nothing}
                     ${type === 'columns' ? nothing : svg`<polyline points=${points}></polyline>`}
@@ -322,6 +374,43 @@ function subjects() {
         list.push({ label: text('others', number.format(others)), color: 'others', days: sumDays(rest.map(({ value }) => data.days[value])) });
     }
     return list;
+}
+
+/**
+ * The records of each day, as in a calendar
+ * @returns {import('lit-html').TemplateResult} The template
+ */
+function calendarTemplate() {
+    const days = sumDays(Object.values(data.days));
+    const max = Math.max(...Object.values(days));
+    const title = texts['unit.calendar'];
+    return html`
+        <p>${title}</p>
+        ${calendar(days, data.from, data.to, CALENDAR_WEEKS).map(weeks => html`
+            <div class="log-calendar" role="img" tabindex="0" data-steps="7 1" aria-label="${title}. ${texts.keyboard}" style="--log-weeks: ${weeks.length}">
+                <span></span>${weekdays.map(([short]) => html`<span>${short}</span>`)}
+                ${weeks.map((week, index) => {
+                    // The month is written above its first week
+                    const name = shortMonth.format(parseDay(week[6].day));
+                    const shown = !index || name !== shortMonth.format(parseDay(weeks[index - 1][6].day));
+                    return html`<span class="log-month">${shown ? name : ''}</span>
+                        ${week.map(({ day, count }) => count === null ? html`<span></span>` : html`<span
+                            class="log-cell log-step-${colorStep(count, max, COLOR_STEPS)}${day === data.today ? ' log-today' : ''}"
+                            data-tip=${tip(dayName.format(parseDay(day)), count) + (day === data.today ? `\n${texts['partial.short']}` : '')}></span>`)}`;
+                })}
+            </div>`)}
+        ${legendTemplate(number.format(max))}`;
+}
+
+/**
+ * The colors of the cells
+ * @param {string} max - The highest value
+ * @returns {import('lit-html').TemplateResult} The template
+ */
+function legendTemplate(max) {
+    return html`<p class="log-legend"><small>${texts.less}</small>
+        ${Array.from({ length: COLOR_STEPS + 1 }, (_, step) => html`<span class="log-cell log-step-${step}"></span>`)}
+        <small>${texts.more} (${max})</small></p>`;
 }
 
 /**
@@ -360,12 +449,12 @@ function timelineTemplate() {
         partialColor = 'log-dot log-partial';
     }
     return html`
-        ${axisTemplate(texts[`unit.${unit}`], items, drawn)}
+        ${type === 'calendar' ? calendarTemplate() : axisTemplate(texts[`unit.${unit}`], items, drawn, isTurned('timeline'))}
         <ul class="log-key">
             ${list.map(({ label, color }) => html`<li><span class="log-swatch log-color-${color}"></span>${label}</li>`)}
             ${before ? html`<li><span class="log-swatch log-now"></span>${texts.now}</li><li><span class="log-dash"></span>${texts.before}</li>` : nothing}
             ${type === 'previous' && !before ? html`<li>${texts['before.none']}</li>` : nothing}
-            ${items.some(({ partial }) => partial) ? html`<li><span class="log-swatch ${partialColor}"></span>${texts.partial}</li>` : nothing}
+            ${type !== 'calendar' && items.some(({ partial }) => partial) ? html`<li><span class="log-swatch ${partialColor}"></span>${texts.partial}</li>` : nothing}
         </ul>
         <details class="no-print"><summary>${texts.table}</summary><div class="table-responsive">
             <table class="table table-sm"><thead><tr><th>${texts.date}</th><th class="text-end">${texts.total}</th>
@@ -409,8 +498,12 @@ function listTemplate(name) {
     const type = types[name].value;
     const pie = type === 'pie';
     let limit = expanded.has(name) ? Infinity : LIST_LIMIT;
+    const columns = type === 'bars' && isTurned(name);
     if (printing) {
-        limit = REPORT_LIMIT;
+        limit = columns ? COLUMNS_LIMIT : REPORT_LIMIT;
+    }
+    if (type === 'tiles') {
+        limit = TILES_LIMIT;
     }
     const { shown, others, othersCount } = topItems(items, pie ? PIE_LIMIT : limit, chosen);
     const given = pie ? assignColors(listColors[name], shown.map(({ value }) => value), COLORS_COUNT) : null;
@@ -428,7 +521,7 @@ function listTemplate(name) {
     const pressed = value => value === chosen ? 'true' : 'false';
     const values = count => html`<span class="log-value">${number.format(count)} <small>${part(count)}</small></span>`;
     const swatch = color => pie ? html`<span class="log-swatch log-color-${color}"></span>` : nothing;
-    const more = !pie && (others || expanded.has(name)) ? html`
+    const more = !pie && type !== 'tiles' && (others || expanded.has(name)) ? html`
         <button type="button" class="btn btn-sm no-print" @click=${() => toggle(name)}>
             ${expanded.has(name) ? texts['show.less'] : text('show.all', number.format(items.length))}
         </button>` : nothing;
@@ -440,6 +533,27 @@ function listTemplate(name) {
                 <td class="text-end">${number.format(count)}</td><td class="text-end">${part(count)}</td></tr>`)}
                 ${others ? html`<tr class=${state('')}><td>${othersText}</td><td class="text-end">${number.format(othersCount)}</td><td class="text-end">${part(othersCount)}</td></tr>` : nothing}</tbody>
         </table>${more}`;
+    }
+    if (columns || type === 'tiles') {
+        const all = others ? [...shown, { label: othersText, count: othersCount }] : shown;
+        const highest = Math.max(...all.map(({ count }) => count));
+        const tiles = columns ? [] : treemap(all.map(({ count }) => count), TILES_RATIO);
+        return html`<div class=${columns ? 'log-uprights' : 'log-tiles'}>
+            ${all.map(({ value, label, count }, index) => {
+                const tile = tiles[index];
+                const content = columns ? html`
+                    <span class="log-value">${number.format(count)} <small>${part(count)}</small></span>
+                    <span class="log-pole"><span style="height: ${count / highest * 100}%"></span></span>
+                    <span class="log-label">${label}</span>` : html`
+                    ${tile.width > TILE_TEXT.width && tile.height > TILE_TEXT.height ? html`<span class="log-label">${label}</span>
+                        <span class="log-value">${number.format(count)} <small>${part(count)}</small></span>` : nothing}`;
+                const place = tile ? `left: ${tile.left}%; top: ${tile.top}%; width: ${tile.width}%; height: ${tile.height}%` : '';
+                // The other items cannot be chosen together
+                return value === undefined
+                    ? html`<div class="log-others ${state('')}" style=${place} data-tip=${tip(label, count)}>${content}</div>`
+                    : html`<button type="button" class=${state(value)} style=${place} data-tip=${tip(label, count)}
+                        aria-label="${help(value, label)} (${number.format(count)})" aria-pressed=${pressed(value)} @click=${() => keepOnly(name, value)}>${content}</button>`;
+            })}</div>${more}`;
     }
     const parts = shown.map(item => ({ ...item, color: given?.get(item.value), faded: Boolean(chosen) && item.value !== chosen }));
     return html`
@@ -467,28 +581,26 @@ function hoursTemplate() {
         const length = periodLength(from, to);
         return axisTemplate(texts['unit.hour'], Array.from({ length: HOURS }, (_, hour) => {
             const count = counts.reduce((sum, hours) => sum + hours[hour], 0) / length;
-            return { name: `${hour}h`, label: `${hour}h`, count, tip: averageTip(`${hour}h`, count) };
-        }), 'columns');
+            return { name: `${hour}h`, label: `${hour}h`, count, value: averageText(count), tip: averageTip(`${hour}h`, count) };
+        }), 'columns', isTurned('hours'));
     }
     if (type === 'weekday') {
         return axisTemplate(texts['unit.weekday'], sums.map((sum, day) => {
             const count = days[day] ? sum / days[day] : 0;
-            return { name: weekdays[day][1], label: weekdays[day][0].slice(0, 3), count, tip: averageTip(weekdays[day][1], count) };
-        }), 'columns');
+            return { name: weekdays[day][1], label: weekdays[day][0].slice(0, 3), count, value: averageText(count), tip: averageTip(weekdays[day][1], count) };
+        }), 'columns', isTurned('hours'));
     }
     const averages = counts.map((hours, day) => hours.map(count => days[day] ? count / days[day] : 0));
     const max = Math.max(...averages.flat());
     return html`
         <p>${texts['unit.grid']}</p>
-        <div class="log-hours" role="img" tabindex="0" data-columns=${HOURS} aria-label="${texts['unit.grid']}. ${texts.keyboard}">
+        <div class="log-hours" role="img" tabindex="0" data-steps="1 ${HOURS}" aria-label="${texts['unit.grid']}. ${texts.keyboard}">
             ${averages.map((hours, day) => html`<span>${weekdays[day][0]}</span>
                 ${hours.map((count, hour) => html`<span class="log-cell log-step-${colorStep(count, max, COLOR_STEPS)}"
                     data-tip=${averageTip(`${weekdays[day][1]}, ${hour}h`, count)}></span>`)}`)}
             <span></span>${[0, 6, 12, 18].map(hour => html`<span class="log-hour">${hour}h</span>`)}
         </div>
-        <p class="log-legend"><small>${texts.less}</small>
-            ${Array.from({ length: COLOR_STEPS + 1 }, (_, step) => html`<span class="log-cell log-step-${step}"></span>`)}
-            <small>${texts.more} (${averageText(max)})</small></p>
+        ${legendTemplate(averageText(max))}
         <details class="no-print"><summary>${texts.table}</summary><div class="table-responsive">
             <table class="table table-sm"><thead><tr><th>${texts.hour}</th>${weekdays.map(([short]) => html`<th class="text-end">${short}</th>`)}</tr></thead>
                 <tbody>${Array.from({ length: HOURS }, (_, hour) => html`<tr><th>${hour}h</th>
@@ -503,6 +615,9 @@ function hoursTemplate() {
  */
 function unopenedTemplate() {
     const maps = data.unopened;
+    if (!maps) {
+        return html`<p class="mb-0">${texts.loading}</p>`;
+    }
     if (!maps.length) {
         return html`<p class="mb-0">${texts['unopened.none']}</p>`;
     }
@@ -543,6 +658,9 @@ function placeName(place) {
  * @returns {import('lit-html').TemplateResult} The template
  */
 function placesTemplate() {
+    if (data.ipCount === undefined) {
+        return html`<p class="mb-0">${texts.loading}</p>`;
+    }
     if (!data.ipCount) {
         return html`<p class="mb-0">${texts['map.none']}</p>`;
     }
@@ -576,12 +694,31 @@ function placesTemplate() {
         <p class="mb-0"><small><a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a></small></p>`;
 }
 
+/**
+ * Is a chart turned: the lists are then from the base, and the other charts from the left
+ * @param {string} name - Name of the chart
+ * @returns {boolean} The answer
+ */
+function isTurned(name) {
+    return turned.has(name) && TURNING_TYPES.includes(types[name].value);
+}
+
+/** Show the buttons of the charts with bars, with what they do */
+function drawTurnButtons() {
+    for (const button of turnButtons) {
+        const name = button.dataset.turn;
+        button.hidden = !TURNING_TYPES.includes(types[name].value);
+        button.textContent = LISTS.includes(name) === turned.has(name) ? texts['turn.left'] : texts['turn.base'];
+    }
+}
+
 /** Draw the page with the last answer */
 function draw() {
     const empty = !data.totals.total;
-    element('summary').textContent = [periodText(), empty ? texts.empty : ''].filter(Boolean).join(' · ');
+    element('summary').textContent = [periodText(), empty ? texts.empty : text('records', number.format(data.totals.total))].filter(Boolean).join(' · ');
     element('caption').textContent = captionText();
     render(chipsTemplate(), element('chips'));
+    drawTurnButtons();
     element('result').hidden = empty;
     if (empty) {
         return;
@@ -617,11 +754,28 @@ async function drawMap() {
     placesMap.show(shownPlaces(), mainColor.value, types.places.value === 'countries' ? COUNTRY_ZOOM : REGION_ZOOM);
 }
 
-/** Wait for the base map, before printing or saving the map */
+/** Wait for the places and the base map, before printing or saving them */
 async function mapReady() {
+    await moreLoaded;
     await mapDrawn;
     if (!element('places-map').hidden) {
         await placesMap.ready();
+    }
+}
+
+/**
+ * Read an answer of the server
+ * @param {string} address - The address
+ * @param {globalThis.AbortSignal} signal - Stops the request
+ * @returns {Promise<?object>} The answer, null when there is none
+ */
+async function read(address, signal) {
+    try {
+        const response = await fetch(address, { credentials: 'same-origin', signal });
+        return response.ok ? await response.json() : null;
+    } catch {
+        // Said in the page
+        return null;
     }
 }
 
@@ -629,20 +783,22 @@ async function mapReady() {
 async function load() {
     const params = formParams();
     const request = ++lastRequest;
+    requests?.abort();
+    requests = new AbortController();
+    const { signal } = requests;
     history.replaceState(null, '', `${location.pathname}?${params}`);
     element('export').href = withParams(exportUrl, params);
+    // The choice is seen at once, before the charts
+    render(chipsTemplate(), element('chips'));
+    element('loading').hidden = false;
     element('result').classList.add('log-loading');
-    let answer = null;
-    try {
-        const response = await fetch(withParams(url, params), { credentials: 'same-origin' });
-        answer = response.ok ? await response.json() : null;
-    } catch {
-        // Said below
-    }
+    const more = read(withParams(moreUrl, params), signal);
+    const answer = await read(withParams(url, params), signal);
     // Only the answer of the last request is shown
     if (request !== lastRequest) {
         return;
     }
+    element('loading').hidden = true;
     element('result').classList.remove('log-loading');
     for (const button of [element('print'), ...reportButtons]) {
         button.disabled = !answer?.totals.total;
@@ -659,6 +815,21 @@ async function load() {
         form.elements.from.value = data.from ?? '';
         form.elements.to.value = data.to ?? '';
     }
+    draw();
+    moreLoaded = loadMore(more, request);
+}
+
+/**
+ * Add the places and the maps without opening to the page
+ * @param {Promise<?object>} more - The answer of the server
+ * @param {number} request - The request of the charts
+ */
+async function loadMore(more, request) {
+    const answer = await more;
+    if (request !== lastRequest) {
+        return;
+    }
+    Object.assign(data, answer ?? { unopened: [], ipCount: 0, places: null });
     draw();
     mapDrawn = drawMap();
     await mapDrawn;
@@ -693,6 +864,11 @@ form.addEventListener('change', ({ target }) => {
     }
     if (['from', 'to'].includes(target.name)) {
         form.elements.period.value = 'custom';
+    }
+    // A map of another repository would have no record
+    const { repository, map } = form.elements;
+    if (repository.value && map.value && !map.value.startsWith(`${repository.value}/`)) {
+        (target === map ? repository : map).value = '';
     }
     load();
 });
@@ -802,22 +978,25 @@ async function chartBlock(chart, alt, { width, maxHeight } = {}) {
 async function listBlocks(name) {
     const items = data.by[name];
     const type = types[name].value;
-    const ring = type === 'pie' ? element(`by-${name}`).querySelector('.log-pie') : null;
+    const ring = type === 'pie';
+    // The columns and the tiles are an image, and their table has no bar
+    const image = element(`by-${name}`).querySelector('.log-pie, .log-uprights, .log-tiles');
+    const withBars = ring || type === 'bars' && !image;
     const { shown, others, othersCount } = topItems(items, ring ? PIE_LIMIT : REPORT_LIMIT, data.chosen[name]);
     const given = ring ? assignColors(listColors[name], shown.map(({ value }) => value), COLORS_COUNT) : null;
     const style = getComputedStyle(page);
     const color = part => style.getPropertyValue(`--log-color-${part}`).trim();
     const total = items.reduce((sum, { count }) => sum + count, 0);
     const row = (label, count, barColor) => [
-        label, ...type === 'table' ? [] : [{ bar: count / items[0].count, color: barColor }], number.format(count), percent.format(count / total),
+        label, ...withBars ? [{ bar: count / items[0].count, color: barColor }] : [], number.format(count), percent.format(count / total),
     ];
     const title = form.elements[name].labels[0].textContent;
     return [
-        ...ring ? [await chartBlock(ring, title, { maxHeight: 5 })] : [],
+        ...image ? [await chartBlock(image, title, ring ? { maxHeight: 5 } : { width: CHART_WIDTH / 2, maxHeight: 8 })] : [],
         {
             type: 'table',
             columns: [
-                { title, width: type === 'table' ? 0.7 : 0.4 }, ...type === 'table' ? [] : [{ width: 0.3 }],
+                { title, width: withBars ? 0.4 : 0.7 }, ...withBars ? [{ width: 0.3 }] : [],
                 { title: texts.total, width: 0.18, right: true }, { title: '%', width: 0.12, right: true },
             ],
             rows: [
@@ -954,6 +1133,21 @@ for (const [name, type] of Object.entries(readChoice(TYPES_KEY))) {
         types[name].value = type;
     }
 }
+for (const name of Object.keys(readChoice(DIRECTIONS_KEY))) {
+    turned.add(name);
+}
+for (const button of turnButtons) {
+    button.addEventListener('click', () => {
+        const name = button.dataset.turn;
+        if (!turned.delete(name)) {
+            turned.add(name);
+        }
+        keepChoice(DIRECTIONS_KEY, Object.fromEntries(Array.from(turned, item => [item, 'turned'])));
+        if (data) {
+            draw();
+        }
+    });
+}
 for (const select of Object.values(types)) {
     select.addEventListener('change', () => {
         keepChoice(TYPES_KEY, Object.fromEntries(Object.entries(types).map(([name, { value }]) => [name, value])));
@@ -1021,17 +1215,18 @@ page.addEventListener('focusout', () => showTip(null));
 // The arrows go from a value to another one
 page.addEventListener('keydown', event => {
     const { target, key } = event;
-    const columns = Number(target.dataset.columns);
-    if (!columns) {
+    if (!target.dataset.steps) {
         return;
     }
+    // From a column to the next one, and from a line to the next one
+    const [across, down] = target.dataset.steps.split(' ').map(Number);
     const items = Array.from(target.querySelectorAll('[data-tip]'));
     const current = items.findIndex(item => item.classList.contains('log-active'));
     const next = {
-        ArrowLeft: current < 0 ? items.length - 1 : current - 1,
-        ArrowRight: current + 1,
-        ArrowUp: columns > 1 && current >= 0 ? current - columns : undefined,
-        ArrowDown: columns > 1 && current >= 0 ? current + columns : undefined,
+        ArrowLeft: current < 0 ? items.length - 1 : current - across,
+        ArrowRight: current < 0 ? 0 : current + across,
+        ArrowUp: current < 0 ? items.length - 1 : current - down,
+        ArrowDown: current < 0 ? 0 : current + down,
         Home: 0,
         End: items.length - 1,
         Escape: -1,

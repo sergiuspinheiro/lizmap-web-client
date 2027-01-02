@@ -90,7 +90,17 @@
 }
 
 #log-statistics .log-loading {
-    opacity: 0.5;
+    opacity: 0.4;
+}
+
+/* The change of a filter is seen in the bars */
+@media (prefers-reduced-motion: no-preference) {
+    #log-statistics .log-bars span,
+    #log-statistics .log-bar span,
+    #log-statistics .log-fill,
+    #log-statistics .log-pole span {
+        transition: height 0.3s, width 0.3s;
+    }
 }
 
 #log-statistics .log-header {
@@ -368,6 +378,217 @@
     opacity: 0.3;
 }
 
+/* Bars from the left, with their values */
+#log-statistics .log-rows {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 2px 0.5rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.8rem;
+}
+
+#log-statistics .log-rows > div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+}
+
+#log-statistics .log-rows > div:hover {
+    background: rgb(0 0 0 / 5%);
+}
+
+#log-statistics .log-rows .log-value {
+    text-align: right;
+}
+
+#log-statistics .log-track {
+    position: relative;
+    height: 0.9rem;
+}
+
+#log-statistics .log-track i {
+    position: absolute;
+    top: -2px;
+    bottom: -2px;
+    border-left: 2px dashed #444;
+}
+
+#log-statistics .log-fill {
+    display: block;
+    min-width: 1px;
+    height: 100%;
+    border-radius: 0 3px 3px 0;
+    background: var(--log-color);
+}
+
+#log-statistics .log-fill.log-partial:not(.log-stack) {
+    background: repeating-linear-gradient(135deg, var(--log-color) 0 3px, color-mix(in srgb, var(--log-color) 30%, #fff) 3px 6px);
+}
+
+#log-statistics .log-fill.log-stack {
+    display: flex;
+    gap: 1px;
+    overflow: hidden;
+    background: none;
+}
+
+#log-statistics .log-fill.log-stack.log-partial {
+    opacity: 0.5;
+}
+
+#log-statistics .log-fill.log-stack span {
+    flex: 1 1 0;
+    background: var(--log-part);
+}
+
+/* Lists with the bars from the base */
+#log-statistics .log-uprights {
+    display: flex;
+    gap: 0.25rem;
+    margin-bottom: 0.5rem;
+    overflow-x: auto;
+}
+
+#log-statistics .log-uprights > * {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0.25rem;
+    align-items: center;
+    min-width: 2rem;
+    padding: 0.25rem 0;
+    border: 0;
+    background: none;
+    color: inherit;
+}
+
+#log-statistics .log-uprights > button:hover {
+    background: rgb(0 0 0 / 5%);
+}
+
+#log-statistics .log-uprights .log-value {
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+}
+
+#log-statistics .log-uprights .log-value small {
+    display: block;
+}
+
+#log-statistics .log-pole {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    height: 10rem;
+    border-bottom: 1px solid var(--log-grid);
+}
+
+#log-statistics .log-pole span {
+    width: 100%;
+    max-width: 2.5rem;
+    min-height: 1px;
+    border-radius: 3px 3px 0 0;
+    background: var(--log-color);
+}
+
+#log-statistics .log-uprights .log-label {
+    height: 9rem;
+    overflow: hidden;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+}
+
+/* Tiles: the area follows the number of records */
+#log-statistics .log-tiles {
+    position: relative;
+    height: 19rem;
+}
+
+#log-statistics .log-tiles > * {
+    position: absolute;
+    display: block;
+    overflow: hidden;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid #fff;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--log-color) 35%, #fff);
+    color: #000;
+    font-size: 0.85rem;
+    line-height: 1.25;
+    text-align: left;
+    vertical-align: top;
+}
+
+#log-statistics .log-tiles > .log-others {
+    background: #e3e3e3;
+}
+
+#log-statistics .log-tiles > button:hover {
+    background: color-mix(in srgb, var(--log-color) 50%, #fff);
+}
+
+#log-statistics .log-tiles > .log-faded {
+    background: color-mix(in srgb, var(--log-color) 12%, #fff);
+}
+
+#log-statistics .log-tiles > button.log-chosen {
+    background: color-mix(in srgb, var(--log-color) 60%, #fff);
+}
+
+#log-statistics .log-tiles .log-label {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+#log-statistics .log-tiles .log-value {
+    display: block;
+}
+
+#log-statistics .log-chosen.log-chosen .log-label {
+    font-weight: bold;
+}
+
+#log-statistics .log-faded .log-pole span {
+    opacity: 0.3;
+}
+
+/* Calendar: a column by week */
+#log-statistics .log-calendar {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: 1.2rem repeat(7, 1.2rem);
+    grid-template-columns: auto repeat(var(--log-weeks), minmax(0, 2.5rem));
+    gap: 2px;
+    justify-content: start;
+    margin-bottom: 0.75rem;
+    font-size: 0.75rem;
+}
+
+#log-statistics .log-calendar .log-cell {
+    height: auto;
+}
+
+#log-statistics .log-month {
+    width: 0;
+    white-space: nowrap;
+}
+
+#log-statistics .log-today {
+    outline: 1px dashed #444;
+    outline-offset: -1px;
+}
+
 /* Ring and its colors */
 #log-statistics .log-pie {
     display: block;
@@ -508,6 +729,10 @@
         display: none !important;
     }
 
+    #log-statistics span {
+        transition: none !important;
+    }
+
     /* The margins are the ones of the page, and the header has no room to keep */
     body,
     #content,
@@ -589,6 +814,10 @@
         width: 9rem;
     }
 
+    #log-statistics .log-uprights > * {
+        min-width: 0;
+    }
+
     #log-statistics .table {
         font-size: 9pt;
     }
@@ -604,6 +833,10 @@
     #log-statistics .log-key,
     #log-statistics .log-pie,
     #log-statistics .log-hours,
+    #log-statistics .log-uprights,
+    #log-statistics .log-tiles,
+    #log-statistics .log-calendar,
+    #log-statistics .log-rows > div,
     #log-statistics #log-sentences,
     #log-statistics #log-places-map,
     #log-statistics tr,

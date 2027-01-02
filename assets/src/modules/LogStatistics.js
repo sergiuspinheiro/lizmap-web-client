@@ -234,3 +234,76 @@ export function mainPlaces(places, part = 0.8) {
         return kept;
     });
 }
+
+/**
+ * The days of a period by week, as in a calendar
+ * @param {{[day: string]: number}} days - The records of the days having some
+ * @param {string} from - The first day of the period
+ * @param {string} to - The last day of the period
+ * @param {number} size - The number of weeks of a part: a long period is cut in several ones
+ * @returns {Array<Array<Array<{day: string, count: ?number}>>>} The parts, their weeks, and the days from Monday. Out of the period, the count is null
+ */
+export function calendar(days, from, to, size) {
+    const last = parseDay(to);
+    const parts = [];
+    for (let monday = startOf(parseDay(from), 'week'); monday <= last; monday = nextOf(monday, 'week')) {
+        if (!parts.length || parts.at(-1).length === size) {
+            parts.push([]);
+        }
+        parts.at(-1).push(Array.from({ length: 7 }, (_, weekday) => {
+            const day = dayText(new Date(monday.getTime() + weekday * DAY));
+            return { day, count: day < from || day > to ? null : days[day] ?? 0 };
+        }));
+    }
+    return parts;
+}
+
+/**
+ * Cut a rectangle in tiles whose areas follow values, as square as possible
+ * @param {number[]} values - The values over 0, the highest first
+ * @param {number} ratio - The width of the rectangle divided by its height
+ * @returns {Array<{left: number, top: number, width: number, height: number}>} The tiles, in percents of the rectangle
+ */
+export function treemap(values, ratio) {
+    const total = values.reduce((sum, value) => sum + value, 0);
+    const areas = values.map(value => value / total * ratio);
+    // The longest tile of a row along a side
+    const worst = (row, side) => {
+        const sum = row.reduce((result, area) => result + area, 0);
+        return Math.max(side ** 2 * row[0] / sum ** 2, sum ** 2 / (side ** 2 * row.at(-1)));
+    };
+    const tiles = [];
+    let [left, top, width, height] = [0, 0, ratio, 1];
+    for (let index = 0; index < areas.length;) {
+        const side = Math.min(width, height);
+        let row = [areas[index]];
+        while (index + row.length < areas.length) {
+            const longer = [...row, areas[index + row.length]];
+            if (worst(longer, side) > worst(row, side)) {
+                break;
+            }
+            row = longer;
+        }
+        const depth = row.reduce((sum, area) => sum + area, 0) / side;
+        const inColumn = width >= height;
+        let before = 0;
+        for (const area of row) {
+            const length = area / depth;
+            tiles.push(inColumn
+                ? { left, top: top + before, width: depth, height: length }
+                : { left: left + before, top, width: length, height: depth });
+            before += length;
+        }
+        if (inColumn) {
+            left += depth;
+            width -= depth;
+        } else {
+            top += depth;
+            height -= depth;
+        }
+        index += row.length;
+    }
+    return tiles.map(tile => ({
+        left: tile.left / ratio * 100, top: tile.top * 100, width: tile.width / ratio * 100, height: tile.height * 100,
+    }));
+}
