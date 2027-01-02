@@ -1,0 +1,382 @@
+/* Page of the log statistics, in the administration */
+#log-statistics {
+    --log-color: #257de0;
+    --log-color-1: #257de0;
+    --log-color-2: #f47230;
+    --log-color-3: #00b894;
+    --log-color-4: #f2a600;
+    --log-color-5: #ee7fac;
+    --log-color-6: #008a17;
+    --log-color-7: #6a4ce2;
+    --log-color-8: #ec4647;
+    --log-color-others: #b5b5b5;
+    --log-grid: #e3e3e3;
+    --log-step-0: #f1f1f1;
+    --log-step-1: color-mix(in srgb, var(--log-color) 22%, #fff);
+    --log-step-2: color-mix(in srgb, var(--log-color) 45%, #fff);
+    --log-step-3: color-mix(in srgb, var(--log-color) 75%, #fff);
+    --log-step-4: color-mix(in srgb, var(--log-color) 88%, #000);
+    --log-step-5: color-mix(in srgb, var(--log-color) 50%, #000);
+}
+
+#log-statistics .print-only {
+    display: none;
+}
+
+#log-statistics .log-filters,
+#log-statistics .log-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: 0.75rem;
+}
+
+#log-statistics .log-totals {
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+
+#log-statistics .log-total {
+    font-size: 1.9rem;
+    line-height: 1.2;
+}
+
+#log-statistics .log-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    column-gap: 1rem;
+}
+
+#log-statistics .log-loading {
+    opacity: 0.5;
+}
+
+#log-statistics .log-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+}
+
+#log-statistics .log-header h2 {
+    margin: 0;
+    color: inherit;
+}
+
+#log-statistics .log-tools {
+    display: flex;
+    gap: 0.5rem;
+}
+
+#log-statistics .log-header select {
+    flex: none;
+    width: auto;
+}
+
+#log-statistics .log-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    align-items: center;
+}
+
+#log-statistics .log-colors legend {
+    margin: 0;
+    font-size: inherit;
+}
+
+#log-statistics .log-colors input {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-right: 0.25rem;
+    padding: 2px;
+}
+
+/* Records over time */
+#log-statistics .log-chart {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+#log-statistics .log-axis {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    margin: -0.6em 0;
+    text-align: right;
+    font-size: 0.75rem;
+}
+
+#log-statistics .log-bars {
+    display: flex;
+    height: 11rem;
+    border-bottom: 1px solid var(--log-grid);
+    background: linear-gradient(var(--log-grid), var(--log-grid)) 0 0 / 100% 1px no-repeat,
+        linear-gradient(var(--log-grid), var(--log-grid)) 0 50% / 100% 1px no-repeat;
+}
+
+#log-statistics .log-bars {
+    position: relative;
+}
+
+#log-statistics .log-bars svg {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+#log-statistics .log-bars polyline {
+    fill: none;
+    stroke: var(--log-color);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+#log-statistics .log-bars polygon {
+    fill: var(--log-color);
+    fill-opacity: 0.2;
+}
+
+#log-statistics .log-bars i {
+    position: absolute;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin: 0 0 -3px -3px;
+    border-radius: 50%;
+    background: var(--log-color);
+}
+
+#log-statistics .log-bars > div {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    align-items: flex-end;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 1px;
+}
+
+#log-statistics .log-bars > div:hover {
+    background: rgb(0 0 0 / 5%);
+}
+
+#log-statistics .log-bars span {
+    width: 100%;
+    max-width: 2rem;
+    border-radius: 3px 3px 0 0;
+    background: var(--log-color);
+}
+
+#log-statistics .log-dates {
+    position: relative;
+    grid-column: 2;
+    height: 1.2rem;
+    font-size: 0.75rem;
+}
+
+#log-statistics .log-dates span {
+    position: absolute;
+    white-space: nowrap;
+}
+
+/* Lists with a bar */
+#log-statistics .log-list {
+    margin: 0 0 0.5rem;
+    padding: 0;
+    list-style: none;
+}
+
+#log-statistics .log-list button,
+#log-statistics .log-others {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 0.75rem;
+    width: 100%;
+    padding: 0.35rem 0.25rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+}
+
+#log-statistics .log-list button:hover {
+    background: rgb(0 0 0 / 5%);
+}
+
+#log-statistics .log-label {
+    overflow-wrap: anywhere;
+}
+
+#log-statistics .log-value {
+    white-space: nowrap;
+}
+
+#log-statistics .log-bar {
+    grid-column: 1 / -1;
+    height: 8px;
+}
+
+#log-statistics .log-bar span {
+    display: block;
+    min-width: 2px;
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    background: var(--log-color);
+}
+
+/* Ring and its colors */
+#log-statistics .log-pie {
+    display: block;
+    width: min(100%, 13rem);
+    margin: 0 auto 0.75rem;
+}
+
+#log-statistics .log-pie circle {
+    fill: none;
+    stroke: var(--log-part);
+    stroke-width: 8;
+    transform: rotate(-90deg);
+    transform-origin: center;
+    pointer-events: stroke;
+}
+
+#log-statistics .log-swatch {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-right: 0.5rem;
+    border-radius: 2px;
+    background: var(--log-part);
+}
+
+#log-statistics .log-color-1 { --log-part: var(--log-color-1); }
+#log-statistics .log-color-2 { --log-part: var(--log-color-2); }
+#log-statistics .log-color-3 { --log-part: var(--log-color-3); }
+#log-statistics .log-color-4 { --log-part: var(--log-color-4); }
+#log-statistics .log-color-5 { --log-part: var(--log-color-5); }
+#log-statistics .log-color-6 { --log-part: var(--log-color-6); }
+#log-statistics .log-color-7 { --log-part: var(--log-color-7); }
+#log-statistics .log-color-8 { --log-part: var(--log-color-8); }
+#log-statistics .log-color-others { --log-part: var(--log-color-others); }
+
+#log-statistics .log-cell-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+#log-statistics .log-cell-button:hover {
+    text-decoration: underline;
+}
+
+/* Days of the week and hours */
+#log-statistics .log-hours {
+    display: grid;
+    grid-template-columns: auto repeat(24, minmax(0, 1fr));
+    gap: 2px;
+    align-items: center;
+    font-size: 0.75rem;
+}
+
+#log-statistics .log-cell {
+    height: 1.4rem;
+    border-radius: 2px;
+}
+
+#log-statistics .log-hour {
+    grid-column: span 6;
+}
+
+#log-statistics .log-legend {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    margin: 0.5rem 0;
+}
+
+#log-statistics .log-legend .log-cell {
+    width: 1rem;
+    height: 1rem;
+}
+
+#log-statistics .log-legend small {
+    margin: 0 0.25rem;
+}
+
+#log-statistics .log-step-0 { background: var(--log-step-0); }
+#log-statistics .log-step-1 { background: var(--log-step-1); }
+#log-statistics .log-step-2 { background: var(--log-step-2); }
+#log-statistics .log-step-3 { background: var(--log-step-3); }
+#log-statistics .log-step-4 { background: var(--log-step-4); }
+#log-statistics .log-step-5 { background: var(--log-step-5); }
+
+#log-statistics #log-places-map {
+    height: 24rem;
+    margin-bottom: 0.75rem;
+}
+
+#log-statistics #log-tooltip {
+    position: fixed;
+    z-index: 1000;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    background: #333;
+    color: #fff;
+    font-size: 0.8rem;
+    pointer-events: none;
+}
+
+@media print {
+    #header,
+    #menu,
+    .footer,
+    #admin-message,
+    #log-statistics .no-print,
+    #log-statistics #log-tooltip,
+    #log-statistics .ol-control:not(.ol-attribution) {
+        display: none !important;
+    }
+
+    #content .col-sm-10 {
+        width: 100%;
+    }
+
+    #log-statistics .print-only {
+        display: block;
+    }
+
+    #log-statistics * {
+        print-color-adjust: exact;
+    }
+
+    #log-statistics .log-totals {
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    #log-statistics .log-columns {
+        display: block;
+    }
+
+    #log-statistics section,
+    #log-statistics .card-header,
+    #log-statistics .log-list li,
+    #log-statistics .log-totals,
+    #log-statistics .log-chart,
+    #log-statistics .log-pie,
+    #log-statistics .log-hours,
+    #log-statistics #log-places-map,
+    #log-statistics tr {
+        break-inside: avoid;
+    }
+
+    #log-statistics .card-header {
+        break-after: avoid;
+    }
+}

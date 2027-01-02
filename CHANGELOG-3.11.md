@@ -14,6 +14,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Added
 
+* Administration - Statistics of the detailed log: charts by subject, repository, map, user, date and hour for a chosen period, with a choice of chart types and colors and the download of each one as an image, a report to print or save in PDF, the export of the filtered records, and a map of the places of the IP addresses when the log has them. The addresses are located on the server, with a file installed by the command `logs:geoip`
 * Guide of the optional modules in the administration: for each module, what it gives, where it is, how to set it up and what is missing, with the check of a map telling which layers are used and how to correct the other ones. The pages to write the participations, the alerts and the story maps explain each step and each field
 * Single search box: the search of the map also finds parcels by fiscal article, addresses of a layer, parcels of the Portuguese cadastre by identifier, and coordinates in PT-TM06 or in degrees. Enabled in the administration
 * Location plan with the constraints: from a parcel clicked or drawn, one numbered PDF with print layouts of the project at a fixed scale and the report of the polygon layers covering the parcel. Enabled in the administration, for the projects with print layouts whose name starts with `planta_`
@@ -39,6 +40,7 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Changed
 
+* Administration - Emptying the logs asks to type a word in a confirmation page telling how many lines are lost, is written in the administration log, and can be disabled for everybody
 * Dataviz - Light theme by default for the panel, when the project does not choose one
 * Public participation: an email tells the moderators that contributions are waiting, at most once by hour; the moderation has a search, a filter by subject, and decisions about several contributions at once, and tells when somebody else already decided; the text typed is not lost when the page is reloaded, and the address to follow the contribution can be copied
 * Alerts by email: an email proposes to renew a subscription 30 days before its end; the command `alerts:send` only reads the layers again for the subscriptions with something new near them

@@ -130,6 +130,14 @@ class Config
     }
 
     /**
+     * Can the administrators empty the logs: allowEmpty in the section general, on by default.
+     */
+    public function canBeEmptied(): bool
+    {
+        return filter_var($this->data['general']['allowEmpty'] ?? true, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
      * Save the properties of a log Item in the ini file.
      *
      * @param mixed $key

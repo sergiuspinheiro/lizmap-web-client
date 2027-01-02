@@ -4,6 +4,7 @@ use Lizmap\Commands\AlertsSend;
 use Lizmap\Commands\CreateRepository;
 use Lizmap\Commands\DbMigrateLog;
 use Lizmap\Commands\DbMigrateUsers;
+use Lizmap\Commands\LogsGeoIp;
 use Lizmap\Commands\ModulesClean;
 use Lizmap\Commands\ProjectLoad;
 use Lizmap\Commands\WMTSCacheClean;
@@ -18,6 +19,7 @@ if (isset($application)) {
 
     $application->add(new AlertsSend());
     $application->add(new ModulesClean());
+    $application->add(new LogsGeoIp());
 
     $application->add(new WMTSCapabilities());
     $application->add(new WMTSSeed());

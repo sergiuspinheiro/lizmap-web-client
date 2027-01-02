@@ -36,6 +36,11 @@
     <url pathinfo="/logs/details"       action="logs:detail"/>
     <url pathinfo="/logs/export"       action="logs:export"/>
     <url pathinfo="/logs/details/empty"       action="logs:emptyDetail"/>
+    <url pathinfo="/logs/empty/confirm"       action="logs:confirmEmpty"/>
+    <url pathinfo="/logs/empty/allow"       action="logs:allowEmpty"/>
+    <url pathinfo="/logs/statistics"       action="log_statistics:index"/>
+    <url pathinfo="/logs/statistics/data"       action="log_statistics:data"/>
+    <url pathinfo="/logs/statistics/export"       action="log_statistics:export"/>
 
     <url pathinfo="/permalink" action="permalink:index"/>
     <url pathinfo="/permalink/empty" action="permalink:emptyPermalink"/>
